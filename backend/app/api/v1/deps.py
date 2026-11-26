@@ -74,7 +74,11 @@ async def get_current_user(
     return user
 
 
-def build_user_public_profile(db: Session, user: User) -> UserPublicProfile:
+def build_user_public_profile(
+    db: Session,
+    user: User,
+    viewer_id: Optional[str] = None,
+) -> UserPublicProfile:
     answered_count = (
         db.execute(select(func.count(Answer.id)).where(Answer.author_id == user.id)).scalar() or 0
     )
@@ -94,6 +98,27 @@ def build_user_public_profile(db: Session, user: User) -> UserPublicProfile:
     following_count = (
         db.execute(select(func.count(Follow.following_id)).where(Follow.follower_id == user.id)).scalar() or 0
     )
+    pending_inbox_count = (
+        db.execute(
+            select(func.count(Question.id)).where(
+                Question.recipient_id == user.id,
+                Question.status == "pending",
+            )
+        ).scalar()
+        or 0
+    )
+
+    is_followed_by_me = False
+    if viewer_id and viewer_id != user.id:
+        is_followed_by_me = (
+            db.execute(
+                select(Follow).where(
+                    Follow.follower_id == viewer_id,
+                    Follow.following_id == user.id,
+                )
+            ).scalar_one_or_none()
+            is not None
+        )
 
     prefs = dict(DEFAULT_NOTIFICATION_PREFS)
     raw_prefs = getattr(user, "notification_prefs", None)
@@ -131,6 +156,8 @@ def build_user_public_profile(db: Session, user: User) -> UserPublicProfile:
         streak_days=streak,
         followers_count=int(followers_count),
         following_count=int(following_count),
+        pending_inbox_count=int(pending_inbox_count),
+        is_followed_by_me=is_followed_by_me,
         notification_prefs=prefs,
         created_at=user.created_at,
     )

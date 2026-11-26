@@ -209,6 +209,23 @@ async def _run_e2e_checks():
         assert following_feed.status_code == 200
         assert len(following_feed.json()) >= 1
 
+        # 9. Verify Username Availability Check, Followers List, and Dynamic Pending Inbox Count
+        avail_taken = await client.get("/api/v1/users/check-username/layla")
+        assert avail_taken.status_code == 200
+        assert avail_taken.json()["available"] is False
+
+        avail_free = await client.get("/api/v1/users/check-username/brand_new_creator_2026")
+        assert avail_free.status_code == 200
+        assert avail_free.json()["available"] is True
+
+        followers_resp = await client.get("/api/v1/users/layla/followers", headers=headers)
+        assert followers_resp.status_code == 200
+        assert len(followers_resp.json()) >= 1
+
+        me_resp = await client.get("/api/v1/auth/me", headers=headers)
+        assert me_resp.status_code == 200
+        assert isinstance(me_resp.json()["pending_inbox_count"], int)
+
         # Broadcast Shoutout ('👋 Ask people') reaches multiple active community creators at once
         shoutout_q = await client.post(
             "/api/v1/questions",

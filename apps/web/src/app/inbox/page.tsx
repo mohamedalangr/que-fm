@@ -30,12 +30,14 @@ import {
   setStoredAuth,
   voxaApi,
 } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 import { VoiceRecorderStudio } from "@/components/VoiceRecorderStudio";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { StoryLinkStickerModal } from "@/components/StoryLinkStickerModal";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
 
 export default function CreatorInboxPage() {
+  const { t } = useVoxaLang();
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
   const [statusTab, setStatusTab] = useState<QuestionStatus>("pending");
@@ -92,6 +94,9 @@ export default function CreatorInboxPage() {
 
       const items = await voxaApi.getInbox(filter, mode);
       setQuestions(items);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("voxa-inbox-change"));
+      }
     } catch {
       setIsUnauthenticated(true);
       setCurrentUser(null);
@@ -289,14 +294,14 @@ export default function CreatorInboxPage() {
       {/* Top Bar: "Inbox" + Story Link Sticker Kit + Random Question + Streak & Coins */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-black text-slate-900">Inbox</h1>
+          <h1 className="text-2xl font-black text-slate-900">{t.inbox}</h1>
           <button
             type="button"
             onClick={() => setShowStickerModal(true)}
             className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF5A36] px-3 py-1 text-xs font-extrabold text-white shadow-xs hover:brightness-105 transition"
           >
             <Share2 className="h-3 w-3" />
-            <span>Share to IG / WA Story</span>
+            <span>{t.shareToStory}</span>
           </button>
         </div>
 
@@ -308,7 +313,7 @@ export default function CreatorInboxPage() {
             className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#e94d2b] transition"
           >
             <Dices className="h-3.5 w-3.5" />
-            <span>{rollingRandom ? "..." : "Random Q"}</span>
+            <span>{rollingRandom ? "..." : t.randomQ}</span>
           </button>
 
           <button
@@ -318,7 +323,7 @@ export default function CreatorInboxPage() {
           >
             <Flame className="h-3.5 w-3.5 text-[#FF5A36] fill-[#FF5A36]" />
             <span>
-              {currentUser?.streak_days || 3}d Streak •{" "}
+              {currentUser?.streak_days || 3}d •{" "}
               {currentUser?.coins_balance || 150}
             </span>
           </button>
@@ -329,10 +334,10 @@ export default function CreatorInboxPage() {
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {(
           [
-            { id: "all", label: "All" },
-            { id: "friend", label: "👋 Questions" },
-            { id: "shoutout", label: "💬 Shoutouts" },
-            { id: "personal", label: "❓ Personal" },
+            { id: "all", label: t.all },
+            { id: "friend", label: t.questionsTab },
+            { id: "shoutout", label: t.shoutoutsTab },
+            { id: "personal", label: t.personalTab },
           ] as const
         ).map((pill) => (
           <button
@@ -361,17 +366,14 @@ export default function CreatorInboxPage() {
               : "bg-slate-100 text-slate-500 hover:bg-slate-200"
           }`}
         >
-          🛡️ Filtered Spam
+          {t.filteredSpamTab}
         </button>
       </div>
 
       {/* Green Status Strip from Image 1: "You have X new questions :)" */}
       {statusTab === "pending" && (
         <div className="flex items-center justify-between rounded-xl bg-[#A3C940] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm">
-          <span>
-            You have {questions.length} new{" "}
-            {questions.length === 1 ? "question" : "questions"} :)
-          </span>
+          <span>{t.newQuestionsBanner(questions.length)}</span>
           {currentUser && (
             <select
               value={currentUser.vibe_filter_level}

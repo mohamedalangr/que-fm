@@ -74,6 +74,8 @@ class UserPublicProfile(BaseModel):
     streak_days: int = 3
     followers_count: int = 0
     following_count: int = 0
+    pending_inbox_count: int = 0
+    is_followed_by_me: bool = False
     notification_prefs: dict[str, bool] = {}
     created_at: datetime
 

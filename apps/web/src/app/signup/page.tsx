@@ -5,20 +5,29 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  CheckCircle2,
   MessageCircleQuestion,
   Sparkles,
   UserPlus,
+  XCircle,
 } from "lucide-react";
 import { setStoredAuth, voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 
 export default function StandaloneSignupPage() {
   const router = useRouter();
+  const { lang, t, toggleLang } = useVoxaLang();
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [availability, setAvailability] = useState<{
+    username: string;
+    available: boolean;
+    reason: string;
+  } | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -30,6 +39,24 @@ export default function StandaloneSignupPage() {
       }
     }
   }, []);
+
+  useEffect(() => {
+    const cleaned = username
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "");
+    if (cleaned.length < 3) {
+      setAvailability(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      voxaApi
+        .checkUsernameAvailability(cleaned)
+        .then(setAvailability)
+        .catch(() => setAvailability(null));
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [username]);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,49 +96,77 @@ export default function StandaloneSignupPage() {
 
   return (
     <div className="min-h-[85vh] flex flex-col justify-center mx-auto max-w-md py-8">
-      {/* Simple Top Back-to-Landing Link */}
       <div className="mb-6 flex items-center justify-between">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Home</span>
+          <span>{t.backToHome}</span>
         </Link>
 
-        <Link href="/" className="flex items-center gap-1.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF5A36] text-white">
-            <MessageCircleQuestion className="h-4 w-4" />
-          </div>
-          <span className="text-lg font-black text-slate-900">
-            voxa<span className="text-[#FF5A36]">.fm</span>
-          </span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-black text-slate-700"
+          >
+            {lang === "en" ? "عربي" : "EN"}
+          </button>
+          <Link href="/" className="flex items-center gap-1.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF5A36] text-white">
+              <MessageCircleQuestion className="h-4 w-4" />
+            </div>
+            <span className="text-lg font-black text-slate-900">
+              voxa<span className="text-[#FF5A36]">.fm</span>
+            </span>
+          </Link>
+        </div>
       </div>
 
-      {/* Standalone Sign Up Card */}
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-lg">
         <h1 className="text-2xl font-black text-slate-900 mb-1">
-          Create your account
+          {t.createAccountTitle}
         </h1>
         <p className="text-xs text-slate-500 mb-5">
-          Claim your personal Q&A link and start receiving anonymous questions.
+          {t.createAccountSubtitle}
         </p>
 
-        {/* Live Handle Preview */}
+        {/* Live Handle Preview + Availability Status */}
         <div className="mb-5 rounded-2xl border border-orange-200 bg-orange-50/70 px-4 py-2.5 text-center">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Your Personal Q&A Link
+            {t.yourPersonalLink}
           </div>
-          <div className="text-sm font-black text-slate-900">
+          <div className="text-sm font-black text-slate-900" dir="ltr">
             voxa.fm/<span className="text-[#FF5A36]">@{previewHandle}</span>
           </div>
+          {availability && (
+            <div
+              className={`mt-1 inline-flex items-center gap-1 text-[11px] font-extrabold ${
+                availability.available ? "text-emerald-600" : "text-rose-600"
+              }`}
+            >
+              {availability.available ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>
+                    {lang === "ar" ? "متاح للحجز!" : "Username is available!"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>{availability.reason}</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSignup} className="space-y-3.5">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Username
+              {t.usernameLabel}
             </label>
             <input
               type="text"
@@ -126,7 +181,7 @@ export default function StandaloneSignupPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Display Name
+              {t.displayNameLabel}
             </label>
             <input
               type="text"
@@ -140,7 +195,7 @@ export default function StandaloneSignupPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Email
+              {t.emailLabel}
             </label>
             <input
               type="email"
@@ -154,7 +209,7 @@ export default function StandaloneSignupPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Password (6+ characters)
+              {t.password}
             </label>
             <input
               type="password"
@@ -169,9 +224,7 @@ export default function StandaloneSignupPage() {
 
           <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 px-3 py-2 text-[11px] font-semibold text-emerald-800">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-            <span>
-              Includes 3 instant starter questions + 150 🔥 Flame Coins!
-            </span>
+            <span>{t.starterBonusNote}</span>
           </div>
 
           {error && (
@@ -182,21 +235,21 @@ export default function StandaloneSignupPage() {
 
           <button
             type="submit"
-            disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3.5 text-sm font-extrabold text-white shadow-md shadow-[#FF5A36]/25 hover:bg-[#e94d2b] transition"
+            disabled={loading || (availability !== null && !availability.available)}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3.5 text-sm font-extrabold text-white shadow-md shadow-[#FF5A36]/25 hover:bg-[#e94d2b] disabled:opacity-40 transition"
           >
             <UserPlus className="h-4 w-4" />
-            <span>{loading ? "Creating account..." : "Sign up"}</span>
+            <span>{loading ? "..." : t.signup}</span>
           </button>
         </form>
 
         <div className="mt-6 text-center text-xs text-slate-500">
-          Already have an account?{" "}
+          {t.alreadyHaveAccount}{" "}
           <Link
             href="/login"
             className="font-extrabold text-[#FF5A36] hover:underline"
           >
-            Log in
+            {t.login}
           </Link>
         </div>
       </div>

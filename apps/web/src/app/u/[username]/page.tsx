@@ -16,7 +16,9 @@ import {
   Send,
   Share2,
   Shuffle,
+  Sparkles,
   UserPlus,
+  X,
 } from "lucide-react";
 import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
@@ -35,6 +37,11 @@ export default function PublicProfileAskPage() {
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+
+  // Interactive Followers Modal State
+  const [followersOpen, setFollowersOpen] = useState(false);
+  const [followersList, setFollowersList] = useState<UserPublicProfile[]>([]);
+  const [loadingFollowers, setLoadingFollowers] = useState(false);
 
   const [mainTab, setMainTab] = useState<"latest" | "top" | "bio">("latest");
   const [subFilter, setSubFilter] = useState<"all" | "answers" | "media">(
@@ -77,6 +84,7 @@ export default function PublicProfileAskPage() {
         voxaApi.getUserAnswers(rawUsername, sortMode, filterMode),
       ]);
       setProfile(prof);
+      setIsFollowing(Boolean(prof.is_followed_by_me));
       setAnswers(ans);
     } catch (err: unknown) {
       setNotFoundError(
@@ -174,6 +182,20 @@ export default function PublicProfileAskPage() {
     }
   };
 
+  const handleOpenFollowersModal = async () => {
+    if (!profile) return;
+    setFollowersOpen(true);
+    setLoadingFollowers(true);
+    try {
+      const list = await voxaApi.getUserFollowers(profile.username);
+      setFollowersList(list);
+    } catch {
+      setFollowersList([]);
+    } finally {
+      setLoadingFollowers(false);
+    }
+  };
+
   if (loading && !profile) {
     return (
       <div className="space-y-4">
@@ -185,11 +207,24 @@ export default function PublicProfileAskPage() {
 
   if (notFoundError || !profile) {
     return (
-      <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center">
-        <h2 className="text-lg font-extrabold text-slate-900 mb-1">
-          @{rawUsername} not found
+      <div className="mx-auto max-w-md rounded-3xl border border-orange-200 bg-white p-8 text-center shadow-lg space-y-4">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#FF5A36]">
+          <Sparkles className="h-6 w-6" />
+        </div>
+        <h2 className="text-2xl font-black text-slate-900">
+          {t.unclaimedTitle(rawUsername)}
         </h2>
-        <p className="text-sm text-slate-500">{notFoundError}</p>
+        <p className="text-sm text-slate-500 leading-relaxed">
+          {t.unclaimedSub(rawUsername)}
+        </p>
+        <div className="pt-2">
+          <Link
+            href={`/signup?username=${encodeURIComponent(rawUsername)}`}
+            className="inline-flex items-center justify-center rounded-full bg-[#FF5A36] px-6 py-3 text-sm font-extrabold text-white shadow-md shadow-[#FF5A36]/25 hover:bg-[#e94d2b] transition"
+          >
+            {t.claimUsernameNow(rawUsername)}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -228,7 +263,7 @@ export default function PublicProfileAskPage() {
                 href="/settings"
                 className="rounded-full border border-white/40 bg-black/30 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
               >
-                Edit profile
+                {t.editProfile}
               </Link>
             ) : (
               <button
@@ -240,7 +275,7 @@ export default function PublicProfileAskPage() {
                     : "bg-[#FF5A36] text-white shadow-sm"
                 }`}
               >
-                {isFollowing ? "✓ Following" : "+ Follow"}
+                {isFollowing ? t.followingBtn : t.followBtn}
               </button>
             )}
 
@@ -324,20 +359,26 @@ export default function PublicProfileAskPage() {
               <div className="text-base font-black text-slate-900">
                 {profile.answered_count}
               </div>
-              <div className="text-xs text-slate-400">Posts</div>
+              <div className="text-xs text-slate-400">{t.postsStat}</div>
             </div>
             <div>
               <div className="text-base font-black text-slate-900">
                 {totalLikes}
               </div>
-              <div className="text-xs text-slate-400">Likes</div>
+              <div className="text-xs text-slate-400">{t.likesStat}</div>
             </div>
-            <div>
+            <button
+              type="button"
+              onClick={handleOpenFollowersModal}
+              className="hover:bg-slate-50 rounded-xl transition"
+            >
               <div className="text-base font-black text-slate-900">
-                {profile.followers_count + 56}
+                {profile.followers_count}
               </div>
-              <div className="text-xs text-slate-400">Followers</div>
-            </div>
+              <div className="text-xs text-[#FF5A36] font-bold">
+                {t.followersStat} ↗
+              </div>
+            </button>
           </div>
         </div>
       </section>
@@ -603,17 +644,21 @@ export default function PublicProfileAskPage() {
                 </span>
               </div>
 
-              <div className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={handleOpenFollowersModal}
+                className="flex flex-col items-center hover:opacity-80 transition"
+              >
                 <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-sm">
                   <UserPlus className="h-5 w-5" />
                 </div>
                 <span className="text-lg font-black text-slate-900">
-                  {profile.followers_count + 56}
+                  {profile.followers_count}
                 </span>
-                <span className="text-[11px] font-semibold text-slate-400">
-                  Followers
+                <span className="text-[11px] font-bold text-[#FF5A36]">
+                  {t.followersStat} ↗
                 </span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -730,6 +775,68 @@ export default function PublicProfileAskPage() {
         onClose={() => setQrOpen(false)}
         user={profile}
       />
+
+      {/* Interactive Followers List Modal */}
+      {followersOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-base font-black text-slate-900">
+                @{profile.username} • {t.followersStat} ({followersList.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFollowersOpen(false)}
+                className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {loadingFollowers ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                Loading followers...
+              </div>
+            ) : followersList.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                No followers yet — click <strong>{t.followBtn}</strong> to be
+                the first!
+              </div>
+            ) : (
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 my-2">
+                {followersList.map((fUser) => (
+                  <Link
+                    key={fUser.id}
+                    href={`/u/${fUser.username}`}
+                    onClick={() => setFollowersOpen(false)}
+                    className="flex items-center justify-between py-2.5 px-2 hover:bg-slate-50 rounded-xl transition"
+                  >
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={
+                          voxaApi.resolveMediaUrl(fUser.avatar_url) ||
+                          `https://api.dicebear.com/9.x/glass/svg?seed=${fUser.username}`
+                        }
+                        alt={fUser.display_name}
+                        className="h-10 w-10 rounded-full border border-slate-200 object-cover"
+                      />
+                      <div>
+                        <div className="text-xs font-extrabold text-slate-900">
+                          {fUser.display_name}
+                        </div>
+                        <div className="text-[11px] font-bold text-[#FF5A36]">
+                          @{fUser.username}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-slate-400">→</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

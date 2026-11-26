@@ -1,11 +1,17 @@
 import json
+import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.v1.deps import build_qa_card_item, build_user_public_profile, get_current_user
+from app.api.v1.deps import (
+    build_qa_card_item,
+    build_user_public_profile,
+    get_current_user,
+    get_optional_current_user,
+)
 from app.core.database import get_db
 from app.models import Answer, Follow, Question, User
 from app.schemas import QACardItem, UserPublicProfile, UserUpdateProfileRequest
@@ -17,6 +23,7 @@ router = APIRouter(prefix="/users", tags=["Users & Profiles"])
 async def list_featured_creators(
     q: Optional[str] = Query(default=None, description="Optional search query for username or display name"),
     db: Session = Depends(get_db),
+    viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[UserPublicProfile]:
     stmt = select(User)
     if q and q.strip():
@@ -24,16 +31,73 @@ async def list_featured_creators(
         stmt = stmt.where(or_(User.username.ilike(term), User.display_name.ilike(term)))
     stmt = stmt.order_by(User.created_at.asc()).limit(25)
     users = db.execute(stmt).scalars().all()
-    return [build_user_public_profile(db, u) for u in users]
+    viewer_id = viewer.id if viewer else None
+    return [build_user_public_profile(db, u, viewer_id=viewer_id) for u in users]
+
+
+@router.get("/check-username/{username}")
+async def check_username_availability(
+    username: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Real-time username availability checker for Landing Page (/) and Sign Up (/signup).
+    """
+    clean = re.sub(r"[^a-z0-9_]", "", username.lstrip("@").strip().lower())
+    if len(clean) < 3:
+        return {
+            "username": clean,
+            "available": False,
+            "reason": "Username must be at least 3 characters.",
+        }
+
+    existing = db.execute(select(User).where(User.username == clean)).scalar_one_or_none()
+    return {
+        "username": clean,
+        "available": existing is None,
+        "reason": "Available!" if existing is None else f"@{clean} is already taken.",
+    }
 
 
 @router.get("/{username}", response_model=UserPublicProfile)
-async def get_public_profile(username: str, db: Session = Depends(get_db)) -> UserPublicProfile:
+async def get_public_profile(
+    username: str,
+    db: Session = Depends(get_db),
+    viewer: Optional[User] = Depends(get_optional_current_user),
+) -> UserPublicProfile:
     clean_username = username.lstrip("@").strip().lower()
     user = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Creator @{clean_username} not found.")
-    return build_user_public_profile(db, user)
+    return build_user_public_profile(db, user, viewer_id=viewer.id if viewer else None)
+
+
+@router.get("/{username}/followers", response_model=list[UserPublicProfile])
+async def get_user_followers(
+    username: str,
+    db: Session = Depends(get_db),
+    viewer: Optional[User] = Depends(get_optional_current_user),
+) -> list[UserPublicProfile]:
+    """
+    Returns the list of users who follow @{username} for the interactive Followers Modal.
+    """
+    clean_username = username.lstrip("@").strip().lower()
+    user = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Creator @{clean_username} not found.")
+
+    follower_users = (
+        db.execute(
+            select(User)
+            .join(Follow, Follow.follower_id == User.id)
+            .where(Follow.following_id == user.id)
+            .order_by(Follow.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    viewer_id = viewer.id if viewer else None
+    return [build_user_public_profile(db, u, viewer_id=viewer_id) for u in follower_users]
 
 
 @router.get("/{username}/answers", response_model=list[QACardItem])
@@ -84,7 +148,7 @@ async def update_my_profile(
         setattr(current_user, field, value)
     db.commit()
     db.refresh(current_user)
-    return build_user_public_profile(db, current_user)
+    return build_user_public_profile(db, current_user, viewer_id=current_user.id)
 
 
 @router.post("/{username}/follow")

@@ -20,6 +20,7 @@ import {
   getStoredToken,
   voxaApi,
 } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 
 const NOTIFICATION_ITEMS = [
   { key: "push_personal_question", label: "New personal question", icon: "phone" },
@@ -39,6 +40,7 @@ const MOOD_EMOJIS = ["😂", "🔥", "🌙", "🎧", "✨", "😎", "🚀", "❤
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { lang, t, toggleLang } = useVoxaLang();
   const [user, setUser] = useState<UserPublicProfile | null>(null);
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -234,12 +236,21 @@ export default function SettingsPage() {
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <h1 className="text-xl font-black text-slate-900">Settings</h1>
+          <h1 className="text-xl font-black text-slate-900">{t.settings}</h1>
         </div>
 
-        <span className="rounded-full bg-slate-100 px-3.5 py-1 text-xs font-extrabold text-slate-700">
-          VIP
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-black text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36]"
+          >
+            {lang === "en" ? "🌐 عربي" : "🌐 EN"}
+          </button>
+          <span className="rounded-full bg-slate-100 px-3.5 py-1 text-xs font-extrabold text-slate-700">
+            VIP
+          </span>
+        </div>
       </div>
 
       {/* Section 1: Profile Edit & Real Avatar/Cover Upload */}
@@ -248,7 +259,7 @@ export default function SettingsPage() {
         className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
       >
         <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#FF3B5C]">
-          Profile & Appearance
+          {t.profileAndAppearance}
         </h2>
 
         {/* Avatar & Cover Upload Preview Row */}

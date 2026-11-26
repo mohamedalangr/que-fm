@@ -5,32 +5,56 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserPublicProfile } from "@voxa/shared";
 import { Eye, Inbox, Plus, Settings, User } from "lucide-react";
-import { AUTH_USER_KEY } from "@/lib/api";
+import { AUTH_USER_KEY, getStoredToken, voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 import { AskComposerModal } from "./AskComposerModal";
 
 export function BottomNavBar() {
   const pathname = usePathname();
+  const { t } = useVoxaLang();
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
+  const [pendingCount, setPendingCount] = useState<number>(0);
   const [askModalOpen, setAskModalOpen] = useState(false);
 
-  useEffect(() => {
-    const sync = () => {
-      if (typeof window === "undefined") return;
-      const raw = window.localStorage.getItem(AUTH_USER_KEY);
-      if (raw) {
-        try {
-          setCurrentUser(JSON.parse(raw));
-          return;
-        } catch {
-          // ignore
+  const sync = async () => {
+    if (typeof window === "undefined") return;
+    const raw = window.localStorage.getItem(AUTH_USER_KEY);
+    if (raw) {
+      try {
+        const parsed: UserPublicProfile = JSON.parse(raw);
+        setCurrentUser(parsed);
+        if (typeof parsed.pending_inbox_count === "number") {
+          setPendingCount(parsed.pending_inbox_count);
         }
+      } catch {
+        setCurrentUser(null);
       }
+    } else {
       setCurrentUser(null);
-    };
+      setPendingCount(0);
+    }
+
+    if (getStoredToken()) {
+      try {
+        const freshMe = await voxaApi.getMe();
+        setCurrentUser(freshMe);
+        setPendingCount(freshMe.pending_inbox_count ?? 0);
+        window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(freshMe));
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  useEffect(() => {
     sync();
     window.addEventListener("voxa-auth-change", sync);
-    return () => window.removeEventListener("voxa-auth-change", sync);
-  }, []);
+    window.addEventListener("voxa-inbox-change", sync);
+    return () => {
+      window.removeEventListener("voxa-auth-change", sync);
+      window.removeEventListener("voxa-inbox-change", sync);
+    };
+  }, [pathname]);
 
   const profileHref = currentUser ? `/u/${currentUser.username}` : "/login";
 
@@ -56,10 +80,10 @@ export function BottomNavBar() {
             }`}
           >
             <Eye className="h-5 w-5" />
-            <span>Wall</span>
+            <span>{t.wall}</span>
           </Link>
 
-          {/* Inbox */}
+          {/* Inbox with Real Live Pending Count Badge */}
           <Link
             href="/inbox"
             className={`relative flex flex-col items-center gap-0.5 text-[11px] font-bold ${
@@ -70,13 +94,13 @@ export function BottomNavBar() {
           >
             <div className="relative">
               <Inbox className="h-5 w-5" />
-              {currentUser && (
-                <span className="absolute -right-2 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF3B5C] px-1 text-[9px] font-black text-white">
-                  3
+              {currentUser && pendingCount > 0 && (
+                <span className="absolute -right-2.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF3B5C] px-1 text-[9px] font-black text-white shadow-xs">
+                  {pendingCount}
                 </span>
               )}
             </div>
-            <span>Inbox</span>
+            <span>{t.inbox}</span>
           </Link>
 
           {/* Center Floating Coral '+' Button */}
@@ -99,7 +123,7 @@ export function BottomNavBar() {
             }`}
           >
             <User className="h-5 w-5" />
-            <span>{currentUser ? "My Profile" : "Log in"}</span>
+            <span>{currentUser ? t.myProfile : t.login}</span>
           </Link>
 
           {/* Settings */}
@@ -112,7 +136,7 @@ export function BottomNavBar() {
             }`}
           >
             <Settings className="h-5 w-5" />
-            <span>Settings</span>
+            <span>{t.settings}</span>
           </Link>
         </div>
       </div>
@@ -123,6 +147,11 @@ export function BottomNavBar() {
         recipientUsername={currentUser?.username || "layla"}
         recipientDisplayName={currentUser?.display_name || "Layla Al-Mansoor"}
         recipientAvatar={currentUser?.avatar_url}
+        onSentSuccess={() => {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("voxa-inbox-change"));
+          }
+        }}
       />
     </>
   );

@@ -156,6 +156,8 @@ export interface UserPublicProfile {
   streak_days?: number;
   followers_count: number;
   following_count: number;
+  pending_inbox_count?: number;
+  is_followed_by_me?: boolean;
   notification_prefs?: Record<string, boolean>;
   created_at: string;
 }
@@ -346,8 +348,16 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       const q = searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : '';
       return request<UserPublicProfile[]>(`/users${q}`);
     },
+    checkUsernameAvailability(username: string): Promise<{ username: string; available: boolean; reason: string }> {
+      return request<{ username: string; available: boolean; reason: string }>(
+        `/users/check-username/${encodeURIComponent(username.replace(/^@/, ''))}`
+      );
+    },
     getProfile(username: string): Promise<UserPublicProfile> {
       return request<UserPublicProfile>(`/users/${encodeURIComponent(username.replace(/^@/, ''))}`);
+    },
+    getUserFollowers(username: string): Promise<UserPublicProfile[]> {
+      return request<UserPublicProfile[]>(`/users/${encodeURIComponent(username.replace(/^@/, ''))}/followers`);
     },
     getUserAnswers(
       username: string,
