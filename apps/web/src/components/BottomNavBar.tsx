@@ -61,7 +61,8 @@ export function BottomNavBar() {
   if (
     pathname === "/" ||
     pathname === "/login" ||
-    pathname === "/signup"
+    pathname === "/signup" ||
+    pathname?.startsWith("/ctrl-admin")
   ) {
     return null;
   }

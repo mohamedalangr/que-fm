@@ -104,6 +104,12 @@ async def login_user(payload: UserLoginRequest, db: Session = Depends(get_db)) -
             detail="Invalid username/email or password.",
         )
 
+    if bool(getattr(user, "is_suspended", False)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been suspended by platform administration.",
+        )
+
     token = create_access_token(user.id, {"username": user.username})
     return AuthTokenResponse(
         access_token=token,

@@ -4,11 +4,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import select, text
 
-from app.api.v1 import answers, auth, events, questions, users
+from app.api.v1 import admin, answers, auth, events, questions, users
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
+from app.core.security import get_password_hash
+from app.models import User
 from app.services.seed import seed_initial_data
 
 
@@ -29,6 +31,8 @@ def _ensure_new_columns() -> None:
         "ALTER TABLE users ADD COLUMN profile_views INTEGER NOT NULL DEFAULT 42",
         "ALTER TABLE users ADD COLUMN last_daily_claim VARCHAR(32)",
         "ALTER TABLE users ADD COLUMN muted_words TEXT",
+        "ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN is_suspended BOOLEAN NOT NULL DEFAULT 0",
         "ALTER TABLE questions ADD COLUMN question_mode VARCHAR(20) NOT NULL DEFAULT 'friend'",
         "ALTER TABLE questions ADD COLUMN poll_option_a VARCHAR(120)",
         "ALTER TABLE questions ADD COLUMN poll_option_b VARCHAR(120)",
@@ -48,11 +52,31 @@ def _ensure_new_columns() -> None:
                 pass
 
 
+def _ensure_admin_controller() -> None:
+    """Idempotently ensures the dedicated platform controller account (@voxa_admin) exists."""
+    with SessionLocal() as db:
+        existing = db.execute(select(User).where(User.username == "voxa_admin")).scalar_one_or_none()
+        if not existing:
+            ctrl = User(
+                username="voxa_admin",
+                display_name="Voxa Platform Controller",
+                email="admin@voxa.fm",
+                password_hash=get_password_hash("voxa_ctrl_2026"),
+                bio="Official Platform Administration & Safety Controller",
+                avatar_url="https://api.dicebear.com/9.x/glass/svg?seed=voxa_admin",
+                is_admin=True,
+                coins_balance=9999,
+            )
+            db.add(ctrl)
+            db.commit()
+
+
 def init_db_and_seed() -> None:
     Base.metadata.create_all(bind=engine)
     _ensure_new_columns()
     with SessionLocal() as db:
         seed_initial_data(db)
+    _ensure_admin_controller()
 
 
 init_db_and_seed()
@@ -89,6 +113,7 @@ app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(questions.router, prefix=settings.API_V1_STR)
 app.include_router(answers.router, prefix=settings.API_V1_STR)
 app.include_router(events.router, prefix=settings.API_V1_STR)
+app.include_router(admin.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", tags=["System"])

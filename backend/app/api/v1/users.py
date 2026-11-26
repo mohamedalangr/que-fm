@@ -32,7 +32,7 @@ async def list_featured_creators(
     db: Session = Depends(get_db),
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[UserPublicProfile]:
-    stmt = select(User)
+    stmt = select(User).where(User.is_admin.is_(False), User.is_suspended.is_(False))
     if q and q.strip():
         term = f"%{q.strip().lower()}%"
         stmt = stmt.where(or_(User.username.ilike(term), User.display_name.ilike(term)))
@@ -40,6 +40,28 @@ async def list_featured_creators(
     users = db.execute(stmt).scalars().all()
     viewer_id = viewer.id if viewer else None
     return [build_user_public_profile(db, u, viewer_id=viewer_id) for u in users]
+
+
+@router.get("/me/following", response_model=list[UserPublicProfile])
+async def get_my_following_list(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[UserPublicProfile]:
+    """
+    Returns ONLY the list of creators that the signed-in user follows.
+    (Followers who follow you remain strictly private and anonymous.)
+    """
+    followed_users = (
+        db.execute(
+            select(User)
+            .join(Follow, Follow.following_id == User.id)
+            .where(Follow.follower_id == current_user.id, User.is_suspended.is_(False))
+            .order_by(Follow.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return [build_user_public_profile(db, u, viewer_id=current_user.id) for u in followed_users]
 
 
 @router.post("/me/boost", response_model=UserPublicProfile)
@@ -276,25 +298,13 @@ async def get_user_followers(
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[UserPublicProfile]:
     """
-    Returns the list of users who follow @{username} for the interactive Followers Modal.
+    Secret Admirers Privacy Rule: Who followed a user is strictly private on Voxa.fm.
+    No user (not even the profile owner) can inspect the identities of their followers.
     """
-    clean_username = username.lstrip("@").strip().lower()
-    user = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Creator @{clean_username} not found.")
-
-    follower_users = (
-        db.execute(
-            select(User)
-            .join(Follow, Follow.follower_id == User.id)
-            .where(Follow.following_id == user.id)
-            .order_by(Follow.created_at.desc())
-        )
-        .scalars()
-        .all()
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Followers list is strictly private on Voxa.fm — only the total follower count is visible.",
     )
-    viewer_id = viewer.id if viewer else None
-    return [build_user_public_profile(db, u, viewer_id=viewer_id) for u in follower_users]
 
 
 @router.get("/{username}/answers", response_model=list[QACardItem])

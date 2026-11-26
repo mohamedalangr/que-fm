@@ -146,6 +146,8 @@ export default function VoxaMobileApp() {
   const [analyticsData, setAnalyticsData] =
     useState<CreatorAnalyticsResponse | null>(null);
   const [insightsModalOpen, setInsightsModalOpen] = useState(false);
+  const [followingModalOpen, setFollowingModalOpen] = useState(false);
+  const [followingList, setFollowingList] = useState<UserPublicProfile[]>([]);
 
   // Inbox Reply & 15s Voice Recorder State
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -1334,6 +1336,30 @@ export default function VoxaMobileApp() {
             </View>
             <Text style={styles.answerText}>{currentUser?.bio}</Text>
 
+            <View style={[styles.rowGap, { marginTop: 10 }]}>
+              <View style={styles.switchChip}>
+                <Text style={styles.switchChipText}>
+                  🔒 {currentUser?.followers_count || 0} Followers
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const list = await client.getMyFollowing();
+                    setFollowingList(list);
+                    setFollowingModalOpen(true);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                style={styles.switchChip}
+              >
+                <Text style={[styles.switchChipText, { color: "#FF5A36" }]}>
+                  Following ({currentUser?.following_count || 0}) ↗
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <View style={[styles.rowGap, { marginTop: 12 }]}>
               {(["latest", "top"] as const).map((st) => (
                 <TouchableOpacity
@@ -1669,6 +1695,51 @@ export default function VoxaMobileApp() {
             <TouchableOpacity
               onPress={() => setInsightsModalOpen(false)}
               style={styles.coralPillBtn}
+            >
+              <Text style={[styles.coralPillBtnText, { textAlign: "center" }]}>
+                Done
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Following List Modal (Followers remain strictly private!) */}
+      <Modal visible={followingModalOpen} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.pageHeading}>
+              Creators You Follow ({followingList.length})
+            </Text>
+            <Text style={[styles.anonLabel, { marginBottom: 10 }]}>
+              🔒 Who follows you remains strictly private on Voxa.fm
+            </Text>
+            {followingList.length === 0 ? (
+              <Text style={styles.answerText}>
+                You aren&apos;t following anyone yet.
+              </Text>
+            ) : (
+              followingList.map((fu) => (
+                <View key={fu.id} style={styles.leaderRow}>
+                  <Text style={styles.leaderName}>
+                    {fu.display_name} (@{fu.username})
+                  </Text>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      await client.toggleFollow(fu.username);
+                      setFollowingList((prev) =>
+                        prev.filter((u) => u.id !== fu.id)
+                      );
+                    }}
+                  >
+                    <Text style={styles.deleteText}>Unfollow</Text>
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+            <TouchableOpacity
+              onPress={() => setFollowingModalOpen(false)}
+              style={[styles.coralPillBtn, { marginTop: 14 }]}
             >
               <Text style={[styles.coralPillBtnText, { textAlign: "center" }]}>
                 Done

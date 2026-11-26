@@ -159,6 +159,8 @@ export interface UserPublicProfile {
   profile_views?: number;
   daily_claim_available?: boolean;
   muted_words?: string | null;
+  is_admin?: boolean;
+  is_suspended?: boolean;
   badges?: string[];
   followers_count: number;
   following_count: number;
@@ -337,6 +339,29 @@ export interface CreatorAnalyticsResponse {
   top_answer_likes: number;
 }
 
+export interface AdminOverviewResponse {
+  total_users: number;
+  suspended_users: number;
+  total_questions: number;
+  pending_questions: number;
+  blocked_questions: number;
+  total_answers: number;
+  voice_answers: number;
+  super_asks: number;
+  boosted_creators: number;
+}
+
+export interface AdminModerationQuestionItem {
+  id: string;
+  recipient_username: string;
+  body: string;
+  vibe_label: string;
+  vibe_reason?: string | null;
+  status: string;
+  is_super_ask: boolean;
+  created_at: string;
+}
+
 export interface VoxaClientOptions {
   baseUrl?: string;
   getToken?: () => string | null;
@@ -397,6 +422,9 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     },
     getUserFollowers(username: string): Promise<UserPublicProfile[]> {
       return request<UserPublicProfile[]>(`/users/${encodeURIComponent(username.replace(/^@/, ''))}/followers`);
+    },
+    getMyFollowing(): Promise<UserPublicProfile[]> {
+      return request<UserPublicProfile[]>('/users/me/following');
     },
     getUserAnswers(
       username: string,
@@ -500,6 +528,48 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     },
     clearBlockedInbox(): Promise<{ cleared: boolean; deleted_count: number; message: string }> {
       return request('/questions/inbox/clear-blocked', {
+        method: 'DELETE',
+      });
+    },
+    adminGetOverview(): Promise<AdminOverviewResponse> {
+      return request<AdminOverviewResponse>('/admin/overview');
+    },
+    adminListUsers(searchQuery?: string): Promise<UserPublicProfile[]> {
+      const q = searchQuery ? `?q=${encodeURIComponent(searchQuery)}` : '';
+      return request<UserPublicProfile[]>(`/admin/users${q}`);
+    },
+    adminUpdateUser(
+      userId: string,
+      payload: Partial<{
+        coins_balance: number;
+        is_boosted: boolean;
+        is_admin: boolean;
+        is_suspended: boolean;
+      }>
+    ): Promise<UserPublicProfile> {
+      return request<UserPublicProfile>(`/admin/users/${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+    },
+    adminGetModeration(): Promise<{
+      blocked_questions: AdminModerationQuestionItem[];
+      recent_answers: QACardItem[];
+    }> {
+      return request('/admin/moderation');
+    },
+    adminApproveQuestion(questionId: string): Promise<{ approved: boolean; question_id: string }> {
+      return request(`/admin/questions/${encodeURIComponent(questionId)}/approve`, {
+        method: 'PATCH',
+      });
+    },
+    adminDeleteQuestion(questionId: string): Promise<{ deleted: boolean; question_id: string }> {
+      return request(`/admin/questions/${encodeURIComponent(questionId)}`, {
+        method: 'DELETE',
+      });
+    },
+    adminDeleteAnswer(answerId: string): Promise<{ deleted: boolean; answer_id: string }> {
+      return request(`/admin/answers/${encodeURIComponent(answerId)}`, {
         method: 'DELETE',
       });
     },

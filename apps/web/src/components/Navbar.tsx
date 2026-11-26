@@ -60,7 +60,10 @@ export function Navbar() {
   const [liveToast, setLiveToast] = useState<string | null>(null);
 
   const isStandalonePublicPage =
-    pathname === "/" || pathname === "/login" || pathname === "/signup";
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname?.startsWith("/ctrl-admin");
 
   useEffect(() => {
     setSfxMuted(isSfxMuted());

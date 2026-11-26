@@ -209,7 +209,7 @@ async def _run_e2e_checks():
         assert following_feed.status_code == 200
         assert len(following_feed.json()) >= 1
 
-        # 9. Verify Username Availability Check, Followers List, and Dynamic Pending Inbox Count
+        # 9. Verify Username Availability Check, Private Followers Lock, Visible Following List, and Dynamic Pending Inbox Count
         avail_taken = await client.get("/api/v1/users/check-username/layla")
         assert avail_taken.status_code == 200
         assert avail_taken.json()["available"] is False
@@ -218,9 +218,14 @@ async def _run_e2e_checks():
         assert avail_free.status_code == 200
         assert avail_free.json()["available"] is True
 
+        # Secret Admirers Rule: Who followed a user is strictly private (403 Forbidden)
         followers_resp = await client.get("/api/v1/users/layla/followers", headers=headers)
-        assert followers_resp.status_code == 200
-        assert len(followers_resp.json()) >= 1
+        assert followers_resp.status_code == 403
+
+        # Visible Following List: Each user CAN see who they follow
+        following_resp = await client.get("/api/v1/users/me/following", headers=headers)
+        assert following_resp.status_code == 200
+        assert len(following_resp.json()) >= 1
 
         me_resp = await client.get("/api/v1/auth/me", headers=headers)
         assert me_resp.status_code == 200
@@ -397,6 +402,32 @@ async def _run_e2e_checks():
         assert muted_q.json()["vibe_shield_passed"] is False
         assert muted_q.json()["vibe_label"] == "muted"
         assert muted_q.json()["status"] == "blocked"
+
+        # 14. Verify Dedicated Platform Administration & Controller Portal (/api/v1/admin/*)
+        # Regular users cannot access /admin/* (403 Forbidden)
+        non_admin_attempt = await client.get("/api/v1/admin/overview", headers=headers)
+        assert non_admin_attempt.status_code == 403
+
+        # Dedicated Admin Controller Login (@voxa_admin)
+        admin_login = await client.post(
+            "/api/v1/auth/login",
+            json={"username_or_email": "voxa_admin", "password": "voxa_ctrl_2026"},
+        )
+        assert admin_login.status_code == 200
+        assert admin_login.json()["user"]["is_admin"] is True
+        admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+        admin_ov = await client.get("/api/v1/admin/overview", headers=admin_headers)
+        assert admin_ov.status_code == 200
+        assert admin_ov.json()["total_users"] >= 3
+
+        admin_users = await client.get("/api/v1/admin/users?q=layla", headers=admin_headers)
+        assert admin_users.status_code == 200
+        assert len(admin_users.json()) >= 1
+
+        admin_mod = await client.get("/api/v1/admin/moderation", headers=admin_headers)
+        assert admin_mod.status_code == 200
+        assert len(admin_mod.json()["blocked_questions"]) >= 1
 
 
 def test_voxa_backend_e2e():

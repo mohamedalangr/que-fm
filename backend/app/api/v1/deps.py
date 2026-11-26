@@ -72,7 +72,23 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required. Please log in.",
         )
+    if bool(getattr(user, "is_suspended", False)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been suspended by platform administration.",
+        )
     return user
+
+
+async def require_admin(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    if not bool(getattr(current_user, "is_admin", False)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform Administrator privileges required.",
+        )
+    return current_user
 
 
 def build_user_public_profile(
@@ -180,6 +196,8 @@ def build_user_public_profile(
         profile_views=profile_views,
         daily_claim_available=daily_claim_available,
         muted_words=getattr(user, "muted_words", None),
+        is_admin=bool(getattr(user, "is_admin", False)),
+        is_suspended=bool(getattr(user, "is_suspended", False)),
         badges=badges,
         followers_count=int(followers_count),
         following_count=int(following_count),

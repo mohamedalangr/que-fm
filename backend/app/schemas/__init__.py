@@ -79,6 +79,8 @@ class UserPublicProfile(BaseModel):
     profile_views: int = 42
     daily_claim_available: bool = True
     muted_words: Optional[str] = None
+    is_admin: bool = False
+    is_suspended: bool = False
     badges: list[str] = []
     followers_count: int = 0
     following_count: int = 0
@@ -285,3 +287,33 @@ class CreatorAnalyticsResponse(BaseModel):
     reactions_breakdown: dict[str, int]
     top_answer_question: Optional[str] = None
     top_answer_likes: int = 0
+
+
+class AdminUserUpdateRequest(BaseModel):
+    coins_balance: Optional[int] = Field(default=None, ge=0, le=1000000)
+    is_boosted: Optional[bool] = None
+    is_admin: Optional[bool] = None
+    is_suspended: Optional[bool] = None
+
+
+class AdminOverviewResponse(BaseModel):
+    total_users: int
+    suspended_users: int
+    total_questions: int
+    pending_questions: int
+    blocked_questions: int
+    total_answers: int
+    voice_answers: int
+    super_asks: int
+    boosted_creators: int
+
+
+class AdminModerationQuestionItem(BaseModel):
+    id: str
+    recipient_username: str
+    body: str
+    vibe_label: str
+    vibe_reason: Optional[str] = None
+    status: str
+    is_super_ask: bool = False
+    created_at: datetime
