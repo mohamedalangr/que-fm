@@ -225,6 +225,27 @@ async def _run_e2e_checks():
         me_resp = await client.get("/api/v1/auth/me", headers=headers)
         assert me_resp.status_code == 200
         assert isinstance(me_resp.json()["pending_inbox_count"], int)
+        assert len(me_resp.json()["badges"]) >= 1
+
+        # 10. Verify Secret Answer Unlock with Flame Coins, Profile Wall Boost, and 24h Live AMA Topic
+        unlock_resp = await client.post(
+            f"/api/v1/answers/{versus_ans_id}/unlock-secret",
+            headers=headers,
+        )
+        assert unlock_resp.status_code == 200
+        assert unlock_resp.json()["unlocked"] is True
+
+        boost_resp = await client.post("/api/v1/users/me/boost", headers=headers)
+        assert boost_resp.status_code == 200
+        assert boost_resp.json()["is_boosted"] is True
+
+        ama_update = await client.patch(
+            "/api/v1/users/me",
+            headers=headers,
+            json={"ama_topic": "🌙 Late Night Design & Startup AMA!"},
+        )
+        assert ama_update.status_code == 200
+        assert ama_update.json()["ama_topic"] == "🌙 Late Night Design & Startup AMA!"
 
         # Broadcast Shoutout ('👋 Ask people') reaches multiple active community creators at once
         shoutout_q = await client.post(

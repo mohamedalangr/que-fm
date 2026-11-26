@@ -7,21 +7,52 @@ import {
   TopQuestionCard,
   UserPublicProfile,
 } from "@voxa/shared";
-import { Flame, Image as ImageIcon, Send, Users, Volume2, X } from "lucide-react";
+import { Dices, Flame, Image as ImageIcon, Send, Sparkles, Users, Volume2, X, Zap } from "lucide-react";
 import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { VoiceRecorderStudio } from "@/components/VoiceRecorderStudio";
 
+const WHEEL_CHALLENGES = [
+  {
+    category: "🌶️ Spicy Truth",
+    prompt: "What is the biggest lie you ever told to get out of plans?",
+  },
+  {
+    category: "🎙️ 15s Voice Dare",
+    prompt: "Record a 15-second voice note doing your best movie trailer voice!",
+  },
+  {
+    category: "🔥 Unpopular Opinion",
+    prompt: "What is something everyone pretends to like, but secretly hates?",
+  },
+  {
+    category: "🌙 Late Night Confession",
+    prompt: "What is a memory from this year you wish you could replay?",
+  },
+  {
+    category: "❤️❤️ Versus Challenge",
+    prompt: "Know the future 10 years ahead vs Change one decision from the past?",
+  },
+];
+
 export function WallView() {
-  const { t } = useVoxaLang();
+  const { lang, t } = useVoxaLang();
   const [creators, setCreators] = useState<UserPublicProfile[]>([]);
   const [topQuestions, setTopQuestions] = useState<TopQuestionCard[]>([]);
   const [feed, setFeed] = useState<QACardItem[]>([]);
   const [activeTab, setActiveTab] = useState<"discover" | "voice" | "following">("discover");
   const [loading, setLoading] = useState(true);
   const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
+
+  // Feature 5: Spin the Q&A Wheel State
+  const [spinningWheel, setSpinningWheel] = useState(false);
+  const [wheelChallenge, setWheelChallenge] = useState<{
+    category: string;
+    prompt: string;
+  } | null>(null);
+  const [boostMsg, setBoostMsg] = useState<string | null>(null);
 
   const [activeTopPrompt, setActiveTopPrompt] =
     useState<TopQuestionCard | null>(null);
@@ -103,27 +134,134 @@ export function WallView() {
     }
   };
 
+  const handleSpinWheel = () => {
+    setSpinningWheel(true);
+    let ticks = 0;
+    const interval = setInterval(() => {
+      ticks += 1;
+      setWheelChallenge(
+        WHEEL_CHALLENGES[Math.floor(Math.random() * WHEEL_CHALLENGES.length)]
+      );
+      if (ticks >= 8) {
+        clearInterval(interval);
+        setSpinningWheel(false);
+      }
+    }, 90);
+  };
+
+  const handleBoostMyProfile = async () => {
+    try {
+      const updated = await voxaApi.boostProfileWithCoins();
+      setBoostMsg(
+        `⚡ @${updated.username} Boosted to #1 on Wall! (${updated.coins_balance} 🔥 left)`
+      );
+      loadWallData(activeTab);
+      setTimeout(() => setBoostMsg(null), 3500);
+    } catch (err: unknown) {
+      setBoostMsg(
+        err instanceof Error
+          ? err.message
+          : "Log in & earn 50 🔥 Coins to boost!"
+      );
+      setTimeout(() => setBoostMsg(null), 3500);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      {/* Page Title Row (Image 4: "Wall" + VIP/Coins badge) */}
-      <div className="flex items-center justify-between">
+      {boostMsg && (
+        <div className="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs font-extrabold text-[#FF5A36]">
+          {boostMsg}
+        </div>
+      )}
+
+      {/* Page Title Row + Spin the Wheel + Boost Profile with Flame Coins */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-slate-900">
-            Wall
+            {t.wall}
           </h1>
           <p className="text-xs font-semibold text-slate-400">
-            Also show answers my friends like
+            {t.wallSub}
           </p>
         </div>
 
-        <Link
-          href="/inbox"
-          className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-xs font-extrabold text-[#FF5A36]"
-        >
-          <Flame className="h-4 w-4 fill-[#FF5A36]" />
-          <span>150 Coins</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSpinWheel}
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF7A36] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm hover:brightness-105 transition"
+          >
+            <Dices className={`h-4 w-4 ${spinningWheel ? "animate-spin" : ""}`} />
+            <span>
+              {lang === "ar" ? "🎡 عجلة التحديات" : "🎡 Spin Q&A Wheel"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleBoostMyProfile}
+            title="Spend 50 Flame Coins to feature your profile on the Wall"
+            className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-extrabold text-[#FF5A36] hover:bg-orange-100 transition"
+          >
+            <Zap className="h-3.5 w-3.5 fill-[#FF5A36]" />
+            <span>{lang === "ar" ? "ترقية (50 🔥)" : "Boost (50 🔥)"}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Interactive Spin the Q&A Wheel Result Card */}
+      {wheelChallenge && (
+        <div className="rounded-2xl border-2 border-[#FF5A36] bg-gradient-to-r from-orange-50 via-white to-rose-50 p-4 shadow-md">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF5A36] px-2.5 py-0.5 text-[10px] font-black text-white">
+              <Sparkles className="h-3 w-3" />
+              <span>{wheelChallenge.category}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setWheelChallenge(null)}
+              className="text-xs font-bold text-slate-400 hover:text-slate-700"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="text-base font-black text-slate-900 mb-3">
+            &ldquo;{wheelChallenge.prompt}&rdquo;
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTopPrompt({
+                  id: "wheel",
+                  prompt_body: wheelChallenge.prompt,
+                  category: wheelChallenge.category,
+                  author_name: "Q&A Wheel",
+                  author_avatar: "",
+                  bg_image: "",
+                  answers_count: 1,
+                });
+                setTopAnswerText("");
+                setTopPhotoUrl("");
+                setTopVoice(null);
+              }}
+              className="rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#e94d2b]"
+            >
+              {lang === "ar"
+                ? "أجب واربح +25 🔥"
+                : "Answer Challenge (+25 🔥)"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSpinWheel}
+              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              {lang === "ar" ? "أدر العجلة مجدداً 🎲" : "Spin Again 🎲"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Image 4: "Top questions" Horizontal Story Cards with [ Answer ] Button */}
       <section className="space-y-2.5">

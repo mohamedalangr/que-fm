@@ -36,6 +36,13 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
   const [isDeleted, setIsDeleted] = useState(false);
   const [reported, setReported] = useState(false);
 
+  // Feature 1: Secret Answer Blur & 50 🔥 Flame Coin Unlock State (Reference Image 6)
+  const [secretUnlocked, setSecretUnlocked] = useState<boolean>(
+    !Boolean(item.is_secret)
+  );
+  const [unlockingSecret, setUnlockingSecret] = useState(false);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+
   // Interactive Versus Poll Voting State
   const hasVersusPoll = Boolean(item.poll_option_a && item.poll_option_b);
   const [votesA, setVotesA] = useState<number>(item.poll_votes_a || 4);
@@ -298,32 +305,85 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
         </div>
       </div>
 
-      {/* Creator Answer Body: Text, Photo, or 15s Voice Note */}
-      <div className="space-y-3">
-        {item.text_body && (
-          <p className="text-sm sm:text-base text-slate-800 leading-relaxed">
-            {item.text_body}
+      {/* Creator Answer Body: Text, Photo, or 15s Voice Note (or Secret Answer Unlock Gate!) */}
+      {!secretUnlocked ? (
+        <div className="relative overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 p-5 text-center text-white shadow-md">
+          <div className="mx-auto mb-2 text-3xl">🙈</div>
+          <h4 className="text-sm font-black text-white">
+            Secret Answer by @{item.author.username}
+          </h4>
+          <p className="mt-1 text-xs text-slate-300">
+            Unlock this secret answer using your free 🔥 Flame Coins!
           </p>
-        )}
+          {unlockError && (
+            <p className="mt-2 text-xs font-bold text-rose-400">
+              {unlockError}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={unlockingSecret}
+            onClick={async () => {
+              setUnlockingSecret(true);
+              setUnlockError(null);
+              try {
+                await voxaApi.unlockSecretAnswer(item.answer_id);
+                setSecretUnlocked(true);
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("voxa-inbox-change"));
+                }
+              } catch (err: unknown) {
+                setUnlockError(
+                  err instanceof Error
+                    ? err.message
+                    : "Need 50 🔥 Coins to unlock"
+                );
+              } finally {
+                setUnlockingSecret(false);
+              }
+            }}
+            className="mt-3.5 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF7A36] px-5 py-2 text-xs font-extrabold text-white shadow-lg hover:brightness-110 transition"
+          >
+            <span>
+              {unlockingSecret
+                ? "Unlocking..."
+                : "Unlock Secret Answer (50 🔥 Coins)"}
+            </span>
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {item.is_secret && (
+            <span className="inline-block rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800">
+              🔓 Secret Answer Unlocked
+            </span>
+          )}
 
-        {item.photo_url && (
-          <div className="overflow-hidden rounded-2xl border border-slate-200">
-            <img
-              src={voxaApi.resolveMediaUrl(item.photo_url) || item.photo_url}
-              alt="Answer attachment"
-              className="w-full max-h-80 object-cover"
+          {item.text_body && (
+            <p className="text-sm sm:text-base text-slate-800 leading-relaxed">
+              {item.text_body}
+            </p>
+          )}
+
+          {item.photo_url && (
+            <div className="overflow-hidden rounded-2xl border border-slate-200">
+              <img
+                src={voxaApi.resolveMediaUrl(item.photo_url) || item.photo_url}
+                alt="Answer attachment"
+                className="w-full max-h-80 object-cover"
+              />
+            </div>
+          )}
+
+          {item.audio_url && (
+            <VoiceWaveformPlayer
+              audioUrl={item.audio_url}
+              durationSec={item.audio_duration_sec}
+              peaks={item.waveform_peaks}
             />
-          </div>
-        )}
-
-        {item.audio_url && (
-          <VoiceWaveformPlayer
-            audioUrl={item.audio_url}
-            durationSec={item.audio_duration_sec}
-            peaks={item.waveform_peaks}
-          />
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Action Row: Heart + Emoji Reactions Bar (❤️ 😂 🔥 😮) | Chat Thread | Pin / Share / Delete */}
       <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-slate-400">

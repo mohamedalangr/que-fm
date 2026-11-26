@@ -236,6 +236,7 @@ async def create_answer(
         track_title=payload.track_title,
         track_artist=payload.track_artist,
         card_theme=payload.card_theme,
+        is_secret=payload.is_secret,
     )
     question.status = "answered"
 
@@ -438,6 +439,45 @@ async def toggle_pin_answer(
     answer.is_pinned = new_pinned
     db.commit()
     return {"answer_id": answer.id, "is_pinned": answer.is_pinned}
+
+
+@router.post("/answers/{answer_id}/unlock-secret")
+async def unlock_secret_answer_with_coins(
+    answer_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> dict:
+    """
+    Feature 1: Spend 50 Flame Coins (🔥) to unlock a blurred '🙈 Secret Answer' (Reference Image 6),
+    and transfer +25 bonus coins to the answer's creator!
+    """
+    answer = db.execute(
+        select(Answer).options(joinedload(Answer.author)).where(Answer.id == answer_id)
+    ).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found.")
+
+    cost = 50
+    remaining_coins = 100
+    if current_user:
+        bal = int(getattr(current_user, "coins_balance", 150) or 150)
+        if bal < cost:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"You need {cost} 🔥 Flame Coins to unlock this Secret Answer. Answer a question to earn +25 🔥!",
+            )
+        current_user.coins_balance = bal - cost
+        remaining_coins = current_user.coins_balance
+
+    if answer.author:
+        answer.author.coins_balance = (getattr(answer.author, "coins_balance", 150) or 150) + 25
+
+    db.commit()
+    return {
+        "unlocked": True,
+        "answer_id": answer.id,
+        "remaining_coins": remaining_coins,
+    }
 
 
 @router.post("/answers/{answer_id}/vote")

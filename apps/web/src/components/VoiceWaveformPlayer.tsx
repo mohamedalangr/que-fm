@@ -10,6 +10,8 @@ interface VoiceWaveformPlayerProps {
   peaks?: number[];
 }
 
+type VoiceMode = "normal" | "deep" | "chipmunk";
+
 const DEFAULT_PEAKS = [
   0.3, 0.55, 0.75, 0.45, 0.88, 0.65, 0.35, 0.92, 0.74, 0.5, 0.68, 0.84, 0.42,
   0.76, 0.95, 0.61, 0.48, 0.82, 0.7, 0.54, 0.78, 0.9, 0.46, 0.32,
@@ -24,6 +26,7 @@ export function VoiceWaveformPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>("normal");
 
   const resolvedUrl = voxaApi.resolveMediaUrl(audioUrl) || "";
   const barPeaks = peaks && peaks.length >= 12 ? peaks : DEFAULT_PEAKS;
@@ -54,10 +57,36 @@ export function VoiceWaveformPlayer({
     };
   }, [totalSec]);
 
+  const applyPitchMode = (mode: VoiceMode) => {
+    setVoiceMode(mode);
+    const audio = audioRef.current as
+      | (HTMLAudioElement & {
+          preservesPitch?: boolean;
+          mozPreservesPitch?: boolean;
+          webkitPreservesPitch?: boolean;
+        })
+      | null;
+    if (!audio) return;
+
+    // Disable pitch preservation so changing playbackRate shifts voice pitch (Deep Incognito vs Chipmunk)
+    audio.preservesPitch = false;
+    audio.mozPreservesPitch = false;
+    audio.webkitPreservesPitch = false;
+
+    if (mode === "deep") {
+      audio.playbackRate = 0.78;
+    } else if (mode === "chipmunk") {
+      audio.playbackRate = 1.32;
+    } else {
+      audio.playbackRate = 1.0;
+    }
+  };
+
   const togglePlay = () => {
     const audio = audioRef.current;
     if (!audio) return;
 
+    applyPitchMode(voiceMode);
     if (isPlaying) {
       audio.pause();
       setIsPlaying(false);
@@ -67,6 +96,16 @@ export function VoiceWaveformPlayer({
         .then(() => setIsPlaying(true))
         .catch(() => setIsPlaying(false));
     }
+  };
+
+  const cycleVoiceDisguise = () => {
+    const next: VoiceMode =
+      voiceMode === "normal"
+        ? "deep"
+        : voiceMode === "deep"
+        ? "chipmunk"
+        : "normal";
+    applyPitchMode(next);
   };
 
   const formatTime = (sec: number) => {
@@ -109,6 +148,20 @@ export function VoiceWaveformPlayer({
           })}
         </div>
       </div>
+
+      {/* Feature 5: Voice Disguise / Pitch Filter Switcher */}
+      <button
+        type="button"
+        onClick={cycleVoiceDisguise}
+        title="Switch Voice FX (Normal / Deep Incognito / Chipmunk)"
+        className="rounded-full border border-orange-200 bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] shrink-0 transition"
+      >
+        {voiceMode === "normal"
+          ? "🎙️ Normal"
+          : voiceMode === "deep"
+          ? "🕵️ Deep FX"
+          : "🐿️ High FX"}
+      </button>
 
       <span className="text-xs font-mono font-bold text-[#FF5A36] shrink-0">
         {isPlaying ? formatTime(currentTime) : formatTime(totalSec)}

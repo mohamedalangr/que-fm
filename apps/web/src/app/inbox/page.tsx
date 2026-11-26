@@ -51,6 +51,7 @@ export default function CreatorInboxPage() {
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [textReply, setTextReply] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
+  const [isSecretReply, setIsSecretReply] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -214,10 +215,12 @@ export default function CreatorInboxPage() {
         audio_duration_sec: audioDuration,
         waveform_peaks: voicePayload?.peaks,
         card_theme: "sunset-glow",
+        is_secret: isSecretReply,
       });
 
       setTextReply("");
       setPhotoUrl("");
+      setIsSecretReply(false);
       setVoicePayload(null);
       setReplyingToId(null);
       setPublishedStoryCard(createdCard);
@@ -583,6 +586,20 @@ export default function CreatorInboxPage() {
                           onVoiceReady={(payload) => setVoicePayload(payload)}
                         />
 
+                        {/* Feature 1: Mark as Secret Answer Checkbox (Unlock for 50 🔥 Coins) */}
+                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900 select-none">
+                          <input
+                            type="checkbox"
+                            checked={isSecretReply}
+                            onChange={(e) => setIsSecretReply(e.target.checked)}
+                            className="h-3.5 w-3.5 rounded accent-[#FF5A36]"
+                          />
+                          <span>
+                            🙈 Secret Answer (Friends unlock for 50 🔥 Coins &
+                            you earn +25 🔥)
+                          </span>
+                        </label>
+
                         <div className="flex items-center justify-between pt-1">
                           <button
                             type="button"
@@ -650,14 +667,40 @@ export default function CreatorInboxPage() {
               You have {currentUser?.coins_balance || 150} Flame Coins!
             </h3>
             <p className="mt-1 text-xs text-slate-300">
-              Earn +25 🔥 coins automatically every time you answer a question
-              or record a 15s voice note.
+              Earn +25 🔥 coins every time you answer a question, and spend
+              coins to boost your profile or unlock friends&apos; 🙈 Secret
+              Answers!
             </p>
+
+            <div className="mt-4 space-y-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const updated = await voxaApi.boostProfileWithCoins();
+                    setCurrentUser(updated);
+                    setShowCoinsModal(false);
+                    showToast(
+                      `⚡ Profile Boosted to #1 on the Wall! (${updated.coins_balance} 🔥 left)`
+                    );
+                  } catch (err: unknown) {
+                    showToast(
+                      err instanceof Error
+                        ? err.message
+                        : "Need 50 🔥 Coins to boost"
+                    );
+                  }
+                }}
+                className="w-full rounded-2xl border border-orange-400/50 bg-white/10 py-2.5 text-xs font-extrabold text-orange-300 hover:bg-white/15 transition"
+              >
+                ⚡ Spend 50 🔥 — Boost My Profile to #1 on Wall
+              </button>
+            </div>
 
             <button
               type="button"
               onClick={() => setShowCoinsModal(false)}
-              className="mt-5 w-full rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF7A36] py-3 text-sm font-extrabold text-white shadow-lg"
+              className="mt-4 w-full rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF7A36] py-3 text-sm font-extrabold text-white shadow-lg"
             >
               Got it!
             </button>

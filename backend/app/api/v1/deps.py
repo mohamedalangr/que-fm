@@ -131,6 +131,22 @@ def build_user_public_profile(
             pass
 
     streak = int(getattr(user, "streak_days", 3) or 3)
+    ama_topic = getattr(user, "ama_topic", None)
+    if not ama_topic and user.username == "layla":
+        ama_topic = "🌙 Late Night Design & Music AMA — Ask anything!"
+
+    is_boosted = bool(getattr(user, "is_boosted", False))
+
+    # Compute Collectible Achievement Badges based on real creator milestones
+    badges: list[str] = ["🛡️ Zero-Bot Verified"]
+    if int(voice_answers_count) >= 1:
+        badges.append("🎙️ Voice Pioneer")
+    if streak >= 3:
+        badges.append(f"🔥 {streak}d Streak")
+    if int(total_likes_count) >= 50:
+        badges.append("❤️ Crowd Favorite")
+    if is_boosted:
+        badges.append("⚡ Wall VIP Boost")
 
     return UserPublicProfile(
         id=user.id,
@@ -154,6 +170,9 @@ def build_user_public_profile(
         voice_answers_count=int(voice_answers_count),
         coins_balance=int(getattr(user, "coins_balance", 150) or 150),
         streak_days=streak,
+        ama_topic=ama_topic,
+        is_boosted=is_boosted,
+        badges=badges,
         followers_count=int(followers_count),
         following_count=int(following_count),
         pending_inbox_count=int(pending_inbox_count),
@@ -244,6 +263,7 @@ def build_qa_card_item(db: Session, answer: Answer) -> QACardItem:
         card_theme=answer.card_theme,  # type: ignore[arg-type]
         likes_count=answer.likes_count,
         is_pinned=bool(getattr(answer, "is_pinned", False)),
+        is_secret=bool(getattr(answer, "is_secret", False)),
         reactions=default_reactions,
         comments=comments_list,
         answered_at=answer.created_at,

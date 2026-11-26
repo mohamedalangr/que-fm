@@ -51,6 +51,8 @@ class User(Base):
     theme_preference: Mapped[str] = mapped_column(String(30), default="midnight", nullable=False)
     coins_balance: Mapped[int] = mapped_column(Integer, default=150, nullable=False)
     streak_days: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    ama_topic: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    is_boosted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     notification_prefs: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -109,6 +111,7 @@ class Answer(Base):
     card_theme: Mapped[str] = mapped_column(String(30), default="midnight", nullable=False)
     likes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_pinned: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_secret: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     reactions_json: Mapped[Optional[str]] = mapped_column(Text, default='{"heart":0,"laugh":0,"fire":0,"wow":0}', nullable=True)
     poll_votes_a: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     poll_votes_b: Mapped[int] = mapped_column(Integer, default=1, nullable=False)

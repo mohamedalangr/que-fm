@@ -24,6 +24,8 @@ def _ensure_new_columns() -> None:
         "ALTER TABLE users ADD COLUMN is_online BOOLEAN NOT NULL DEFAULT 1",
         "ALTER TABLE users ADD COLUMN notification_prefs TEXT",
         "ALTER TABLE users ADD COLUMN streak_days INTEGER NOT NULL DEFAULT 3",
+        "ALTER TABLE users ADD COLUMN ama_topic VARCHAR(120)",
+        "ALTER TABLE users ADD COLUMN is_boosted BOOLEAN NOT NULL DEFAULT 0",
         "ALTER TABLE questions ADD COLUMN question_mode VARCHAR(20) NOT NULL DEFAULT 'friend'",
         "ALTER TABLE questions ADD COLUMN poll_option_a VARCHAR(120)",
         "ALTER TABLE questions ADD COLUMN poll_option_b VARCHAR(120)",
@@ -31,6 +33,7 @@ def _ensure_new_columns() -> None:
         "ALTER TABLE answers ADD COLUMN poll_votes_a INTEGER NOT NULL DEFAULT 4",
         "ALTER TABLE answers ADD COLUMN poll_votes_b INTEGER NOT NULL DEFAULT 2",
         "ALTER TABLE answers ADD COLUMN is_pinned BOOLEAN NOT NULL DEFAULT 0",
+        "ALTER TABLE answers ADD COLUMN is_secret BOOLEAN NOT NULL DEFAULT 0",
         "ALTER TABLE answers ADD COLUMN reactions_json TEXT",
     ]
     with engine.begin() as conn:

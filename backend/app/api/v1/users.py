@@ -29,10 +29,32 @@ async def list_featured_creators(
     if q and q.strip():
         term = f"%{q.strip().lower()}%"
         stmt = stmt.where(or_(User.username.ilike(term), User.display_name.ilike(term)))
-    stmt = stmt.order_by(User.created_at.asc()).limit(25)
+    stmt = stmt.order_by(User.is_boosted.desc(), User.created_at.asc()).limit(25)
     users = db.execute(stmt).scalars().all()
     viewer_id = viewer.id if viewer else None
     return [build_user_public_profile(db, u, viewer_id=viewer_id) for u in users]
+
+
+@router.post("/me/boost", response_model=UserPublicProfile)
+async def boost_my_profile_with_coins(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserPublicProfile:
+    """
+    Spend 50 Flame Coins (🔥) to feature/boost the creator's profile to #1 on the Community Wall Leaderboard.
+    """
+    cost = 50
+    balance = int(getattr(current_user, "coins_balance", 150) or 150)
+    if balance < cost:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"You need at least {cost} 🔥 Flame Coins to boost your profile (answer questions to earn more!).",
+        )
+    current_user.coins_balance = balance - cost
+    current_user.is_boosted = True
+    db.commit()
+    db.refresh(current_user)
+    return build_user_public_profile(db, current_user, viewer_id=current_user.id)
 
 
 @router.get("/check-username/{username}")

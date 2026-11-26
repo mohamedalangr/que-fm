@@ -341,11 +341,20 @@ export default function PublicProfileAskPage() {
                   )}
                 </div>
 
-                <div className="mt-1 flex items-center gap-2 text-xs text-slate-300">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2 w-2 rounded-full bg-emerald-400" />
                     Online
                   </span>
+                  {/* Feature 4: Collectible Profile Achievement Badges */}
+                  {(profile.badges || []).slice(0, 3).map((b, bi) => (
+                    <span
+                      key={bi}
+                      className="rounded-full bg-white/15 border border-white/20 px-2 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-xs"
+                    >
+                      {b}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
@@ -382,6 +391,21 @@ export default function PublicProfileAskPage() {
           </div>
         </div>
       </section>
+
+      {/* Feature 3: 24-Hour Live AMA Event Topic & Countdown Banner */}
+      {profile.ama_topic && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-200 bg-gradient-to-r from-[#FF3B5C] to-[#FF5A36] px-5 py-3 text-white shadow-sm">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-black">
+            <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
+              ⏳ Live 24h AMA
+            </span>
+            <span>{profile.ama_topic}</span>
+          </div>
+          <span className="font-mono text-xs font-bold text-white/90">
+            Ends in 23h 42m
+          </span>
+        </div>
+      )}
 
       {/* Desktop 2-Column Layout (Left = One Unified Ask Box + Tabs + Feed, Right = 3 Stat Circles + About Sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

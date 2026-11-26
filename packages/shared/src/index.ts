@@ -154,6 +154,9 @@ export interface UserPublicProfile {
   voice_answers_count?: number;
   coins_balance?: number;
   streak_days?: number;
+  ama_topic?: string | null;
+  is_boosted?: boolean;
+  badges?: string[];
   followers_count: number;
   following_count: number;
   pending_inbox_count?: number;
@@ -239,6 +242,7 @@ export interface AnswerCreateRequest {
   track_title?: string | null;
   track_artist?: string | null;
   card_theme?: CardTheme;
+  is_secret?: boolean;
 }
 
 export interface TopQuestionCard {
@@ -277,6 +281,7 @@ export interface QACardItem {
   card_theme: CardTheme;
   likes_count: number;
   is_pinned?: boolean;
+  is_secret?: boolean;
   reactions?: Record<string, number>;
   comments?: AnswerCommentItem[];
   answered_at: string;
@@ -419,11 +424,17 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       vibe_filter_level: VibeFilterLevel;
       active_prompt_deck: string;
       theme_preference: CardTheme;
+      ama_topic: string | null;
       notification_prefs: Record<string, boolean>;
     }>): Promise<UserPublicProfile> {
       return request<UserPublicProfile>('/users/me', {
         method: 'PATCH',
         body: JSON.stringify(payload),
+      });
+    },
+    boostProfileWithCoins(): Promise<UserPublicProfile> {
+      return request<UserPublicProfile>('/users/me/boost', {
+        method: 'POST',
       });
     },
     toggleFollow(username: string): Promise<{ following: boolean; username: string }> {
@@ -514,6 +525,11 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     },
     togglePinAnswer(answerId: string): Promise<{ answer_id: string; is_pinned: boolean }> {
       return request(`/answers/${answerId}/pin`, {
+        method: 'POST',
+      });
+    },
+    unlockSecretAnswer(answerId: string): Promise<{ unlocked: boolean; answer_id: string; remaining_coins: number }> {
+      return request(`/answers/${answerId}/unlock-secret`, {
         method: 'POST',
       });
     },

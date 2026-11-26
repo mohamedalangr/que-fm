@@ -48,6 +48,7 @@ class UserUpdateProfileRequest(BaseModel):
     vibe_filter_level: Optional[VibeFilterLevel] = None
     active_prompt_deck: Optional[str] = None
     theme_preference: Optional[CardTheme] = None
+    ama_topic: Optional[str] = Field(default=None, max_length=120)
     notification_prefs: Optional[dict[str, bool]] = None
 
 
@@ -72,6 +73,9 @@ class UserPublicProfile(BaseModel):
     voice_answers_count: int = 0
     coins_balance: int = 150
     streak_days: int = 3
+    ama_topic: Optional[str] = None
+    is_boosted: bool = False
+    badges: list[str] = []
     followers_count: int = 0
     following_count: int = 0
     pending_inbox_count: int = 0
@@ -172,6 +176,7 @@ class AnswerCreateRequest(BaseModel):
     track_title: Optional[str] = Field(default=None, max_length=120)
     track_artist: Optional[str] = Field(default=None, max_length=120)
     card_theme: CardTheme = "midnight"
+    is_secret: bool = False
 
 
 class DirectPromptAnswerRequest(BaseModel):
@@ -220,6 +225,7 @@ class QACardItem(BaseModel):
     card_theme: CardTheme
     likes_count: int
     is_pinned: bool = False
+    is_secret: bool = False
     reactions: dict[str, int] = {"heart": 0, "laugh": 0, "fire": 0, "wow": 0}
     comments: list[AnswerCommentItem] = []
     answered_at: datetime
