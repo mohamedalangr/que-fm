@@ -3,11 +3,13 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Modal,
   SafeAreaView,
   ScrollView,
   Share,
   StatusBar,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -17,6 +19,8 @@ import {
   createVoxaClient,
   QACardItem,
   QuestionInboxItem,
+  QuestionMode,
+  TopQuestionCard,
   UserPublicProfile,
   VibeFilterLevel,
 } from "@voxa/shared";
@@ -24,64 +28,185 @@ import {
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
+type MobileLang = "en" | "ar";
+
+const MOBILE_I18N = {
+  en: {
+    landingTag: "✨ ASK. VOICE. REPEAT. ANONYMOUSLY.",
+    landingTitle: "Curious what people really want to ask you?",
+    landingSub:
+      "Claim your personal voxa.fm/@username link. Reply with text, photos, or 15-second voice notes.",
+    login: "Log in",
+    signup: "Sign up",
+    wall: "Wall",
+    inbox: "Inbox",
+    profile: "Profile",
+    settings: "Settings",
+    topQuestions: "Top questions",
+    topCreators: "Top Creators • Streak Leaderboard",
+    all: "All",
+    voice: "Voice",
+    following: "Following",
+    newQuestionsBanner: (n: number) =>
+      `You have ${n} new ${n === 1 ? "question" : "questions"} :)`,
+    randomQ: "🎲 Random Q",
+    senderHint: "👁️ Sender Hint (Free)",
+    reply: "Answer",
+    postAnswer: "Post Answer",
+    pinned: "📌 Pinned Answer",
+    pin: "📌 Pin",
+    unpin: "Unpin",
+    chatAnon: "💬 Chat Anonymously",
+    qrCode: "📱 QR Code",
+    logout: "Log out of Voxa.fm",
+  },
+  ar: {
+    landingTag: "✨ اسأل. سجّل صوتك. كرر. بمجهولية.",
+    landingTitle: "هل لديك فضول لمعرفة ما يريد الناس سؤالك عنه؟",
+    landingSub:
+      "احجز رابطك الشخصي voxa.fm/@username وأجب بالنص أو الصور أو الملاحظات الصوتية (15 ثانية).",
+    login: "تسجيل الدخول",
+    signup: "إنشاء حساب",
+    wall: "الحائط",
+    inbox: "الوارد",
+    profile: "حسابي",
+    settings: "الإعدادات",
+    topQuestions: "أشهر الأسئلة",
+    topCreators: "أبرز صناع المحتوى • سلسلة التفاعل",
+    all: "الكل",
+    voice: "صوتيات",
+    following: "أتابعهم",
+    newQuestionsBanner: (n: number) => `لديك ${n} أسئلة جديدة في صندوق الوارد :)`,
+    randomQ: "🎲 سؤال عشوائي",
+    senderHint: "👁️ تلميح المرسل (مجاني)",
+    reply: "أجب الآن",
+    postAnswer: "نشر الإجابة",
+    pinned: "📌 إجابة مثبتة",
+    pin: "📌 تثبيت",
+    unpin: "إلغاء التثبيت",
+    chatAnon: "💬 دردشة مجهولة",
+    qrCode: "📱 رمز QR",
+    logout: "تسجيل الخروج",
+  },
+};
+
 export default function VoxaMobileApp() {
+  const [lang, setLang] = useState<MobileLang>("en");
+  const t = MOBILE_I18N[lang];
+
+  // Standalone Auth Screen State ('landing' | 'login' | 'signup' | 'app')
+  const [screenMode, setScreenMode] = useState<
+    "landing" | "login" | "signup" | "app"
+  >("landing");
   const [token, setToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
-  const [activeTab, setActiveTab] = useState<"inbox" | "feed" | "profile">(
-    "inbox"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "wall" | "inbox" | "profile" | "settings"
+  >("wall");
 
-  const [inbox, setInbox] = useState<QuestionInboxItem[]>([]);
+  // Auth form fields
+  const [authUsername, setAuthUsername] = useState("");
+  const [authDisplayName, setAuthDisplayName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Main App Data State
+  const [creators, setCreators] = useState<UserPublicProfile[]>([]);
+  const [topQuestions, setTopQuestions] = useState<TopQuestionCard[]>([]);
   const [feed, setFeed] = useState<QACardItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [feedTab, setFeedTab] = useState<"discover" | "voice" | "following">(
+    "discover"
+  );
+  const [inbox, setInbox] = useState<QuestionInboxItem[]>([]);
+  const [inboxFilter, setInboxFilter] = useState<
+    "all" | "friend" | "shoutout" | "personal" | "blocked"
+  >("all");
+  const [myAnswers, setMyAnswers] = useState<QACardItem[]>([]);
+  const [profileSort, setProfileSort] = useState<"latest" | "top">("latest");
+  const [loading, setLoading] = useState(false);
 
+  // Inbox Reply & 15s Voice Recorder State
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
-  const [replyText, setReplyText] = useState<string>("");
-  const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
-  const [voiceDurationSec, setVoiceDurationSec] = useState<number>(0);
-  const [hasAttachedVoice, setHasAttachedVoice] = useState<boolean>(false);
-  const [publishing, setPublishing] = useState<boolean>(false);
+  const [expandedClueId, setExpandedClueId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [voiceDurationSec, setVoiceDurationSec] = useState(0);
+  const [hasAttachedVoice, setHasAttachedVoice] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+
+  // Floating '+' Ask Composer Modal State
+  const [askModalOpen, setAskModalOpen] = useState(false);
+  const [askMode, setAskMode] = useState<QuestionMode>("friend");
+  const [askBody, setAskBody] = useState("");
+  const [pollOptA, setPollOptA] = useState("Coffee ☕");
+  const [pollOptB, setPollOptB] = useState("Matcha 🍵");
+  const [askAnon, setAskAnon] = useState(true);
+
+  // Anonymous Thread Reply State
+  const [openThreadAnswerId, setOpenThreadAnswerId] = useState<string | null>(
+    null
+  );
+  const [threadCommentBody, setThreadCommentBody] = useState("");
+
+  // QR Code Modal & Settings State
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   const client = createVoxaClient({
     baseUrl: API_URL,
     getToken: () => token,
   });
 
-  const bootstrapCreatorSession = async (username = "layla") => {
+  const loadAppContent = async (
+    activeToken: string,
+    userObj: UserPublicProfile,
+    currentFeedTab = feedTab,
+    currentInboxFilter = inboxFilter,
+    currentProfileSort = profileSort
+  ) => {
     setLoading(true);
     try {
-      const auth = await client.login(username, "voxa2026");
-      setToken(auth.access_token);
-      setCurrentUser(auth.user);
-
-      const authedClient = createVoxaClient({
+      const authed = createVoxaClient({
         baseUrl: API_URL,
-        getToken: () => auth.access_token,
+        getToken: () => activeToken,
       });
 
-      const [inboxItems, feedItems] = await Promise.all([
-        authedClient.getInbox("pending"),
-        authedClient.getFeed("discover"),
+      const statusParam =
+        currentInboxFilter === "blocked" ? "blocked" : "pending";
+      const modeParam =
+        currentInboxFilter === "blocked" || currentInboxFilter === "all"
+          ? undefined
+          : currentInboxFilter;
+
+      const [cList, tqList, fList, iList, uAnswers] = await Promise.all([
+        authed.listCreators(),
+        authed.getTopQuestions(),
+        authed.getFeed(currentFeedTab),
+        authed.getInbox(statusParam, modeParam),
+        authed.getUserAnswers(userObj.username, currentProfileSort, "all"),
       ]);
-      setInbox(inboxItems);
-      setFeed(feedItems);
-      setReplyingToId(inboxItems[0]?.id || null);
-    } catch (err: unknown) {
-      Alert.alert(
-        "Backend Connection",
-        err instanceof Error
-          ? err.message
-          : "Ensure FastAPI is running on port 8000"
-      );
+
+      setCreators(cList);
+      setTopQuestions(tqList);
+      setFeed(fList);
+      setInbox(iList);
+      setMyAnswers(uAnswers);
+    } catch {
+      // handle gracefully
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    bootstrapCreatorSession("layla");
-  }, []);
+    if (token && currentUser && screenMode === "app") {
+      loadAppContent(token, currentUser, feedTab, inboxFilter, profileSort);
+    }
+  }, [feedTab, inboxFilter, profileSort]);
 
+  // 15s Voice Recorder Timer
   useEffect(() => {
     if (!isRecordingVoice) return;
     const timer = setInterval(() => {
@@ -97,27 +222,90 @@ export default function VoxaMobileApp() {
     return () => clearInterval(timer);
   }, [isRecordingVoice]);
 
-  const handleToggleVoiceRecord = () => {
-    if (isRecordingVoice) {
-      setIsRecordingVoice(false);
-      setHasAttachedVoice(true);
-    } else {
-      setVoiceDurationSec(0);
-      setHasAttachedVoice(false);
-      setIsRecordingVoice(true);
+  const handleLogin = async (usernameInput?: string, passInput?: string) => {
+    setAuthLoading(true);
+    try {
+      const u = usernameInput || authUsername.trim();
+      const p = passInput || authPassword;
+      const res = await client.login(u, p);
+      setToken(res.access_token);
+      setCurrentUser(res.user);
+      setScreenMode("app");
+      setActiveTab("wall");
+      await loadAppContent(res.access_token, res.user);
+    } catch (err: unknown) {
+      Alert.alert(
+        "Login Failed",
+        err instanceof Error ? err.message : "Invalid username or password"
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignup = async () => {
+    const cleanUname = authUsername
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "");
+    if (cleanUname.length < 3 || authPassword.length < 6) {
+      Alert.alert(
+        "Sign Up",
+        "Username must be 3+ characters and password 6+ characters."
+      );
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const res = await client.register({
+        username: cleanUname,
+        display_name: authDisplayName.trim() || cleanUname,
+        email: authEmail.trim() || `${cleanUname}@voxa.fm`,
+        password: authPassword,
+      });
+      setToken(res.access_token);
+      setCurrentUser(res.user);
+      setScreenMode("app");
+      setActiveTab("inbox");
+      await loadAppContent(res.access_token, res.user);
+    } catch (err: unknown) {
+      Alert.alert(
+        "Sign Up Error",
+        err instanceof Error ? err.message : "Could not create account"
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setToken(null);
+    setCurrentUser(null);
+    setAuthUsername("");
+    setAuthPassword("");
+    setScreenMode("landing");
+  };
+
+  const handleReceiveRandomQuestion = async () => {
+    if (!token || !currentUser) return;
+    try {
+      const newQ = await client.receiveRandomQuestion();
+      setInbox((prev) => [newQ, ...prev]);
+      setReplyingToId(newQ.id);
+    } catch {
+      // ignore
     }
   };
 
   const handlePublishMobileReply = async (question: QuestionInboxItem) => {
-    if (!token) return;
+    if (!token || !currentUser) return;
     if (!replyText.trim() && !hasAttachedVoice) {
-      Alert.alert("Reply Empty", "Write an answer or record a 15s voice note.");
+      Alert.alert("Empty Reply", "Write an answer or record a 15s voice note.");
       return;
     }
-
     setPublishing(true);
     try {
-      const created = await client.createAnswer({
+      await client.createAnswer({
         question_id: question.id,
         answer_type:
           hasAttachedVoice && replyText.trim()
@@ -132,15 +320,11 @@ export default function VoxaMobileApp() {
           : null,
         card_theme: "sunset-glow",
       });
-
       setReplyText("");
       setHasAttachedVoice(false);
       setVoiceDurationSec(0);
-      setFeed((prev) => [created, ...prev]);
-      const updatedInbox = await client.getInbox("pending");
-      setInbox(updatedInbox);
-      setReplyingToId(updatedInbox[0]?.id || null);
-      Alert.alert("Posted!", "Your answer is now live on your profile.");
+      setReplyingToId(null);
+      await loadAppContent(token, currentUser);
     } catch (err: unknown) {
       Alert.alert(
         "Error",
@@ -151,58 +335,450 @@ export default function VoxaMobileApp() {
     }
   };
 
-  const handleDeleteQuestion = async (q: QuestionInboxItem) => {
+  const handleSendQuestionFromModal = async () => {
+    if (!currentUser) return;
+    const bodyText =
+      askMode === "versus" && !askBody.trim()
+        ? `${pollOptA} vs ${pollOptB} — which wins?`
+        : askBody.trim();
+    if (bodyText.length < 2) return;
+
     try {
-      await client.blockSender(q.id);
-      const updatedInbox = await client.getInbox("pending");
-      setInbox(updatedInbox);
+      const res = await client.submitQuestion({
+        recipient_username: currentUser.username,
+        body: bodyText,
+        is_anonymous: askAnon,
+        question_mode: askMode,
+        poll_option_a: askMode === "versus" ? pollOptA : undefined,
+        poll_option_b: askMode === "versus" ? pollOptB : undefined,
+      });
+      setAskBody("");
+      setAskModalOpen(false);
+      Alert.alert("Sent!", res.message);
+      if (token) await loadAppContent(token, currentUser);
     } catch {
       // ignore
     }
   };
 
-  const handleShareCard = async (card: QACardItem) => {
-    await Share.share({
-      title: `Answered by @${card.author.username} on voxa.fm`,
-      message: `"${card.question_body}" — Answered by @${card.author.username}: http://localhost:3000/@${card.author.username}`,
-    });
+  const handleVoteVersus = async (answerId: string, option: "a" | "b") => {
+    try {
+      const res = await client.votePoll(answerId, option);
+      const updateList = (list: QACardItem[]) =>
+        list.map((c) =>
+          c.answer_id === answerId
+            ? {
+                ...c,
+                poll_votes_a: res.poll_votes_a,
+                poll_votes_b: res.poll_votes_b,
+              }
+            : c
+        );
+      setFeed(updateList);
+      setMyAnswers(updateList);
+    } catch {
+      // ignore
+    }
   };
 
-  const handleUpdateVibeLevel = async (level: VibeFilterLevel) => {
-    if (!currentUser) return;
-    const updated = await client.updateProfile({ vibe_filter_level: level });
-    setCurrentUser(updated);
+  const handleEmojiReact = async (
+    answerId: string,
+    rx: "heart" | "laugh" | "fire" | "wow"
+  ) => {
+    try {
+      const res = await client.reactToAnswer(answerId, rx);
+      const updateList = (list: QACardItem[]) =>
+        list.map((c) =>
+          c.answer_id === answerId
+            ? {
+                ...c,
+                likes_count: res.likes_count,
+                reactions: res.reactions,
+              }
+            : c
+        );
+      setFeed(updateList);
+      setMyAnswers(updateList);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleTogglePin = async (answerId: string) => {
+    if (!token || !currentUser) return;
+    try {
+      await client.togglePinAnswer(answerId);
+      await loadAppContent(token, currentUser);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAddComment = async (answerId: string) => {
+    if (!threadCommentBody.trim() || !token || !currentUser) return;
+    try {
+      await client.addAnswerComment(answerId, threadCommentBody.trim(), true);
+      setThreadCommentBody("");
+      await loadAppContent(token, currentUser);
+    } catch {
+      // ignore
+    }
+  };
+
+  // ============================================================================
+  // 1. STANDALONE PUBLIC SCREENS (LANDING, LOGIN, SIGNUP — NO APP BARS)
+  // ============================================================================
+  if (screenMode !== "app") {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+
+        {/* Minimal Public Header */}
+        <View style={styles.publicHeader}>
+          <TouchableOpacity onPress={() => setScreenMode("landing")}>
+            <Text style={styles.brandTitle}>
+              voxa<Text style={styles.brandCoral}>.fm</Text>
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.rowGap}>
+            <TouchableOpacity
+              onPress={() => setLang(lang === "en" ? "ar" : "en")}
+              style={styles.langPill}
+            >
+              <Text style={styles.langPillText}>
+                {lang === "en" ? "🌐 عربي" : "🌐 EN"}
+              </Text>
+            </TouchableOpacity>
+
+            {screenMode === "landing" && (
+              <>
+                <TouchableOpacity
+                  onPress={() => setScreenMode("login")}
+                  style={styles.ghostBtn}
+                >
+                  <Text style={styles.ghostBtnText}>{t.login}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setScreenMode("signup")}
+                  style={styles.coralPillBtn}
+                >
+                  <Text style={styles.coralPillBtnText}>{t.signup}</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.publicCenter}>
+          {screenMode === "landing" && (
+            <View style={styles.card}>
+              <Text style={styles.coralTag}>{t.landingTag}</Text>
+              <Text style={styles.heroHeadline}>{t.landingTitle}</Text>
+              <Text style={styles.heroSub}>{t.landingSub}</Text>
+
+              <View style={styles.claimRow}>
+                <Text style={styles.claimPrefix}>voxa.fm/@</Text>
+                <TextInput
+                  style={styles.claimInput}
+                  placeholder="yourname"
+                  placeholderTextColor="#94A3B8"
+                  value={authUsername}
+                  onChangeText={setAuthUsername}
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setScreenMode("signup")}
+                style={styles.primaryFullBtn}
+              >
+                <Text style={styles.primaryFullBtnText}>{t.signup} →</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setScreenMode("login")}
+                style={{ marginTop: 14, alignItems: "center" }}
+              >
+                <Text style={styles.linkText}>
+                  Already have an account? {t.login}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {screenMode === "login" && (
+            <View style={styles.card}>
+              <Text style={styles.pageHeading}>{t.login}</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Username or Email (e.g. layla)"
+                placeholderTextColor="#94A3B8"
+                value={authUsername}
+                onChangeText={setAuthUsername}
+              />
+              <TextInput
+                style={styles.textInput}
+                placeholder="Password"
+                placeholderTextColor="#94A3B8"
+                secureTextEntry
+                value={authPassword}
+                onChangeText={setAuthPassword}
+              />
+              <TouchableOpacity
+                onPress={() => handleLogin()}
+                disabled={authLoading}
+                style={styles.primaryFullBtn}
+              >
+                <Text style={styles.primaryFullBtnText}>
+                  {authLoading ? "..." : t.login}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.demoStrip}>
+                <Text style={styles.anonLabel}>Quick 1-Tap Demo Accounts:</Text>
+                <View style={[styles.rowGap, { marginTop: 8 }]}>
+                  {(["layla", "zaid", "noor"] as const).map((u) => (
+                    <TouchableOpacity
+                      key={u}
+                      onPress={() => handleLogin(u, "voxa2026")}
+                      style={styles.switchChip}
+                    >
+                      <Text style={styles.switchChipText}>@{u}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </View>
+          )}
+
+          {screenMode === "signup" && (
+            <View style={styles.card}>
+              <Text style={styles.pageHeading}>{t.signup}</Text>
+              <Text style={styles.coralTag}>
+                voxa.fm/@{authUsername || "yourname"}
+              </Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Username (e.g. omar)"
+                placeholderTextColor="#94A3B8"
+                value={authUsername}
+                onChangeText={setAuthUsername}
+              />
+              <TextInput
+                style={styles.textInput}
+                placeholder="Display Name"
+                placeholderTextColor="#94A3B8"
+                value={authDisplayName}
+                onChangeText={setAuthDisplayName}
+              />
+              <TextInput
+                style={styles.textInput}
+                placeholder="Email"
+                placeholderTextColor="#94A3B8"
+                value={authEmail}
+                onChangeText={setAuthEmail}
+              />
+              <TextInput
+                style={styles.textInput}
+                placeholder="Password (6+ chars)"
+                placeholderTextColor="#94A3B8"
+                secureTextEntry
+                value={authPassword}
+                onChangeText={setAuthPassword}
+              />
+              <TouchableOpacity
+                onPress={handleSignup}
+                disabled={authLoading}
+                style={styles.primaryFullBtn}
+              >
+                <Text style={styles.primaryFullBtnText}>
+                  {authLoading ? "..." : t.signup}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  // ============================================================================
+  // 2. AUTHENTICATED APP VIEW (WALL, INBOX, PROFILE, SETTINGS)
+  // ============================================================================
+  const renderQACard = (item: QACardItem) => {
+    const hasPoll = Boolean(item.poll_option_a && item.poll_option_b);
+    const vA = item.poll_votes_a || 4;
+    const vB = item.poll_votes_b || 2;
+    const totalV = Math.max(1, vA + vB);
+    const pctA = Math.round((vA / totalV) * 100);
+    const pctB = 100 - pctA;
+    const rx = item.reactions || {
+      heart: item.likes_count,
+      laugh: 0,
+      fire: 2,
+      wow: 0,
+    };
+    const isAuthor = currentUser?.username === item.author.username;
+
+    return (
+      <View
+        key={item.answer_id}
+        style={[
+          styles.card,
+          item.is_pinned && { borderColor: "#FF5A36", borderWidth: 2 },
+        ]}
+      >
+        {item.is_pinned && <Text style={styles.coralTag}>{t.pinned}</Text>}
+
+        <Text style={styles.anonLabel}>
+          {item.question_is_anonymous
+            ? "Anonymous"
+            : `@${item.question_sender?.username}`}{" "}
+          {item.question_mode === "shoutout"
+            ? "• 👋 Shoutout"
+            : hasPoll
+            ? "• ❤️❤️ Versus Poll"
+            : ""}
+        </Text>
+
+        <Text style={styles.questionText}>{item.question_body}</Text>
+
+        {/* Interactive Versus Poll Voting */}
+        {hasPoll && (
+          <View style={styles.pollBox}>
+            <TouchableOpacity
+              onPress={() => handleVoteVersus(item.answer_id, "a")}
+              style={styles.pollOptionBtn}
+            >
+              <Text style={styles.pollOptionText}>
+                ❤️ {item.poll_option_a} ({pctA}%)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => handleVoteVersus(item.answer_id, "b")}
+              style={styles.pollOptionBtn}
+            >
+              <Text style={styles.pollOptionText}>
+                🔥 {item.poll_option_b} ({pctB}%)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <View style={styles.answerSection}>
+          {item.text_body && (
+            <Text style={styles.answerText}>{item.text_body}</Text>
+          )}
+          {item.audio_url && (
+            <View style={styles.voiceBadge}>
+              <Text style={styles.voiceBadgeText}>
+                ▶ 15s Voice Note ({item.audio_duration_sec || 7}s)
+              </Text>
+            </View>
+          )}
+        </View>
+
+        {/* Emoji Reactions + Pin + Share Row */}
+        <View style={styles.cardFooter}>
+          <View style={styles.rowGap}>
+            {(
+              [
+                { k: "heart", e: "❤️" },
+                { k: "laugh", e: "😂" },
+                { k: "fire", e: "🔥" },
+                { k: "wow", e: "😮" },
+              ] as const
+            ).map((btn) => (
+              <TouchableOpacity
+                key={btn.k}
+                onPress={() => handleEmojiReact(item.answer_id, btn.k)}
+                style={styles.rxPill}
+              >
+                <Text style={styles.rxText}>
+                  {btn.e} {rx[btn.k] || 0}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.rowGap}>
+            {isAuthor && (
+              <TouchableOpacity onPress={() => handleTogglePin(item.answer_id)}>
+                <Text style={styles.shareText}>
+                  {item.is_pinned ? t.unpin : t.pin}
+                </Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={() =>
+                setOpenThreadAnswerId(
+                  openThreadAnswerId === item.answer_id ? null : item.answer_id
+                )
+              }
+            >
+              <Text style={styles.shareText}>
+                {t.chatAnon} ({item.comments?.length || 0})
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Anonymous Chat Thread */}
+        {openThreadAnswerId === item.answer_id && (
+          <View style={styles.threadBox}>
+            {(item.comments || []).map((c) => (
+              <Text key={c.id} style={styles.threadComment}>
+                <Text style={{ fontWeight: "800" }}>{c.author_label}: </Text>
+                {c.body}
+              </Text>
+            ))}
+            <View style={[styles.rowGap, { marginTop: 8 }]}>
+              <TextInput
+                style={[styles.textInput, { flex: 1, marginBottom: 0, minHeight: 38 }]}
+                placeholder="Reply anonymously..."
+                placeholderTextColor="#94A3B8"
+                value={threadCommentBody}
+                onChangeText={setThreadCommentBody}
+              />
+              <TouchableOpacity
+                onPress={() => handleAddComment(item.answer_id)}
+                style={styles.coralPillBtn}
+              >
+                <Text style={styles.coralPillBtnText}>Send</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </View>
+    );
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* Clean White Top Bar */}
+      {/* Authenticated Top Header */}
       <View style={styles.header}>
         <Text style={styles.brandTitle}>
           voxa<Text style={styles.brandCoral}>.fm</Text>
         </Text>
-        <View style={styles.creatorSwitcher}>
-          {(["layla", "zaid", "noor"] as const).map((u) => (
-            <TouchableOpacity
-              key={u}
-              onPress={() => bootstrapCreatorSession(u)}
-              style={[
-                styles.switchChip,
-                currentUser?.username === u && styles.switchChipActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.switchChipText,
-                  currentUser?.username === u && styles.switchChipTextActive,
-                ]}
-              >
-                @{u}
-              </Text>
-            </TouchableOpacity>
-          ))}
+
+        <View style={styles.rowGap}>
+          <TouchableOpacity
+            onPress={() => setLang(lang === "en" ? "ar" : "en")}
+            style={styles.langPill}
+          >
+            <Text style={styles.langPillText}>
+              {lang === "en" ? "عربي" : "EN"}
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.streakPill}>
+            <Text style={styles.streakText}>
+              🔥 {currentUser?.streak_days || 3}d •{" "}
+              {currentUser?.coins_balance || 150}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -210,147 +786,317 @@ export default function VoxaMobileApp() {
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color="#FF5A36" />
         </View>
-      ) : activeTab === "inbox" ? (
+      ) : activeTab === "wall" ? (
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.pageHeading}>
-            New Questions ({inbox.length})
-          </Text>
-
-          {inbox.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>
-                No new questions right now. Share voxa.fm/@
-                {currentUser?.username}!
-              </Text>
-            </View>
-          ) : (
-            inbox.map((item) => {
-              const isOpen = replyingToId === item.id;
-              return (
-                <View key={item.id} style={styles.card}>
-                  <View style={styles.cardTop}>
-                    <Text style={styles.anonLabel}>
-                      {item.is_anonymous
-                        ? "Asked anonymously"
-                        : `From @${item.sender?.username}`}
-                    </Text>
-                    <TouchableOpacity onPress={() => handleDeleteQuestion(item)}>
-                      <Text style={styles.deleteText}>Delete</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <Text style={styles.questionText}>{item.body}</Text>
-
-                  {!isOpen ? (
-                    <TouchableOpacity
-                      onPress={() => {
-                        setReplyingToId(item.id);
-                        setReplyText("");
-                        setHasAttachedVoice(false);
-                      }}
-                      style={styles.replyOpenBtn}
-                    >
-                      <Text style={styles.replyOpenBtnText}>Reply</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <View style={styles.replyBox}>
-                      <TextInput
-                        style={styles.textInput}
-                        multiline
-                        placeholder="Write your answer..."
-                        placeholderTextColor="#94A3B8"
-                        value={replyText}
-                        onChangeText={setReplyText}
-                      />
-
-                      <View style={styles.actionRow}>
-                        <TouchableOpacity
-                          onPress={handleToggleVoiceRecord}
-                          style={[
-                            styles.voiceChip,
-                            isRecordingVoice && styles.voiceChipRecording,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.voiceChipText,
-                              isRecordingVoice && { color: "#FFFFFF" },
-                            ]}
-                          >
-                            {isRecordingVoice
-                              ? `⏹ Stop (${15 - voiceDurationSec}s)`
-                              : hasAttachedVoice
-                              ? `✅ ${Math.max(3, voiceDurationSec)}s Voice`
-                              : "🎙️ Add 15s Voice"}
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          onPress={() => handlePublishMobileReply(item)}
-                          disabled={publishing}
-                          style={styles.postBtn}
-                        >
-                          <Text style={styles.postBtnText}>
-                            {publishing ? "Posting..." : "Post Answer"}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
-                </View>
-              );
-            })
-          )}
-        </ScrollView>
-      ) : activeTab === "feed" ? (
-        <FlatList
-          data={feed}
-          keyExtractor={(item) => item.answer_id}
-          contentContainerStyle={styles.scrollContent}
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <Text style={styles.anonLabel}>
-                Asked to @{item.author.username}
-              </Text>
-              <Text style={styles.questionText}>{item.question_body}</Text>
-
-              <View style={styles.answerSection}>
-                {item.text_body && (
-                  <Text style={styles.answerText}>{item.text_body}</Text>
-                )}
-                {item.audio_url && (
-                  <View style={styles.voiceBadge}>
-                    <Text style={styles.voiceBadgeText}>
-                      ▶ 15s Voice Note ({item.audio_duration_sec || 7}s)
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.cardFooter}>
-                <Text style={styles.likesText}>❤️ {item.likes_count}</Text>
-                <TouchableOpacity onPress={() => handleShareCard(item)}>
-                  <Text style={styles.shareText}>Share</Text>
+          <Text style={styles.pageHeading}>{t.topQuestions}</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginBottom: 16 }}
+          >
+            {topQuestions.map((tq) => (
+              <View key={tq.id} style={styles.topQCard}>
+                <Text style={styles.topQAuthor}>★ {tq.author_name}</Text>
+                <Text style={styles.topQBody}>{tq.prompt_body}</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setAskBody(tq.prompt_body);
+                    setAskModalOpen(true);
+                  }}
+                  style={styles.topQBtn}
+                >
+                  <Text style={styles.topQBtnText}>{t.reply}</Text>
                 </TouchableOpacity>
               </View>
+            ))}
+          </ScrollView>
+
+          {/* Top Creators Streak Leaderboard */}
+          <View style={styles.card}>
+            <Text style={styles.coralTag}>🔥 {t.topCreators}</Text>
+            {creators.slice(0, 3).map((c, idx) => (
+              <View key={c.id} style={styles.leaderRow}>
+                <Text style={styles.leaderName}>
+                  #{idx + 1} {c.display_name} (@{c.username})
+                </Text>
+                <Text style={styles.streakText}>
+                  🔥 {c.streak_days || 3}d • {c.total_likes_count || 0} ❤️
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Feed Filter Switch (All | Voice | Following) */}
+          <View style={[styles.rowGap, { marginBottom: 12 }]}>
+            {(
+              [
+                { id: "discover", label: t.all },
+                { id: "voice", label: t.voice },
+                { id: "following", label: t.following },
+              ] as const
+            ).map((ft) => (
+              <TouchableOpacity
+                key={ft.id}
+                onPress={() => setFeedTab(ft.id)}
+                style={[
+                  styles.switchChip,
+                  feedTab === ft.id && styles.switchChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.switchChipText,
+                    feedTab === ft.id && styles.switchChipTextActive,
+                  ]}
+                >
+                  {ft.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {feed.map(renderQACard)}
+        </ScrollView>
+      ) : activeTab === "inbox" ? (
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={[styles.cardTop, { alignItems: "center", marginBottom: 10 }]}>
+            <Text style={styles.pageHeading}>{t.inbox}</Text>
+            <View style={styles.rowGap}>
+              <TouchableOpacity
+                onPress={handleReceiveRandomQuestion}
+                style={styles.coralPillBtn}
+              >
+                <Text style={styles.coralPillBtnText}>{t.randomQ}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() =>
+                  Share.share({
+                    message: `Ask me anything anonymously on Voxa.fm! http://localhost:3000/@${currentUser?.username}`,
+                  })
+                }
+                style={styles.switchChip}
+              >
+                <Text style={styles.switchChipText}>📲 IG/WA Story</Text>
+              </TouchableOpacity>
             </View>
-          )}
-        />
+          </View>
+
+          {/* Filter Pills */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginBottom: 10 }}
+          >
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "friend", label: "👋 Questions" },
+                { id: "shoutout", label: "💬 Shoutouts" },
+                { id: "personal", label: "❓ Personal" },
+                { id: "blocked", label: "🛡️ Filtered" },
+              ] as const
+            ).map((pil) => (
+              <TouchableOpacity
+                key={pil.id}
+                onPress={() => setInboxFilter(pil.id)}
+                style={[
+                  styles.switchChip,
+                  { marginRight: 6 },
+                  inboxFilter === pil.id && styles.switchChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.switchChipText,
+                    inboxFilter === pil.id && styles.switchChipTextActive,
+                  ]}
+                >
+                  {pil.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* Green Status Strip */}
+          <View style={styles.greenStrip}>
+            <Text style={styles.greenStripText}>
+              {t.newQuestionsBanner(inbox.length)}
+            </Text>
+          </View>
+
+          {inbox.map((item) => {
+            const isOpen = replyingToId === item.id;
+            const showClues = expandedClueId === item.id;
+            return (
+              <View key={item.id} style={styles.card}>
+                <View style={styles.cardTop}>
+                  <Text style={styles.anonLabel}>
+                    {item.is_anonymous
+                      ? "🕵️ Anonymous"
+                      : `@${item.sender?.username}`}{" "}
+                    {item.question_mode === "shoutout"
+                      ? "• 👋 Shoutout"
+                      : item.question_mode === "versus"
+                      ? "• ❤️❤️ Versus"
+                      : ""}
+                  </Text>
+                  {item.is_anonymous && (
+                    <TouchableOpacity
+                      onPress={() =>
+                        setExpandedClueId(showClues ? null : item.id)
+                      }
+                    >
+                      <Text style={styles.shareText}>{t.senderHint}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                <Text style={styles.questionText}>{item.body}</Text>
+
+                {showClues && (
+                  <View style={styles.clueBox}>
+                    {(item.safe_clues || ["📍 Verified Web/Mobile", "🛡️ SAFE"]).map(
+                      (cl, ci) => (
+                        <Text key={ci} style={styles.clueText}>
+                          {cl}
+                        </Text>
+                      )
+                    )}
+                  </View>
+                )}
+
+                {!isOpen ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setReplyingToId(item.id);
+                      setReplyText("");
+                      setHasAttachedVoice(false);
+                    }}
+                    style={styles.replyOpenBtn}
+                  >
+                    <Text style={styles.replyOpenBtnText}>{t.reply}</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.replyBox}>
+                    <TextInput
+                      style={styles.textInput}
+                      multiline
+                      placeholder="Write your answer..."
+                      placeholderTextColor="#94A3B8"
+                      value={replyText}
+                      onChangeText={setReplyText}
+                    />
+                    <View style={styles.actionRow}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (isRecordingVoice) {
+                            setIsRecordingVoice(false);
+                            setHasAttachedVoice(true);
+                          } else {
+                            setVoiceDurationSec(0);
+                            setHasAttachedVoice(false);
+                            setIsRecordingVoice(true);
+                          }
+                        }}
+                        style={[
+                          styles.voiceChip,
+                          isRecordingVoice && styles.voiceChipRecording,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.voiceChipText,
+                            isRecordingVoice && { color: "#FFFFFF" },
+                          ]}
+                        >
+                          {isRecordingVoice
+                            ? `⏹ Stop (${15 - voiceDurationSec}s)`
+                            : hasAttachedVoice
+                            ? `✅ ${Math.max(3, voiceDurationSec)}s Voice`
+                            : "🎙️ Add 15s Voice"}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={() => handlePublishMobileReply(item)}
+                        disabled={publishing}
+                        style={styles.postBtn}
+                      >
+                        <Text style={styles.postBtnText}>
+                          {publishing ? "..." : t.postAnswer}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : activeTab === "profile" ? (
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <View style={styles.card}>
+            <View style={styles.cardTop}>
+              <View>
+                <Text style={styles.pageHeading}>
+                  {currentUser?.display_name} {currentUser?.mood_emoji || "😂"}
+                </Text>
+                <Text style={styles.coralTag}>
+                  @{currentUser?.username} • ● Online
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setQrModalOpen(true)}
+                style={styles.switchChip}
+              >
+                <Text style={styles.switchChipText}>{t.qrCode}</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.answerText}>{currentUser?.bio}</Text>
+
+            <View style={[styles.rowGap, { marginTop: 12 }]}>
+              {(["latest", "top"] as const).map((st) => (
+                <TouchableOpacity
+                  key={st}
+                  onPress={() => setProfileSort(st)}
+                  style={[
+                    styles.switchChip,
+                    profileSort === st && styles.switchChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.switchChipText,
+                      profileSort === st && styles.switchChipTextActive,
+                    ]}
+                  >
+                    {st.toUpperCase()}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {myAnswers.map(renderQACard)}
+        </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.card}>
-            <Text style={styles.questionText}>
-              @{currentUser?.username} Settings
-            </Text>
+            <Text style={styles.pageHeading}>{t.settings}</Text>
             <Text style={styles.anonLabel}>
-              Safety Filter (Blocks bots & harassment automatically)
+              Smart Vibe Shield (Zero-Bot AI Filter)
             </Text>
             <View style={styles.filterRow}>
               {(["chill", "balanced", "strict"] as VibeFilterLevel[]).map(
                 (lvl) => (
                   <TouchableOpacity
                     key={lvl}
-                    onPress={() => handleUpdateVibeLevel(lvl)}
+                    onPress={async () => {
+                      const updated = await client.updateProfile({
+                        vibe_filter_level: lvl,
+                      });
+                      setCurrentUser(updated);
+                    }}
                     style={[
                       styles.filterBtn,
                       currentUser?.vibe_filter_level === lvl &&
@@ -364,47 +1110,258 @@ export default function VoxaMobileApp() {
                           styles.filterBtnTextActive,
                       ]}
                     >
-                      {lvl === "chill"
-                        ? "Relaxed"
-                        : lvl === "balanced"
-                        ? "Normal"
-                        : "Strict"}
+                      {lvl.toUpperCase()}
                     </Text>
                   </TouchableOpacity>
                 )
               )}
             </View>
+
+            <View style={[styles.cardTop, { marginTop: 18, alignItems: "center" }]}>
+              <Text style={styles.answerText}>Allow anonymous questions</Text>
+              <Switch
+                value={currentUser?.allow_anonymous ?? true}
+                onValueChange={async (val) => {
+                  const updated = await client.updateProfile({
+                    allow_anonymous: val,
+                  });
+                  setCurrentUser(updated);
+                }}
+                trackColor={{ false: "#CBD5E1", true: "#FF5A36" }}
+              />
+            </View>
+
+            {/* Change Password */}
+            <View style={{ marginTop: 20 }}>
+              <Text style={styles.anonLabel}>Update Password</Text>
+              <TextInput
+                style={[styles.textInput, { marginTop: 6 }]}
+                placeholder="Current Password"
+                placeholderTextColor="#94A3B8"
+                secureTextEntry
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+              />
+              <TextInput
+                style={styles.textInput}
+                placeholder="New Password (6+ chars)"
+                placeholderTextColor="#94A3B8"
+                secureTextEntry
+                value={newPassword}
+                onChangeText={setNewPassword}
+              />
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const res = await client.changePassword(
+                      currentPassword,
+                      newPassword
+                    );
+                    setCurrentPassword("");
+                    setNewPassword("");
+                    Alert.alert("Success", res.message);
+                  } catch (e: unknown) {
+                    Alert.alert(
+                      "Error",
+                      e instanceof Error ? e.message : "Failed"
+                    );
+                  }
+                }}
+                style={styles.switchChip}
+              >
+                <Text style={styles.switchChipText}>Save New Password</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleLogout}
+              style={[styles.primaryFullBtn, { marginTop: 22, backgroundColor: "#E11D48" }]}
+            >
+              <Text style={styles.primaryFullBtnText}>{t.logout}</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       )}
 
-      {/* Clean White Bottom Tab Bar */}
+      {/* Ask Composer Modal ('+' Floating Button) */}
+      <Modal visible={askModalOpen} transparent animationType="slide">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.cardTop}>
+              <Text style={styles.pageHeading}>Ask Question</Text>
+              <TouchableOpacity onPress={() => setAskModalOpen(false)}>
+                <Text style={styles.deleteText}>✕ Close</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.rowGap, { marginBottom: 12 }]}>
+              {(
+                [
+                  { id: "shoutout", label: "👋 Ask people" },
+                  { id: "friend", label: "❓ Ask Friend" },
+                  { id: "versus", label: "❤️❤️ Versus" },
+                ] as const
+              ).map((m) => (
+                <TouchableOpacity
+                  key={m.id}
+                  onPress={() => setAskMode(m.id)}
+                  style={[
+                    styles.switchChip,
+                    askMode === m.id && styles.switchChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.switchChipText,
+                      askMode === m.id && styles.switchChipTextActive,
+                    ]}
+                  >
+                    {m.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TextInput
+              style={styles.textInput}
+              multiline
+              placeholder="What, when, why... ask"
+              placeholderTextColor="#94A3B8"
+              value={askBody}
+              onChangeText={setAskBody}
+            />
+
+            {askMode === "versus" && (
+              <View style={styles.rowGap}>
+                <TextInput
+                  style={[styles.textInput, { flex: 1 }]}
+                  placeholder="Option A"
+                  value={pollOptA}
+                  onChangeText={setPollOptA}
+                />
+                <TextInput
+                  style={[styles.textInput, { flex: 1 }]}
+                  placeholder="Option B"
+                  value={pollOptB}
+                  onChangeText={setPollOptB}
+                />
+              </View>
+            )}
+
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                onPress={() => setAskAnon(!askAnon)}
+                style={styles.switchChip}
+              >
+                <Text style={styles.switchChipText}>
+                  {askAnon ? "🕵️ Anonym" : "Public"}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleSendQuestionFromModal}
+                style={styles.postBtn}
+              >
+                <Text style={styles.postBtnText}>Send →</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* QR Code Badge Modal */}
+      <Modal visible={qrModalOpen} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { alignItems: "center" }]}>
+            <Text style={styles.pageHeading}>
+              voxa.fm/@{currentUser?.username}
+            </Text>
+            <Text style={[styles.anonLabel, { marginBottom: 16 }]}>
+              Scan to ask @{currentUser?.username} anonymously
+            </Text>
+            <TouchableOpacity
+              onPress={() => setQrModalOpen(false)}
+              style={styles.coralPillBtn}
+            >
+              <Text style={styles.coralPillBtnText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Bottom Navigation Bar with Floating Coral '+' Button */}
       <View style={styles.tabBar}>
-        {(
-          [
-            { id: "inbox", label: "Inbox" },
-            { id: "feed", label: "Feed" },
-            { id: "profile", label: "Settings" },
-          ] as const
-        ).map((t) => (
-          <TouchableOpacity
-            key={t.id}
-            onPress={() => setActiveTab(t.id)}
+        <TouchableOpacity
+          onPress={() => setActiveTab("wall")}
+          style={[styles.tabItem, activeTab === "wall" && styles.tabItemActive]}
+        >
+          <Text
             style={[
-              styles.tabItem,
-              activeTab === t.id && styles.tabItemActive,
+              styles.tabText,
+              activeTab === "wall" && styles.tabTextActive,
             ]}
           >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === t.id && styles.tabTextActive,
-              ]}
-            >
-              {t.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+            {t.wall}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => setActiveTab("inbox")}
+          style={[
+            styles.tabItem,
+            activeTab === "inbox" && styles.tabItemActive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "inbox" && styles.tabTextActive,
+            ]}
+          >
+            {t.inbox} ({inbox.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => setAskModalOpen(true)}
+          style={styles.floatingPlusBtn}
+        >
+          <Text style={styles.floatingPlusText}>+</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => setActiveTab("profile")}
+          style={[
+            styles.tabItem,
+            activeTab === "profile" && styles.tabItemActive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "profile" && styles.tabTextActive,
+            ]}
+          >
+            {t.profile}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => setActiveTab("settings")}
+          style={[
+            styles.tabItem,
+            activeTab === "settings" && styles.tabItemActive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "settings" && styles.tabTextActive,
+            ]}
+          >
+            {t.settings}
+          </Text>
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
@@ -412,9 +1369,20 @@ export default function VoxaMobileApp() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
-  header: {
+  publicHeader: {
     paddingHorizontal: 18,
     paddingVertical: 14,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
+    backgroundColor: "#FFFFFF",
+  },
+  publicCenter: { padding: 20, justifyContent: "center" },
+  header: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
     borderBottomColor: "#E2E8F0",
@@ -422,12 +1390,90 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  brandTitle: { color: "#0F172A", fontSize: 20, fontWeight: "900" },
+  brandTitle: { color: "#0F172A", fontSize: 22, fontWeight: "900" },
   brandCoral: { color: "#FF5A36" },
-  creatorSwitcher: { flexDirection: "row", gap: 6 },
-  switchChip: {
+  rowGap: { flexDirection: "row", alignItems: "center", gap: 6 },
+  langPill: {
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
+    borderRadius: 99,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    backgroundColor: "#F8FAFC",
+  },
+  langPillText: { color: "#334155", fontSize: 11, fontWeight: "800" },
+  streakPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 99,
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: "#FED7AA",
+  },
+  streakText: { color: "#FF5A36", fontSize: 11, fontWeight: "800" },
+  ghostBtn: { paddingHorizontal: 10, paddingVertical: 6 },
+  ghostBtnText: { color: "#334155", fontSize: 13, fontWeight: "700" },
+  coralPillBtn: {
+    backgroundColor: "#FF5A36",
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 99,
+  },
+  coralPillBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+  coralTag: {
+    color: "#FF5A36",
+    fontSize: 11,
+    fontWeight: "800",
+    marginBottom: 6,
+  },
+  heroHeadline: {
+    color: "#0F172A",
+    fontSize: 26,
+    fontWeight: "900",
+    marginBottom: 8,
+  },
+  heroSub: {
+    color: "#475569",
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  claimRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  claimPrefix: { color: "#94A3B8", fontSize: 15, fontWeight: "800" },
+  claimInput: {
+    flex: 1,
+    color: "#0F172A",
+    fontSize: 15,
+    fontWeight: "800",
+    paddingVertical: 12,
+  },
+  primaryFullBtn: {
+    backgroundColor: "#FF5A36",
+    paddingVertical: 14,
+    borderRadius: 99,
+    alignItems: "center",
+  },
+  primaryFullBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
+  linkText: { color: "#FF5A36", fontSize: 12, fontWeight: "700" },
+  demoStrip: {
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+    alignItems: "center",
+  },
+  switchChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 99,
     backgroundColor: "#F1F5F9",
   },
@@ -439,12 +1485,51 @@ const styles = StyleSheet.create({
   pageHeading: {
     color: "#0F172A",
     fontSize: 18,
+    fontWeight: "900",
+    marginBottom: 10,
+  },
+  topQCard: {
+    width: 155,
+    backgroundColor: "#0F172A",
+    borderRadius: 18,
+    padding: 14,
+    marginRight: 10,
+    justifyContent: "space-between",
+  },
+  topQAuthor: { color: "#FBBF24", fontSize: 10, fontWeight: "800" },
+  topQBody: {
+    color: "#FFFFFF",
+    fontSize: 13,
     fontWeight: "800",
+    marginVertical: 12,
+  },
+  topQBtn: {
+    borderRadius: 99,
+    borderWidth: 1,
+    borderColor: "#FFFFFF",
+    paddingVertical: 5,
+    alignItems: "center",
+  },
+  topQBtnText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
+  leaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  leaderName: { color: "#0F172A", fontSize: 12, fontWeight: "800" },
+  greenStrip: {
+    backgroundColor: "#A3C940",
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
     marginBottom: 12,
   },
+  greenStripText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 18,
     borderWidth: 1,
     borderColor: "#E2E8F0",
@@ -456,13 +1541,31 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   anonLabel: { color: "#64748B", fontSize: 12, fontWeight: "600" },
-  deleteText: { color: "#94A3B8", fontSize: 12, fontWeight: "600" },
+  deleteText: { color: "#94A3B8", fontSize: 12, fontWeight: "700" },
   questionText: {
     color: "#0F172A",
     fontSize: 16,
     fontWeight: "800",
-    marginBottom: 12,
+    marginBottom: 10,
   },
+  clueBox: {
+    backgroundColor: "#FFF7ED",
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: "#FED7AA",
+  },
+  clueText: { color: "#334155", fontSize: 11, fontWeight: "700", marginBottom: 2 },
+  pollBox: { marginVertical: 8, gap: 6 },
+  pollOptionBtn: {
+    backgroundColor: "#FFF1F2",
+    borderColor: "#FECDD3",
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 12,
+  },
+  pollOptionText: { color: "#0F172A", fontSize: 12, fontWeight: "800" },
   replyOpenBtn: {
     alignSelf: "flex-start",
     backgroundColor: "#FF5A36",
@@ -481,8 +1584,8 @@ const styles = StyleSheet.create({
     color: "#0F172A",
     borderRadius: 14,
     padding: 12,
-    minHeight: 72,
-    fontSize: 14,
+    minHeight: 46,
+    fontSize: 13,
     borderWidth: 1,
     borderColor: "#E2E8F0",
     marginBottom: 10,
@@ -533,22 +1636,29 @@ const styles = StyleSheet.create({
   cardFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",
   },
-  likesText: { color: "#64748B", fontSize: 12, fontWeight: "700" },
-  shareText: { color: "#FF5A36", fontSize: 12, fontWeight: "700" },
-  emptyCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 28,
-    alignItems: "center",
+  rxPill: {
+    backgroundColor: "#F8FAFC",
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 99,
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-  emptyText: { color: "#64748B", fontSize: 13 },
-  filterRow: { flexDirection: "row", gap: 8, marginTop: 12 },
+  rxText: { color: "#334155", fontSize: 11, fontWeight: "700" },
+  shareText: { color: "#FF5A36", fontSize: 11, fontWeight: "800" },
+  threadBox: {
+    marginTop: 10,
+    backgroundColor: "#F8FAFC",
+    padding: 10,
+    borderRadius: 14,
+  },
+  threadComment: { color: "#334155", fontSize: 12, marginBottom: 4 },
+  filterRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   filterBtn: {
     flex: 1,
     paddingVertical: 10,
@@ -559,13 +1669,25 @@ const styles = StyleSheet.create({
   filterBtnActive: { backgroundColor: "#FF5A36" },
   filterBtnText: { color: "#475569", fontSize: 12, fontWeight: "800" },
   filterBtnTextActive: { color: "#FFFFFF" },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.6)",
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 20,
+  },
   tabBar: {
     flexDirection: "row",
     borderTopWidth: 1,
     borderTopColor: "#E2E8F0",
     backgroundColor: "#FFFFFF",
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
+    alignItems: "center",
   },
   tabItem: {
     flex: 1,
@@ -574,6 +1696,16 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   tabItemActive: { backgroundColor: "#FFF7F5" },
-  tabText: { color: "#64748B", fontSize: 13, fontWeight: "700" },
+  tabText: { color: "#64748B", fontSize: 12, fontWeight: "700" },
   tabTextActive: { color: "#FF5A36" },
+  floatingPlusBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FF5A36",
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 6,
+  },
+  floatingPlusText: { color: "#FFFFFF", fontSize: 22, fontWeight: "900" },
 });
