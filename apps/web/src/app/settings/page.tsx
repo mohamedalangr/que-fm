@@ -8,11 +8,14 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  Download,
   KeyRound,
   LogIn,
   LogOut,
   Mail,
+  ShieldAlert,
   Smartphone,
+  Trash2,
 } from "lucide-react";
 import {
   AUTH_USER_KEY,
@@ -575,10 +578,52 @@ export default function SettingsPage() {
           </button>
         </form>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-          <span className="text-xs text-slate-500">
-            Signed in as <strong>@{user?.username}</strong>
-          </span>
+        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const archive = await voxaApi.exportMyArchive();
+                  const blob = new Blob([JSON.stringify(archive, null, 2)], {
+                    type: "application/json",
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = `voxa-archive-${
+                    user?.username || "creator"
+                  }.json`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                  showToast("Downloaded your Q&A archive JSON!");
+                } catch {
+                  showToast("Could not export archive");
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            >
+              <Download className="h-3.5 w-3.5 text-[#FF5A36]" />
+              <span>Export My Q&A Archive (JSON)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await voxaApi.clearBlockedInbox();
+                  showToast(res.message);
+                } catch {
+                  showToast("Could not clear blocked inbox");
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-extrabold text-amber-800 hover:bg-amber-100 transition"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Clear Filtered Spam Inbox</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => {

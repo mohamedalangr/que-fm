@@ -311,6 +311,35 @@ async def get_my_inbox(
     return items
 
 
+@router.delete("/inbox/clear-blocked")
+async def clear_my_blocked_questions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Permanently clears all filtered/blocked spam questions from the creator's inbox.
+    """
+    blocked_items = (
+        db.execute(
+            select(Question).where(
+                Question.recipient_id == current_user.id,
+                Question.status == "blocked",
+            )
+        )
+        .scalars()
+        .all()
+    )
+    count = len(blocked_items)
+    for item in blocked_items:
+        db.delete(item)
+    db.commit()
+    return {
+        "cleared": True,
+        "deleted_count": count,
+        "message": f"Cleared {count} filtered spam questions from your inbox.",
+    }
+
+
 @router.patch("/{question_id}/status")
 async def update_question_status(
     question_id: str,

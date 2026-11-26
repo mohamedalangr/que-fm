@@ -6,6 +6,8 @@ __pycache__/
 venv/
 .pytest_cache/
 backend/voxa.db*
+backend/uploads/img_*
+backend/uploads/voice_*
 
 # Node / Next.js / Expo
 node_modules/

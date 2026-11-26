@@ -478,6 +478,20 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     getCreatorAnalytics(): Promise<CreatorAnalyticsResponse> {
       return request<CreatorAnalyticsResponse>('/users/me/analytics');
     },
+    exportMyArchive(): Promise<{
+      exported_at: string;
+      platform: string;
+      profile: UserPublicProfile;
+      answers_count: number;
+      answers: QACardItem[];
+    }> {
+      return request('/users/me/export');
+    },
+    clearBlockedInbox(): Promise<{ cleared: boolean; deleted_count: number; message: string }> {
+      return request('/questions/inbox/clear-blocked', {
+        method: 'DELETE',
+      });
+    },
     toggleFollow(username: string): Promise<{ following: boolean; username: string }> {
       return request<{ following: boolean; username: string }>(
         `/users/${encodeURIComponent(username.replace(/^@/, ''))}/follow`,

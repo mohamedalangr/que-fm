@@ -1,110 +1,218 @@
 "use client";
 
 import React, { useState } from "react";
-import { QACardItem } from "@voxa/shared";
-import { Check, Copy, Download, Volume2, X } from "lucide-react";
+import { CARD_THEMES, CardTheme, QACardItem } from "@voxa/shared";
+import { Check, Copy, Download, Palette, Volume2, X } from "lucide-react";
+import { playVoxaSfx } from "@/lib/sfx";
 
 interface StoryCardModalProps {
   card: QACardItem | null;
   onClose: () => void;
 }
 
+const STORY_PALETTES: Record<
+  CardTheme,
+  {
+    bgStart: string;
+    bgEnd: string;
+    cardBg: string;
+    borderHex: string;
+    titleHex: string;
+    bodyHex: string;
+    accentHex: string;
+  }
+> = {
+  "sunset-glow": {
+    bgStart: "#FFF7F5",
+    bgEnd: "#FFE4DC",
+    cardBg: "#FFFFFF",
+    borderHex: "#FF5A36",
+    titleHex: "#0F172A",
+    bodyHex: "#334155",
+    accentHex: "#FF5A36",
+  },
+  midnight: {
+    bgStart: "#090D16",
+    bgEnd: "#1E1B4B",
+    cardBg: "#0F172A",
+    borderHex: "#818CF8",
+    titleHex: "#FFFFFF",
+    bodyHex: "#CBD5E1",
+    accentHex: "#818CF8",
+  },
+  "neon-pulse": {
+    bgStart: "#2E1065",
+    bgEnd: "#4C0519",
+    cardBg: "#1E1B4B",
+    borderHex: "#F43F5E",
+    titleHex: "#FFFFFF",
+    bodyHex: "#E2E8F0",
+    accentHex: "#FB7185",
+  },
+  "cyber-mint": {
+    bgStart: "#022C22",
+    bgEnd: "#0F172A",
+    cardBg: "#064E3B",
+    borderHex: "#34D399",
+    titleHex: "#FFFFFF",
+    bodyHex: "#D1FAE5",
+    accentHex: "#34D399",
+  },
+  "minimal-mono": {
+    bgStart: "#F8FAFC",
+    bgEnd: "#E2E8F0",
+    cardBg: "#FFFFFF",
+    borderHex: "#0F172A",
+    titleHex: "#0F172A",
+    bodyHex: "#334155",
+    accentHex: "#0F172A",
+  },
+};
+
 export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [selectedTheme, setSelectedTheme] = useState<CardTheme>(
+    card?.card_theme || "sunset-glow"
+  );
+  const [aspectRatio, setAspectRatio] = useState<"9:16" | "1:1">("9:16");
 
   if (!card) return null;
+
+  const palette =
+    STORY_PALETTES[selectedTheme] || STORY_PALETTES["sunset-glow"];
 
   const handleCopyShareLink = () => {
     const url = `${window.location.origin}/@${card.author.username}`;
     navigator.clipboard.writeText(url);
+    playVoxaSfx("pop");
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
   const handleDownloadStoryPng = () => {
     setDownloading(true);
+    playVoxaSfx("success");
     try {
+      const isStory = aspectRatio === "9:16";
+      const width = 1080;
+      const height = isStory ? 1920 : 1080;
       const canvas = document.createElement("canvas");
-      canvas.width = 1080;
-      canvas.height = 1920;
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Clean Warm Coral-Orange & Daylight White Story Card
-      const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, "#FFF7F5");
-      grad.addColorStop(1, "#FFE8E2");
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, palette.bgStart);
+      grad.addColorStop(1, palette.bgEnd);
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1080, 1920);
+      ctx.fillRect(0, 0, width, height);
 
-      // White card frame
-      ctx.fillStyle = "#FFFFFF";
-      ctx.strokeStyle = "#FF5A36";
+      // Card container frame
+      const cardTop = isStory ? 280 : 100;
+      const cardHeight = isStory ? 1360 : 880;
+      ctx.fillStyle = palette.cardBg;
+      ctx.strokeStyle = palette.borderHex;
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.roundRect(90, 320, 900, 1280, 44);
+      ctx.roundRect(90, cardTop, 900, cardHeight, 44);
       ctx.fill();
       ctx.stroke();
 
-      // Top coral pill
-      ctx.fillStyle = "#FF5A36";
-      ctx.font = "bold 30px sans-serif";
-      ctx.fillText("ASKED ON VOXA.FM", 150, 415);
+      // Top badge
+      ctx.fillStyle = palette.accentHex;
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText(
+        card.is_super_ask
+          ? "👑 VIP SUPER ASK • VOXA.FM"
+          : "ASKED ANONYMOUSLY • VOXA.FM",
+        150,
+        cardTop + 85
+      );
 
-      // Question
-      ctx.fillStyle = "#0F172A";
-      ctx.font = "bold 46px sans-serif";
+      // Question text
+      ctx.fillStyle = palette.titleHex;
+      ctx.font = "bold 44px sans-serif";
       const qLines = wrapCanvasText(ctx, card.question_body, 780);
-      let y = 500;
-      qLines.slice(0, 5).forEach((line) => {
+      let y = cardTop + 160;
+      qLines.slice(0, isStory ? 5 : 3).forEach((line) => {
         ctx.fillText(line, 150, y);
-        y += 62;
+        y += 58;
       });
 
-      y += 25;
-      ctx.strokeStyle = "#E2E8F0";
+      y += 20;
+      ctx.strokeStyle = palette.borderHex;
+      ctx.globalAlpha = 0.25;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(150, y);
       ctx.lineTo(930, y);
       ctx.stroke();
-      y += 70;
+      ctx.globalAlpha = 1;
+      y += 64;
 
+      // Animated Waveform Bars if Voice Answer exists
       if (card.audio_url) {
-        ctx.fillStyle = "#FF5A36";
+        ctx.fillStyle = palette.accentHex;
         ctx.font = "bold 30px sans-serif";
         ctx.fillText(
-          `🎙️ Voice Note (${card.audio_duration_sec || 7}s)`,
+          `🎙️ 15s Voice Reply (${card.audio_duration_sec || 7}s)`,
           150,
           y
         );
-        y += 65;
+        y += 35;
+
+        const peaks =
+          card.waveform_peaks && card.waveform_peaks.length > 0
+            ? card.waveform_peaks
+            : [0.35, 0.7, 0.55, 0.9, 0.6, 0.8, 0.45, 0.95, 0.75, 0.5, 0.85, 0.6];
+        const barW = 14;
+        const barGap = 10;
+        peaks.slice(0, 28).forEach((p, idx) => {
+          const bh = Math.max(14, Math.round(p * 64));
+          const bx = 150 + idx * (barW + barGap);
+          const by = y + (68 - bh) / 2;
+          ctx.fillStyle = palette.accentHex;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, barW, bh, 7);
+          ctx.fill();
+        });
+        y += 105;
       }
 
       if (card.text_body) {
-        ctx.fillStyle = "#334155";
-        ctx.font = "38px sans-serif";
+        ctx.fillStyle = palette.bodyHex;
+        ctx.font = "36px sans-serif";
         const aLines = wrapCanvasText(ctx, card.text_body, 780);
-        aLines.slice(0, 8).forEach((line) => {
+        aLines.slice(0, isStory ? 8 : 4).forEach((line) => {
           ctx.fillText(line, 150, y);
-          y += 54;
+          y += 50;
         });
       }
 
-      ctx.fillStyle = "#0F172A";
-      ctx.font = "bold 36px sans-serif";
-      ctx.fillText(`@${card.author.username}`, 150, 1480);
-      ctx.fillStyle = "#FF5A36";
-      ctx.font = "30px sans-serif";
+      // Footer Watermark
+      const footerY = cardTop + cardHeight - 95;
+      ctx.fillStyle = palette.titleHex;
+      ctx.font = "bold 34px sans-serif";
+      ctx.fillText(
+        `${card.author.display_name} (@${card.author.username})`,
+        150,
+        footerY
+      );
+      ctx.fillStyle = palette.accentHex;
+      ctx.font = "bold 28px sans-serif";
       ctx.fillText(
         `Ask me anything → voxa.fm/@${card.author.username}`,
         150,
-        1530
+        footerY + 46
       );
 
       const link = document.createElement("a");
-      link.download = `voxa-card-${card.author.username}.png`;
+      link.download = `voxa-${aspectRatio.replace(":", "x")}-${
+        card.author.username
+      }.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
     } finally {
@@ -115,7 +223,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
       <div className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3">
           <h3 className="text-base font-extrabold text-slate-900">
             Share Q&A Story Card
           </h3>
@@ -128,36 +236,110 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
           </button>
         </div>
 
-        {/* Clean White Preview Card */}
-        <div className="rounded-2xl border-2 border-[#FF5A36] bg-orange-50/40 p-5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#FF5A36] mb-2">
-            Asked anonymously
+        {/* Theme & Aspect Ratio Selector Row */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Palette className="h-3.5 w-3.5 text-slate-400" />
+            {(Object.keys(CARD_THEMES) as CardTheme[]).map((th) => (
+              <button
+                key={th}
+                type="button"
+                onClick={() => setSelectedTheme(th)}
+                title={CARD_THEMES[th].name}
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold transition ${
+                  selectedTheme === th
+                    ? "bg-slate-900 text-white shadow-2xs"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {CARD_THEMES[th].name.split(" ")[0]}
+              </button>
+            ))}
           </div>
 
-          <p className="text-base font-extrabold text-slate-900 leading-snug mb-3">
+          <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-extrabold">
+            <button
+              type="button"
+              onClick={() => setAspectRatio("9:16")}
+              className={`rounded-full px-2 py-0.5 ${
+                aspectRatio === "9:16"
+                  ? "bg-[#FF5A36] text-white"
+                  : "text-slate-600"
+              }`}
+            >
+              9:16 Story
+            </button>
+            <button
+              type="button"
+              onClick={() => setAspectRatio("1:1")}
+              className={`rounded-full px-2 py-0.5 ${
+                aspectRatio === "1:1"
+                  ? "bg-[#FF5A36] text-white"
+                  : "text-slate-600"
+              }`}
+            >
+              1:1 Square
+            </button>
+          </div>
+        </div>
+
+        {/* Dynamic Live Preview Card */}
+        <div
+          className="rounded-2xl border-2 p-5 transition-colors"
+          style={{
+            backgroundColor: palette.cardBg,
+            borderColor: palette.borderHex,
+          }}
+        >
+          <div
+            className="text-[11px] font-extrabold uppercase tracking-wider mb-2"
+            style={{ color: palette.accentHex }}
+          >
+            {card.is_super_ask ? "👑 VIP Super Ask" : "Asked anonymously"}
+          </div>
+
+          <p
+            className="text-base font-extrabold leading-snug mb-3"
+            style={{ color: palette.titleHex }}
+          >
             {card.question_body}
           </p>
 
-          <div className="h-px w-full bg-slate-200 my-3" />
+          <div
+            className="h-px w-full my-3 opacity-25"
+            style={{ backgroundColor: palette.borderHex }}
+          />
 
           {card.text_body && (
-            <p className="text-sm text-slate-700 leading-relaxed mb-3">
+            <p
+              className="text-sm leading-relaxed mb-3"
+              style={{ color: palette.bodyHex }}
+            >
               {card.text_body}
             </p>
           )}
 
           {card.audio_url && (
-            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36]/10 px-3 py-1 text-xs font-bold text-[#FF5A36]">
+            <div
+              className="mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+              style={{
+                backgroundColor: `${palette.accentHex}22`,
+                color: palette.accentHex,
+              }}
+            >
               <Volume2 className="h-3.5 w-3.5" />
               <span>15s Voice Note ({card.audio_duration_sec || 7}s)</span>
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 text-xs">
-            <span className="font-bold text-slate-900">
+          <div
+            className="flex items-center justify-between pt-2 border-t text-xs"
+            style={{ borderColor: `${palette.borderHex}33` }}
+          >
+            <span className="font-bold" style={{ color: palette.titleHex }}>
               @{card.author.username}
             </span>
-            <span className="font-semibold text-[#FF5A36]">
+            <span className="font-semibold" style={{ color: palette.accentHex }}>
               voxa.fm/@{card.author.username}
             </span>
           </div>
@@ -171,7 +353,9 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF5A36] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#e94d2b] transition"
           >
             <Download className="h-4 w-4" />
-            <span>{downloading ? "Saving..." : "Download Image"}</span>
+            <span>
+              {downloading ? "Saving..." : `Save ${aspectRatio} PNG`}
+            </span>
           </button>
 
           <button

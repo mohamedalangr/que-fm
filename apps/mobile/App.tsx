@@ -39,6 +39,8 @@ import {
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const PUBLIC_WEB_ORIGIN =
+  process.env.EXPO_PUBLIC_WEB_ORIGIN || "https://voxa.fm";
 
 type MobileLang = "en" | "ar";
 
@@ -131,6 +133,7 @@ export default function VoxaMobileApp() {
     "discover"
   );
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
+  const [wallSearchQuery, setWallSearchQuery] = useState<string>("");
   const [inbox, setInbox] = useState<QuestionInboxItem[]>([]);
   const [inboxFilter, setInboxFilter] = useState<
     "all" | "vip" | "friend" | "shoutout" | "personal" | "blocked"
@@ -231,7 +234,8 @@ export default function VoxaMobileApp() {
         authed.getTopQuestions(),
         authed.getFeed(
           currentFeedTab,
-          selectedTopic !== "all" ? selectedTopic : undefined
+          selectedTopic !== "all" ? selectedTopic : undefined,
+          wallSearchQuery.trim() || undefined
         ),
         authed.getInbox(statusParam, modeParam),
         authed.getUserAnswers(userObj.username, currentProfileSort, "all"),
@@ -253,7 +257,7 @@ export default function VoxaMobileApp() {
     if (token && currentUser && screenMode === "app") {
       loadAppContent(token, currentUser, feedTab, inboxFilter, profileSort);
     }
-  }, [feedTab, inboxFilter, profileSort, selectedTopic]);
+  }, [feedTab, inboxFilter, profileSort, selectedTopic, wallSearchQuery]);
 
   // 15s Voice Recorder Timer
   useEffect(() => {
@@ -1054,6 +1058,15 @@ export default function VoxaMobileApp() {
             ))}
           </ScrollView>
 
+          {/* Live Wall Search Input on Mobile */}
+          <TextInput
+            style={[styles.textInput, { marginBottom: 12, minHeight: 38 }]}
+            placeholder="🔍 Search questions, answers, or #topics..."
+            placeholderTextColor="#94A3B8"
+            value={wallSearchQuery}
+            onChangeText={setWallSearchQuery}
+          />
+
           {feed.map(renderQACard)}
         </Animated.ScrollView>
       ) : activeTab === "inbox" ? (
@@ -1070,7 +1083,7 @@ export default function VoxaMobileApp() {
               <TouchableOpacity
                 onPress={() =>
                   Share.share({
-                    message: `Ask me anything anonymously on Voxa.fm! http://localhost:3000/@${currentUser?.username}`,
+                    message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/@${currentUser?.username}`,
                   })
                 }
                 style={styles.switchChip}
@@ -1386,6 +1399,25 @@ export default function VoxaMobileApp() {
                 style={styles.switchChip}
               >
                 <Text style={styles.switchChipText}>Save New Password</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Privacy & Spam Cleanup in Mobile Settings */}
+            <View style={[styles.rowGap, { marginTop: 16 }]}>
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const res = await client.clearBlockedInbox();
+                    Alert.alert("Spam Cleared", res.message);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                style={styles.switchChip}
+              >
+                <Text style={styles.switchChipText}>
+                  🧹 Clear Filtered Spam Inbox
+                </Text>
               </TouchableOpacity>
             </View>
 

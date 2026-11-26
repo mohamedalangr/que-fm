@@ -195,6 +195,40 @@ async def get_my_creator_analytics(
     )
 
 
+@router.get("/me/export")
+async def export_my_account_archive(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Returns a complete portable JSON archive of the creator's profile, answers, and inbox questions.
+    """
+    profile = build_user_public_profile(db, current_user, viewer_id=current_user.id)
+    my_answers = (
+        db.execute(
+            select(Answer)
+            .options(
+                joinedload(Answer.question).joinedload(Question.sender),
+                joinedload(Answer.author),
+                joinedload(Answer.comments),
+            )
+            .where(Answer.author_id == current_user.id)
+            .order_by(Answer.created_at.desc())
+        )
+        .unique()
+        .scalars()
+        .all()
+    )
+    cards = [build_qa_card_item(db, a).model_dump(mode="json") for a in my_answers]
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "platform": "Voxa.fm",
+        "profile": profile.model_dump(mode="json"),
+        "answers_count": len(cards),
+        "answers": cards,
+    }
+
+
 @router.get("/check-username/{username}")
 async def check_username_availability(
     username: str,

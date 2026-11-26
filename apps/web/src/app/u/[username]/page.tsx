@@ -744,12 +744,12 @@ export default function PublicProfileAskPage() {
 
               <div className="flex items-center gap-2">
                 <LinkIcon className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                <a
-                  href={`http://localhost:3000/@${profile.username}`}
+                <Link
+                  href={`/@${profile.username}`}
                   className="truncate font-bold text-[#FF5A36] hover:underline"
                 >
                   {profile.website_url || `voxa.fm/@${profile.username}`}
-                </a>
+                </Link>
               </div>
 
               <div className="flex items-start gap-2">

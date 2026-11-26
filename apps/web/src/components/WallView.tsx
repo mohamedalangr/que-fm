@@ -13,6 +13,7 @@ import {
   Gift,
   Hash,
   Image as ImageIcon,
+  Search,
   Send,
   Sparkles,
   Trophy,
@@ -58,6 +59,7 @@ export function WallView() {
   const [feed, setFeed] = useState<QACardItem[]>([]);
   const [activeTab, setActiveTab] = useState<"discover" | "voice" | "following">("discover");
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
+  const [wallSearchQuery, setWallSearchQuery] = useState<string>("");
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [claimingDaily, setClaimingDaily] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -86,14 +88,19 @@ export function WallView() {
 
   const loadWallData = async (
     tab: "discover" | "voice" | "following",
-    topic = selectedTopic
+    topic = selectedTopic,
+    query = wallSearchQuery
   ) => {
     setLoading(true);
     try {
       const [usersData, topQData, feedData] = await Promise.all([
         voxaApi.listCreators(),
         voxaApi.getTopQuestions(),
-        voxaApi.getFeed(tab, topic !== "all" ? topic : undefined),
+        voxaApi.getFeed(
+          tab,
+          topic !== "all" ? topic : undefined,
+          query.trim() || undefined
+        ),
       ]);
       setCreators(usersData);
       setTopQuestions(topQData);
@@ -106,8 +113,11 @@ export function WallView() {
   };
 
   useEffect(() => {
-    loadWallData(activeTab, selectedTopic);
-  }, [activeTab, selectedTopic]);
+    const timer = setTimeout(() => {
+      loadWallData(activeTab, selectedTopic, wallSearchQuery);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [activeTab, selectedTopic, wallSearchQuery]);
 
   const handlePublishTopQuestionAnswer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -489,31 +499,57 @@ export function WallView() {
           </div>
         </div>
 
-        {/* Clickable Hashtag / Topic Filter Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {(
-            [
-              { id: "all", label: "✨ All Topics" },
-              { id: "general", label: "#general" },
-              { id: "hot_takes", label: "🔥 #hot_takes" },
-              { id: "late_night", label: "🌙 #late_night" },
-              { id: "tech_career", label: "🚀 #tech_career" },
-            ] as const
-          ).map((topic) => (
-            <button
-              key={topic.id}
-              type="button"
-              onClick={() => setSelectedTopic(topic.id)}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap transition ${
-                selectedTopic === topic.id
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "border border-slate-200 bg-white text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36]"
-              }`}
-            >
-              <Hash className="h-3 w-3 opacity-70" />
-              <span>{topic.label.replace(/^#/, "")}</span>
-            </button>
-          ))}
+        {/* Clickable Hashtag / Topic Filter Bar + Instant Wall Keyword Search */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {(
+              [
+                { id: "all", label: "✨ All Topics" },
+                { id: "general", label: "#general" },
+                { id: "hot_takes", label: "🔥 #hot_takes" },
+                { id: "late_night", label: "🌙 #late_night" },
+                { id: "tech_career", label: "🚀 #tech_career" },
+              ] as const
+            ).map((topic) => (
+              <button
+                key={topic.id}
+                type="button"
+                onClick={() => setSelectedTopic(topic.id)}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap transition ${
+                  selectedTopic === topic.id
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "border border-slate-200 bg-white text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36]"
+                }`}
+              >
+                <Hash className="h-3 w-3 opacity-70" />
+                <span>{topic.label.replace(/^#/, "")}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="relative min-w-[200px]">
+            <Search className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={wallSearchQuery}
+              onChange={(e) => setWallSearchQuery(e.target.value)}
+              placeholder={
+                lang === "ar"
+                  ? "ابحث في الأسئلة والإجابات..."
+                  : "Search questions & answers..."
+              }
+              className="w-full rounded-full border border-slate-200 bg-white pl-8 pr-7 py-1 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+            />
+            {wallSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setWallSearchQuery("")}
+                className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400 hover:text-slate-700"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

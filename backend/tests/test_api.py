@@ -354,6 +354,16 @@ async def _run_e2e_checks():
         assert analytics_json["super_asks_received"] >= 1
         assert "heart" in analytics_json["reactions_breakdown"]
 
+        # 12. Verify Account Q&A Archive Export & Clear Filtered Spam Inbox
+        archive = await client.get("/api/v1/users/me/export", headers=headers)
+        assert archive.status_code == 200
+        assert archive.json()["platform"] == "Voxa.fm"
+        assert archive.json()["answers_count"] >= 2
+
+        clear_spam = await client.delete("/api/v1/questions/inbox/clear-blocked", headers=headers)
+        assert clear_spam.status_code == 200
+        assert clear_spam.json()["cleared"] is True
+
 
 def test_voxa_backend_e2e():
     asyncio.run(_run_e2e_checks())
