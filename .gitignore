@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+backend/voxa.db*
+
+# Node / Next.js / Expo
+node_modules/
+.next/
+out/
+dist/
+.expo/
+*.log
+
+# Environment
+.env
+.env.local
+.env.*.local

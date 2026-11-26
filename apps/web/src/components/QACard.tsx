@@ -1,0 +1,509 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { AnswerCommentItem, QACardItem } from "@voxa/shared";
+import {
+  CheckCircle2,
+  Flag,
+  Heart,
+  MessageCircle,
+  Pin,
+  Send,
+  Share2,
+  Trash2,
+} from "lucide-react";
+import { VoiceWaveformPlayer } from "./VoiceWaveformPlayer";
+import { IncognitoAvatar } from "./IncognitoAvatar";
+import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
+
+interface QACardProps {
+  item: QACardItem;
+  onOpenStoryModal?: (item: QACardItem) => void;
+  onPinChange?: () => void;
+}
+
+export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
+  const { t } = useVoxaLang();
+  const [likes, setLikes] = useState(item.likes_count);
+  const [hasLiked, setHasLiked] = useState(false);
+  const [isPinned, setIsPinned] = useState<boolean>(Boolean(item.is_pinned));
+  const [reactions, setReactions] = useState<Record<string, number>>(
+    item.reactions || { heart: item.likes_count, laugh: 0, fire: 2, wow: 0 }
+  );
+  const [activeReaction, setActiveReaction] = useState<string | null>(null);
+  const [isDeleted, setIsDeleted] = useState(false);
+  const [reported, setReported] = useState(false);
+
+  // Interactive Versus Poll Voting State
+  const hasVersusPoll = Boolean(item.poll_option_a && item.poll_option_b);
+  const [votesA, setVotesA] = useState<number>(item.poll_votes_a || 4);
+  const [votesB, setVotesB] = useState<number>(item.poll_votes_b || 2);
+  const [votedChoice, setVotedChoice] = useState<"a" | "b" | null>(null);
+
+  // Anonymous Back-and-Forth Chat Thread (Image 5)
+  const [comments, setComments] = useState<AnswerCommentItem[]>(
+    item.comments || []
+  );
+  const [showThread, setShowThread] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [replyAnon, setReplyAnon] = useState(true);
+  const [sendingComment, setSendingComment] = useState(false);
+
+  const handleLike = async () => {
+    setLikes((prev) => prev + 1);
+    setHasLiked(true);
+    try {
+      const res = await voxaApi.likeAnswer(item.answer_id);
+      setLikes(res.likes_count);
+    } catch {
+      // keep optimistic count
+    }
+  };
+
+  const handleEmojiReact = async (reactionKey: "heart" | "laugh" | "fire" | "wow") => {
+    setActiveReaction(reactionKey);
+    setReactions((prev) => ({
+      ...prev,
+      [reactionKey]: (prev[reactionKey] || 0) + 1,
+    }));
+    setLikes((prev) => prev + 1);
+    if (reactionKey === "heart") setHasLiked(true);
+
+    try {
+      const res = await voxaApi.reactToAnswer(item.answer_id, reactionKey);
+      setLikes(res.likes_count);
+      setReactions(res.reactions);
+    } catch {
+      // keep optimistic reaction
+    }
+  };
+
+  const handleTogglePin = async () => {
+    const next = !isPinned;
+    setIsPinned(next);
+    try {
+      const res = await voxaApi.togglePinAnswer(item.answer_id);
+      setIsPinned(res.is_pinned);
+      if (onPinChange) onPinChange();
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleVotePoll = async (choice: "a" | "b") => {
+    if (votedChoice) return;
+    setVotedChoice(choice);
+    if (choice === "a") setVotesA((v) => v + 1);
+    else setVotesB((v) => v + 1);
+
+    try {
+      const res = await voxaApi.votePoll(item.answer_id, choice);
+      setVotesA(res.poll_votes_a);
+      setVotesB(res.poll_votes_b);
+    } catch {
+      // keep optimistic vote
+    }
+  };
+
+  const handleSendComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyText.trim()) return;
+    setSendingComment(true);
+    try {
+      const created = await voxaApi.addAnswerComment(
+        item.answer_id,
+        replyText.trim(),
+        replyAnon
+      );
+      setComments((prev) => [...prev, created]);
+      setReplyText("");
+      setShowThread(true);
+    } catch {
+      // ignore
+    } finally {
+      setSendingComment(false);
+    }
+  };
+
+  const handleDeleteAnswer = async () => {
+    try {
+      await voxaApi.deleteAnswer(item.answer_id);
+      setIsDeleted(true);
+    } catch {
+      // ignore
+    }
+  };
+
+  let isAuthor = false;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(AUTH_USER_KEY);
+      if (raw && JSON.parse(raw).username === item.author.username) {
+        isAuthor = true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (isDeleted) return null;
+
+  const totalVotes = Math.max(1, votesA + votesB);
+  const pctA = Math.round((votesA / totalVotes) * 100);
+  const pctB = 100 - pctA;
+
+  return (
+    <article
+      className={`rounded-2xl border bg-white p-5 shadow-sm transition hover:shadow-md ${
+        isPinned
+          ? "border-[#FF5A36] ring-1 ring-[#FF5A36]/20"
+          : "border-slate-200"
+      }`}
+    >
+      {/* Feature 3: Pinned Answer Banner */}
+      {isPinned && (
+        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-3 py-0.5 text-[11px] font-black text-[#FF5A36]">
+          <span>{t.pinnedAnswer}</span>
+        </div>
+      )}
+
+      {/* Top Question Header */}
+      <div className="flex items-start justify-between gap-3 mb-2.5">
+        <div className="flex items-start gap-2.5">
+          {item.question_is_anonymous ? (
+            <IncognitoAvatar size="sm" />
+          ) : (
+            <img
+              src={
+                voxaApi.resolveMediaUrl(item.question_sender?.avatar_url) ||
+                `https://api.dicebear.com/9.x/glass/svg?seed=${item.question_sender?.username}`
+              }
+              alt="Asker"
+              className="h-7 w-7 rounded-full border border-slate-200 object-cover"
+            />
+          )}
+          <div>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">
+              {item.question_body}
+            </h3>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-400 mt-0.5">
+              <span>
+                {item.question_is_anonymous
+                  ? "Anonymous"
+                  : `@${item.question_sender?.username}`}
+              </span>
+              {item.question_mode === "shoutout" && (
+                <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-[#FF5A36]">
+                  👋 Shoutout
+                </span>
+              )}
+              {(item.question_mode === "versus" || hasVersusPoll) && (
+                <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-[#FF3B5C]">
+                  ❤️❤️ Versus Poll
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive 2-Option Versus Poll Voting Bars */}
+      {hasVersusPoll && (
+        <div className="my-3.5 space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+          <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
+            <span>Tap an option to vote</span>
+            <span>{totalVotes} votes</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleVotePoll("a")}
+            className={`relative w-full overflow-hidden rounded-xl border p-3 text-left transition ${
+              votedChoice === "a"
+                ? "border-[#FF3B5C] bg-rose-50/40"
+                : "border-slate-200 bg-white hover:border-[#FF3B5C]"
+            }`}
+          >
+            <div
+              className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#FF3B5C]/20 to-[#FF3B5C]/10 transition-all duration-500"
+              style={{ width: `${pctA}%` }}
+            />
+            <div className="relative z-10 flex items-center justify-between text-xs font-extrabold text-slate-900">
+              <span className="inline-flex items-center gap-1.5">
+                {votedChoice === "a" && (
+                  <CheckCircle2 className="h-4 w-4 text-[#FF3B5C]" />
+                )}
+                <span>{item.poll_option_a}</span>
+              </span>
+              <span className="font-mono text-[#FF3B5C]">{pctA}%</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleVotePoll("b")}
+            className={`relative w-full overflow-hidden rounded-xl border p-3 text-left transition ${
+              votedChoice === "b"
+                ? "border-[#FF5A36] bg-orange-50/40"
+                : "border-slate-200 bg-white hover:border-[#FF5A36]"
+            }`}
+          >
+            <div
+              className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#FF5A36]/20 to-[#FF5A36]/10 transition-all duration-500"
+              style={{ width: `${pctB}%` }}
+            />
+            <div className="relative z-10 flex items-center justify-between text-xs font-extrabold text-slate-900">
+              <span className="inline-flex items-center gap-1.5">
+                {votedChoice === "b" && (
+                  <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
+                )}
+                <span>{item.poll_option_b}</span>
+              </span>
+              <span className="font-mono text-[#FF5A36]">{pctB}%</span>
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Creator Author Row */}
+      <div className="flex items-center gap-2.5 my-3">
+        <Link href={`/u/${item.author.username}`}>
+          <img
+            src={
+              voxaApi.resolveMediaUrl(item.author.avatar_url) ||
+              `https://api.dicebear.com/9.x/glass/svg?seed=${item.author.username}`
+            }
+            alt={item.author.display_name}
+            className="h-8 w-8 rounded-full border border-slate-200 object-cover"
+          />
+        </Link>
+        <div className="leading-tight">
+          <Link
+            href={`/u/${item.author.username}`}
+            className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-900 hover:text-[#FF5A36]"
+          >
+            <span>{item.author.display_name}</span>
+            <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] text-white">
+              ✓
+            </span>
+          </Link>
+          <div className="text-[11px] text-slate-400">
+            {new Date(item.answered_at).toLocaleDateString([], {
+              month: "short",
+              day: "numeric",
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Creator Answer Body: Text, Photo, or 15s Voice Note */}
+      <div className="space-y-3">
+        {item.text_body && (
+          <p className="text-sm sm:text-base text-slate-800 leading-relaxed">
+            {item.text_body}
+          </p>
+        )}
+
+        {item.photo_url && (
+          <div className="overflow-hidden rounded-2xl border border-slate-200">
+            <img
+              src={voxaApi.resolveMediaUrl(item.photo_url) || item.photo_url}
+              alt="Answer attachment"
+              className="w-full max-h-80 object-cover"
+            />
+          </div>
+        )}
+
+        {item.audio_url && (
+          <VoiceWaveformPlayer
+            audioUrl={item.audio_url}
+            durationSec={item.audio_duration_sec}
+            peaks={item.waveform_peaks}
+          />
+        )}
+      </div>
+
+      {/* Action Row: Heart + Emoji Reactions Bar (❤️ 😂 🔥 😮) | Chat Thread | Pin / Share / Delete */}
+      <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-slate-400">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={handleLike}
+            className={`inline-flex items-center gap-1 text-xs font-extrabold transition ${
+              hasLiked
+                ? "text-[#FF3B5C]"
+                : "text-slate-400 hover:text-[#FF3B5C]"
+            }`}
+          >
+            <Heart
+              className={`h-4 w-4 ${
+                hasLiked ? "fill-[#FF3B5C] text-[#FF3B5C]" : ""
+              }`}
+            />
+            <span>{likes}</span>
+          </button>
+
+          {/* Feature 5: Quick Emoji Reactions Bar (😂 🔥 😮) */}
+          <div className="inline-flex items-center gap-1 rounded-full bg-slate-50 border border-slate-200/80 px-2 py-0.5">
+            {(
+              [
+                { key: "laugh", emoji: "😂" },
+                { key: "fire", emoji: "🔥" },
+                { key: "wow", emoji: "😮" },
+              ] as const
+            ).map((rx) => {
+              const count = reactions[rx.key] || 0;
+              const isAct = activeReaction === rx.key;
+              return (
+                <button
+                  key={rx.key}
+                  type="button"
+                  onClick={() => handleEmojiReact(rx.key)}
+                  className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold transition hover:scale-110 ${
+                    isAct
+                      ? "bg-orange-100 text-[#FF5A36]"
+                      : "text-slate-600 hover:bg-slate-200/60"
+                  }`}
+                >
+                  <span>{rx.emoji}</span>
+                  {count > 0 && <span className="text-[10px]">{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowThread(!showThread)}
+            className={`inline-flex items-center gap-1 text-xs font-extrabold transition ${
+              showThread || comments.length > 0
+                ? "text-[#FF5A36]"
+                : "text-slate-400 hover:text-slate-700"
+            }`}
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>
+              {comments.length > 0
+                ? `${comments.length} Chat`
+                : t.chatAnonymously}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {isAuthor && (
+            <button
+              type="button"
+              onClick={handleTogglePin}
+              title={isPinned ? t.unpin : t.pinToProfile}
+              className={`inline-flex items-center gap-1 text-xs font-bold transition ${
+                isPinned
+                  ? "text-[#FF5A36]"
+                  : "text-slate-400 hover:text-[#FF5A36]"
+              }`}
+            >
+              <Pin className="h-3.5 w-3.5" />
+              <span>{isPinned ? t.unpin : t.pinToProfile}</span>
+            </button>
+          )}
+
+          {onOpenStoryModal && (
+            <button
+              type="button"
+              onClick={() => onOpenStoryModal(item)}
+              className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-[#FF5A36] transition"
+            >
+              <Share2 className="h-4 w-4" />
+              <span>{t.share}</span>
+            </button>
+          )}
+
+          {isAuthor ? (
+            <button
+              type="button"
+              onClick={handleDeleteAnswer}
+              title="Delete my answer"
+              className="text-slate-300 hover:text-rose-500 transition"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setReported(true)}
+              title="Report answer"
+              className={`text-xs font-bold transition ${
+                reported
+                  ? "text-amber-500"
+                  : "text-slate-300 hover:text-amber-500"
+              }`}
+            >
+              {reported ? "Reported" : <Flag className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* "Chat Anonymously" Back-and-Forth Thread */}
+      {(showThread || comments.length > 0) && (
+        <div className="mt-3.5 space-y-2.5 rounded-2xl bg-slate-50 p-3.5 border border-slate-200/80">
+          {comments.map((c) => {
+            const isCreator = c.author_label === `@${item.author.username}`;
+            return (
+              <div
+                key={c.id}
+                className={`flex flex-col ${
+                  isCreator ? "items-start" : "items-end"
+                }`}
+              >
+                <span className="text-[10px] font-bold text-slate-400 mb-0.5 px-1">
+                  {c.author_label}
+                </span>
+                <div
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs font-semibold ${
+                    isCreator
+                      ? "bg-white border border-slate-200 text-slate-800"
+                      : "bg-[#FF3B5C] text-white"
+                  }`}
+                >
+                  {c.body}
+                </div>
+              </div>
+            );
+          })}
+
+          {showThread && (
+            <form
+              onSubmit={handleSendComment}
+              className="flex items-center gap-2 pt-1"
+            >
+              <input
+                type="text"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Reply anonymously to this answer..."
+                className="flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setReplyAnon(!replyAnon)}
+                className="rounded-full bg-slate-200/70 px-2.5 py-1 text-[10px] font-extrabold text-slate-600"
+              >
+                {replyAnon ? "🕵️ Anon" : "Public"}
+              </button>
+              <button
+                type="submit"
+                disabled={sendingComment || !replyText.trim()}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FF5A36] text-white disabled:opacity-40"
+              >
+                <Send className="h-3 w-3" />
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}

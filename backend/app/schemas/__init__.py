@@ -1,0 +1,244 @@
+from datetime import datetime
+from typing import Literal, Optional
+from pydantic import BaseModel, Field, field_validator
+
+VibeFilterLevel = Literal["chill", "balanced", "strict"]
+QuestionStatus = Literal["pending", "answered", "hidden", "blocked"]
+QuestionMode = Literal["friend", "shoutout", "versus"]
+AnswerType = Literal["text", "voice", "hybrid", "photo"]
+CardTheme = Literal["midnight", "neon-pulse", "sunset-glow", "cyber-mint", "minimal-mono"]
+
+
+class UserRegisterRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_]+$")
+    display_name: str = Field(..., min_length=1, max_length=60)
+    email: str = Field(..., min_length=5, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=6, max_length=128)
+    bio: Optional[str] = Field(default="Ask me anything — voice or text replies ✨", max_length=160)
+    active_prompt_deck: str = Field(default="general", max_length=50)
+    vibe_filter_level: VibeFilterLevel = "balanced"
+
+    @field_validator("username")
+    @classmethod
+    def lowercase_username(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class UserLoginRequest(BaseModel):
+    username_or_email: str
+    password: str
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=6, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
+class UserUpdateProfileRequest(BaseModel):
+    display_name: Optional[str] = Field(default=None, min_length=1, max_length=60)
+    bio: Optional[str] = Field(default=None, max_length=160)
+    avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
+    mood_emoji: Optional[str] = Field(default=None, max_length=16)
+    location: Optional[str] = Field(default=None, max_length=80)
+    website_url: Optional[str] = Field(default=None, max_length=160)
+    hashtags: Optional[str] = Field(default=None, max_length=160)
+    is_online: Optional[bool] = None
+    allow_anonymous: Optional[bool] = None
+    vibe_filter_level: Optional[VibeFilterLevel] = None
+    active_prompt_deck: Optional[str] = None
+    theme_preference: Optional[CardTheme] = None
+    notification_prefs: Optional[dict[str, bool]] = None
+
+
+class UserPublicProfile(BaseModel):
+    id: str
+    username: str
+    display_name: str
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
+    mood_emoji: str = "😂"
+    location: Optional[str] = "Cairo • Dubai"
+    website_url: Optional[str] = "voxa.fm"
+    hashtags: Optional[str] = "#design #music #late_night #voxa"
+    is_online: bool = True
+    allow_anonymous: bool
+    vibe_filter_level: VibeFilterLevel
+    active_prompt_deck: str
+    theme_preference: str
+    answered_count: int = 0
+    total_likes_count: int = 0
+    voice_answers_count: int = 0
+    coins_balance: int = 150
+    streak_days: int = 3
+    followers_count: int = 0
+    following_count: int = 0
+    notification_prefs: dict[str, bool] = {}
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserPublicProfile
+
+
+class QuestionCreateRequest(BaseModel):
+    recipient_username: str = Field(..., min_length=1, max_length=30)
+    body: str = Field(..., min_length=2, max_length=500)
+    is_anonymous: bool = True
+    question_mode: QuestionMode = "friend"
+    poll_option_a: Optional[str] = Field(default=None, max_length=120)
+    poll_option_b: Optional[str] = Field(default=None, max_length=120)
+    prompt_tag: Optional[str] = Field(default="general", max_length=50)
+    sender_hint: Optional[str] = Field(default=None, max_length=120)
+    client_device_id: Optional[str] = Field(default="", max_length=64)
+
+    @field_validator("body")
+    @classmethod
+    def strip_body(cls, v: str) -> str:
+        cleaned = v.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Question must be at least 2 characters long.")
+        return cleaned
+
+
+class SenderPreview(BaseModel):
+    id: str
+    username: str
+    display_name: str
+    avatar_url: Optional[str] = None
+
+
+class QuestionSubmittedResponse(BaseModel):
+    id: str
+    recipient_username: str
+    status: QuestionStatus
+    vibe_shield_passed: bool
+    vibe_label: str
+    toxicity_score: float
+    shoutout_recipients_count: int = 1
+    message: str
+    created_at: datetime
+
+
+class QuestionInboxItem(BaseModel):
+    id: str
+    recipient_id: str
+    is_anonymous: bool
+    question_mode: QuestionMode = "friend"
+    poll_option_a: Optional[str] = None
+    poll_option_b: Optional[str] = None
+    sender: Optional[SenderPreview] = None
+    sender_fingerprint_short: Optional[str] = None
+    sender_hint: Optional[str] = None
+    safe_clues: list[str] = []
+    prompt_tag: Optional[str] = None
+    body: str
+    toxicity_score: float
+    vibe_label: str
+    vibe_reason: Optional[str] = None
+    status: QuestionStatus
+    created_at: datetime
+
+
+class AnswerCommentItem(BaseModel):
+    id: str
+    answer_id: str
+    is_anonymous: bool
+    author_label: str
+    body: str
+    created_at: datetime
+
+
+class AnswerCommentCreateRequest(BaseModel):
+    body: str = Field(..., min_length=1, max_length=400)
+    is_anonymous: bool = True
+
+
+class AnswerCreateRequest(BaseModel):
+    question_id: str
+    answer_type: AnswerType = "text"
+    text_body: Optional[str] = Field(default=None, max_length=2000)
+    photo_url: Optional[str] = None
+    audio_url: Optional[str] = None
+    audio_duration_sec: Optional[int] = Field(default=None, ge=1, le=15)
+    waveform_peaks: Optional[list[float]] = None
+    track_title: Optional[str] = Field(default=None, max_length=120)
+    track_artist: Optional[str] = Field(default=None, max_length=120)
+    card_theme: CardTheme = "midnight"
+
+
+class DirectPromptAnswerRequest(BaseModel):
+    prompt_body: str = Field(..., min_length=2, max_length=500)
+    prompt_tag: str = "general"
+    text_body: Optional[str] = Field(default=None, max_length=2000)
+    photo_url: Optional[str] = None
+    audio_url: Optional[str] = None
+    audio_duration_sec: Optional[int] = Field(default=None, ge=1, le=15)
+    waveform_peaks: Optional[list[float]] = None
+
+
+class TopQuestionCard(BaseModel):
+    id: str
+    prompt_body: str
+    category: str
+    author_name: str
+    author_avatar: str
+    bg_image: str
+    answers_count: int
+
+
+class QACardItem(BaseModel):
+    answer_id: str
+    question_id: str
+    question_body: str
+    question_mode: QuestionMode = "friend"
+    poll_option_a: Optional[str] = None
+    poll_option_b: Optional[str] = None
+    poll_votes_a: int = 0
+    poll_votes_b: int = 0
+    question_prompt_tag: Optional[str] = None
+    question_is_anonymous: bool
+    question_sender: Optional[SenderPreview] = None
+    question_sender_hint: Optional[str] = None
+    question_created_at: datetime
+    author: UserPublicProfile
+    answer_type: AnswerType
+    text_body: Optional[str] = None
+    photo_url: Optional[str] = None
+    audio_url: Optional[str] = None
+    audio_duration_sec: Optional[int] = None
+    waveform_peaks: list[float] = []
+    track_title: Optional[str] = None
+    track_artist: Optional[str] = None
+    card_theme: CardTheme
+    likes_count: int
+    is_pinned: bool = False
+    reactions: dict[str, int] = {"heart": 0, "laugh": 0, "fire": 0, "wow": 0}
+    comments: list[AnswerCommentItem] = []
+    answered_at: datetime
+
+
+class VibeCheckRequest(BaseModel):
+    body: str = Field(..., min_length=1, max_length=500)
+    vibe_filter_level: VibeFilterLevel = "balanced"
+
+
+class VibeCheckResponse(BaseModel):
+    toxicity_score: float
+    vibe_label: str
+    allowed: bool
+    reason: str
+
+
+class NotificationActivityItem(BaseModel):
+    id: str
+    kind: Literal["question", "like", "comment", "reward"]
+    title: str
+    subtitle: str
+    link: str
+    created_at: datetime

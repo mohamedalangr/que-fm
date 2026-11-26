@@ -1,0 +1,735 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { PROMPT_DECKS, QACardItem, UserPublicProfile } from "@voxa/shared";
+import {
+  Check,
+  Edit3,
+  Hash,
+  Heart,
+  Link as LinkIcon,
+  MapPin,
+  MessageSquare,
+  QrCode,
+  Send,
+  Share2,
+  Shuffle,
+  UserPlus,
+} from "lucide-react";
+import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
+import { QACard } from "@/components/QACard";
+import { StoryCardModal } from "@/components/StoryCardModal";
+import { QrCodeModal } from "@/components/QrCodeModal";
+import { IncognitoAvatar } from "@/components/IncognitoAvatar";
+
+export default function PublicProfileAskPage() {
+  const params = useParams<{ username: string }>();
+  const rawUsername = (params?.username || "layla").replace(/^@/, "");
+  const { t } = useVoxaLang();
+
+  const [profile, setProfile] = useState<UserPublicProfile | null>(null);
+  const [answers, setAnswers] = useState<QACardItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notFoundError, setNotFoundError] = useState<string | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
+
+  const [mainTab, setMainTab] = useState<"latest" | "top" | "bio">("latest");
+  const [subFilter, setSubFilter] = useState<"all" | "answers" | "media">(
+    "all"
+  );
+
+  // Unified One-Box Ask Composer on Profile
+  const [questionText, setQuestionText] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [sentReceipt, setSentReceipt] = useState<string | null>(null);
+
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
+  const [isFollowing, setIsFollowing] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const raw = window.localStorage.getItem(AUTH_USER_KEY);
+      if (raw) {
+        try {
+          setCurrentUser(JSON.parse(raw));
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, []);
+
+  const fetchProfileData = async (
+    sortMode: "latest" | "top" = "latest",
+    filterMode: "all" | "answers" | "media" = "all"
+  ) => {
+    setLoading(true);
+    setNotFoundError(null);
+    try {
+      const [prof, ans] = await Promise.all([
+        voxaApi.getProfile(rawUsername),
+        voxaApi.getUserAnswers(rawUsername, sortMode, filterMode),
+      ]);
+      setProfile(prof);
+      setAnswers(ans);
+    } catch (err: unknown) {
+      setNotFoundError(
+        err instanceof Error ? err.message : "Profile not found."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const sortParam = mainTab === "top" ? "top" : "latest";
+    fetchProfileData(sortParam, subFilter);
+  }, [rawUsername, mainTab, subFilter]);
+
+  const handleAskSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || questionText.trim().length < 2) return;
+    setSending(true);
+    setSentReceipt(null);
+    try {
+      const res = await voxaApi.submitQuestion({
+        recipient_username: profile.username,
+        body: questionText.trim(),
+        is_anonymous: isAnonymous,
+      });
+      setSentReceipt(res.message);
+      if (res.vibe_shield_passed) {
+        setQuestionText("");
+      }
+      setTimeout(() => setSentReceipt(null), 4000);
+    } catch (err: unknown) {
+      setSentReceipt(
+        err instanceof Error ? err.message : "Failed to send question"
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleRollRandomPrompt = () => {
+    const allPrompts = Object.values(PROMPT_DECKS).flatMap((d) => d.prompts);
+    const next = allPrompts[Math.floor(Math.random() * allPrompts.length)];
+    setQuestionText(next);
+  };
+
+  const handleCopyProfileUrl = () => {
+    if (typeof window === "undefined" || !profile) return;
+    navigator.clipboard.writeText(
+      `${window.location.origin}/@${profile.username}`
+    );
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleToggleFollow = async () => {
+    if (!profile) return;
+    try {
+      const res = await voxaApi.toggleFollow(profile.username);
+      setIsFollowing(res.following);
+      fetchProfileData(mainTab === "top" ? "top" : "latest", subFilter);
+    } catch {
+      // if logged out, toggle locally for smooth preview
+      setIsFollowing(!isFollowing);
+    }
+  };
+
+  const handleSocialShare = (
+    platform: "whatsapp" | "twitter" | "facebook" | "copy"
+  ) => {
+    if (typeof window === "undefined" || !profile) return;
+    const shareUrl = `${window.location.origin}/@${profile.username}`;
+    const text = `Ask me anything anonymously on Voxa.fm!`;
+    if (platform === "whatsapp") {
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(text + " " + shareUrl)}`,
+        "_blank"
+      );
+    } else if (platform === "twitter") {
+      window.open(
+        `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+          text
+        )}&url=${encodeURIComponent(shareUrl)}`,
+        "_blank"
+      );
+    } else if (platform === "facebook") {
+      window.open(
+        `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
+          shareUrl
+        )}`,
+        "_blank"
+      );
+    } else {
+      handleCopyProfileUrl();
+    }
+  };
+
+  if (loading && !profile) {
+    return (
+      <div className="space-y-4">
+        <div className="h-64 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+        <div className="h-44 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+      </div>
+    );
+  }
+
+  if (notFoundError || !profile) {
+    return (
+      <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center">
+        <h2 className="text-lg font-extrabold text-slate-900 mb-1">
+          @{rawUsername} not found
+        </h2>
+        <p className="text-sm text-slate-500">{notFoundError}</p>
+      </div>
+    );
+  }
+
+  const isOwnProfile = currentUser?.username === profile.username;
+  const totalLikes =
+    profile.total_likes_count ??
+    answers.reduce((acc, a) => acc + a.likes_count, 0);
+  const mediaPhotos = answers
+    .map((a) => a.photo_url)
+    .filter((url): url is string => Boolean(url));
+
+  const resolvedCover =
+    voxaApi.resolveMediaUrl(profile.cover_url) ||
+    "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=80";
+  const resolvedAvatar =
+    voxaApi.resolveMediaUrl(profile.avatar_url) ||
+    `https://api.dicebear.com/9.x/glass/svg?seed=${profile.username}`;
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner Header (Image 2 Laptop & Image 3 Mobile) */}
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="relative h-44 sm:h-52 w-full bg-slate-900">
+          <img
+            src={resolvedCover}
+            alt="Cover"
+            className="h-full w-full object-cover opacity-65"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent" />
+
+          {/* Top-Right Action Buttons */}
+          <div className="absolute right-4 top-4 flex items-center gap-2">
+            {isOwnProfile ? (
+              <Link
+                href="/settings"
+                className="rounded-full border border-white/40 bg-black/30 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
+              >
+                Edit profile
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={handleToggleFollow}
+                className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                  isFollowing
+                    ? "bg-white text-slate-900"
+                    : "bg-[#FF5A36] text-white shadow-sm"
+                }`}
+              >
+                {isFollowing ? "✓ Following" : "+ Follow"}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              aria-label="Show Profile QR Code"
+              title={t.qrCode}
+              className="flex h-8 items-center gap-1 rounded-full border border-white/40 bg-black/30 px-2.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20"
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              <span>{t.qrCode}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyProfileUrl}
+              aria-label="Share profile link"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/30 text-white backdrop-blur-sm hover:bg-white/20"
+            >
+              {copiedLink ? (
+                <Check className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <Share2 className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+
+          {/* Avatar with Mood Emoji Badge + @username + Display Name + Online Green Dot */}
+          <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0">
+                <img
+                  src={resolvedAvatar}
+                  alt={profile.display_name}
+                  className="h-20 w-20 sm:h-24 sm:w-24 rounded-full border-4 border-white/90 bg-slate-800 object-cover shadow-xl"
+                />
+                <span
+                  title="Current Mood"
+                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-base shadow-md ring-2 ring-slate-900"
+                >
+                  {profile.mood_emoji || "😂"}
+                </span>
+              </div>
+
+              <div className="text-white">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[9px] font-black text-white">
+                    ✓
+                  </span>
+                  <span>@{profile.username}</span>
+                </div>
+
+                <div className="flex items-center gap-2 mt-0.5">
+                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                    {profile.display_name}
+                  </h1>
+                  {profile.is_online !== false && (
+                    <span
+                      title="Online now"
+                      className="h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-slate-900"
+                    />
+                  )}
+                </div>
+
+                <div className="mt-1 flex items-center gap-2 text-xs text-slate-300">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    Online
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile 3-Stat Bar */}
+        <div className="border-b border-slate-100 bg-white px-5 py-3.5 lg:hidden">
+          <div className="grid grid-cols-3 text-center">
+            <div>
+              <div className="text-base font-black text-slate-900">
+                {profile.answered_count}
+              </div>
+              <div className="text-xs text-slate-400">Posts</div>
+            </div>
+            <div>
+              <div className="text-base font-black text-slate-900">
+                {totalLikes}
+              </div>
+              <div className="text-xs text-slate-400">Likes</div>
+            </div>
+            <div>
+              <div className="text-base font-black text-slate-900">
+                {profile.followers_count + 56}
+              </div>
+              <div className="text-xs text-slate-400">Followers</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Desktop 2-Column Layout (Left = One Unified Ask Box + Tabs + Feed, Right = 3 Stat Circles + About Sidebar) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 space-y-4">
+          {/* ONE Unified Ask Box (Matches Image 2 Laptop + Image 3 Anonym Toggle) */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 sm:p-5 text-white shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2 text-xs font-extrabold">
+                <span className="flex h-5 w-5 items-center justify-center rounded bg-[#FF5A36] text-[11px] font-black text-white">
+                  ?
+                </span>
+                <span>
+                  {isOwnProfile
+                    ? "Ask Yourself"
+                    : `Ask ${profile.display_name}`}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRollRandomPrompt}
+                className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-orange-300 hover:bg-white/20 transition"
+              >
+                <Shuffle className="h-3 w-3" />
+                <span>Random idea</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleAskSubmit} className="space-y-3">
+              <div className="flex items-center overflow-hidden rounded-xl bg-white">
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={questionText}
+                  onChange={(e) => setQuestionText(e.target.value)}
+                  placeholder="What, when, why... ask"
+                  className="flex-1 bg-transparent px-4 py-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || questionText.trim().length < 2}
+                  aria-label="Send question"
+                  className="flex h-11 w-13 items-center justify-center bg-[#FF5A36] text-white hover:bg-[#e94d2b] disabled:opacity-50 transition"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => setIsAnonymous(!isAnonymous)}
+                  className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-white/15"
+                >
+                  <IncognitoAvatar size="sm" />
+                  <span>
+                    {isAnonymous
+                      ? "Asking Anonymously"
+                      : `Public as @${currentUser?.username || "guest"}`}
+                  </span>
+                </button>
+
+                <span className="font-mono text-[11px] text-slate-400">
+                  {300 - questionText.length} chars left
+                </span>
+              </div>
+            </form>
+
+            {sentReceipt && (
+              <p className="mt-2.5 text-xs font-bold text-emerald-300">
+                ✅ {sentReceipt}
+              </p>
+            )}
+          </div>
+
+          {/* Profile Main Tabs (Latest | Top | Bio) + Sub-Filter Pills */}
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="grid grid-cols-3 border-b border-slate-200 text-center">
+              <button
+                type="button"
+                onClick={() => setMainTab("latest")}
+                className={`py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider border-b-2 transition ${
+                  mainTab === "latest"
+                    ? "border-[#FF5A36] text-slate-900"
+                    : "border-transparent text-slate-400 hover:text-slate-700"
+                }`}
+              >
+                Latest
+              </button>
+              <button
+                type="button"
+                onClick={() => setMainTab("top")}
+                className={`py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider border-b-2 transition ${
+                  mainTab === "top"
+                    ? "border-[#FF5A36] text-slate-900"
+                    : "border-transparent text-slate-400 hover:text-slate-700"
+                }`}
+              >
+                Top
+              </button>
+              <button
+                type="button"
+                onClick={() => setMainTab("bio")}
+                className={`py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider border-b-2 transition ${
+                  mainTab === "bio"
+                    ? "border-[#FF5A36] text-slate-900"
+                    : "border-transparent text-slate-400 hover:text-slate-700"
+                }`}
+              >
+                Bio
+              </button>
+            </div>
+
+            {mainTab !== "bio" && (
+              <div className="flex items-center gap-2 bg-slate-50/70 p-2.5">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "answers", label: "Answers" },
+                    { id: "media", label: "Voice & Photopolls" },
+                  ] as const
+                ).map((pil) => (
+                  <button
+                    key={pil.id}
+                    type="button"
+                    onClick={() => setSubFilter(pil.id)}
+                    className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
+                      subFilter === pil.id
+                        ? "bg-white text-slate-900 shadow-xs border border-slate-200/80"
+                        : "text-slate-400 hover:text-slate-700"
+                    }`}
+                  >
+                    {pil.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {mainTab === "bio" ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  About @{profile.username}
+                </h3>
+                <Link
+                  href="/settings"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#FF5A36] hover:underline"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>Edit profile</span>
+                </Link>
+              </div>
+              <p className="text-sm text-slate-700 leading-relaxed">
+                {profile.bio}
+              </p>
+              <div className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-slate-400" />
+                  <span>{profile.location || "Cairo • Dubai"}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <LinkIcon className="h-4 w-4 text-slate-400" />
+                  <span className="font-bold text-[#FF5A36]">
+                    {profile.website_url || `voxa.fm/@${profile.username}`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Hash className="h-4 w-4 text-slate-400" />
+                  <span className="font-bold text-[#FF5A36]">
+                    {profile.hashtags || "#design #music #late_night #voxa"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : answers.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
+              <h3 className="text-base font-extrabold text-slate-900">
+                You haven&apos;t answered any questions yet
+              </h3>
+              <p className="text-sm text-slate-500">
+                Share your profile to get questions!
+              </p>
+
+              <div className="mx-auto grid max-w-sm grid-cols-4 gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("facebook")}
+                  className="rounded-lg bg-[#4267B2] py-2.5 text-xs font-black text-white hover:opacity-90"
+                >
+                  f
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("twitter")}
+                  className="rounded-lg bg-[#1DA1F2] py-2.5 text-xs font-black text-white hover:opacity-90"
+                >
+                  𝕏
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("whatsapp")}
+                  className="rounded-lg bg-[#25D366] py-2.5 text-xs font-black text-white hover:opacity-90"
+                >
+                  WA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("copy")}
+                  className="rounded-lg bg-slate-400 py-2.5 text-xs font-black text-white hover:opacity-90"
+                >
+                  •••
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {answers.map((item) => (
+                <QACard
+                  key={item.answer_id}
+                  item={item}
+                  onOpenStoryModal={(c) => setStoryCardItem(c)}
+                  onPinChange={() =>
+                    fetchProfileData(
+                      mainTab === "top" ? "top" : "latest",
+                      subFilter
+                    )
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right 4 Columns on Desktop (Image 2 Laptop Right Sidebar) */}
+        <aside className="hidden lg:block lg:col-span-4 space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="grid grid-cols-3 text-center">
+              <div className="flex flex-col items-center">
+                <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400 text-white shadow-sm">
+                  <MessageSquare className="h-5 w-5" />
+                </div>
+                <span className="text-lg font-black text-slate-900">
+                  {profile.answered_count}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  Posts
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center">
+                <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#FF5A36] text-white shadow-sm">
+                  <Heart className="h-5 w-5 fill-current" />
+                </div>
+                <span className="text-lg font-black text-slate-900">
+                  {totalLikes}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  Likes
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center">
+                <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-sm">
+                  <UserPlus className="h-5 w-5" />
+                </div>
+                <span className="text-lg font-black text-slate-900">
+                  {profile.followers_count + 56}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  Followers
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-slate-900">About:</h3>
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#FF5A36] hover:underline"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                <span>Edit profile</span>
+              </Link>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {profile.bio}
+            </p>
+
+            <div className="space-y-2 text-xs pt-1">
+              <div className="flex items-center gap-2 text-slate-600">
+                <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>{profile.location || "Cairo • Dubai"}</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <LinkIcon className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <a
+                  href={`http://localhost:3000/@${profile.username}`}
+                  className="truncate font-bold text-[#FF5A36] hover:underline"
+                >
+                  {profile.website_url || `voxa.fm/@${profile.username}`}
+                </a>
+              </div>
+
+              <div className="flex items-start gap-2">
+                <Hash className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
+                <span className="font-bold text-[#FF5A36]">
+                  {profile.hashtags || "#design #music #late_night #voxa"}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 pt-2">
+              {(mediaPhotos.length > 0
+                ? mediaPhotos.map((u) => voxaApi.resolveMediaUrl(u) || u)
+                : [
+                    "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=300&q=80",
+                    "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=300&q=80",
+                    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=300&q=80",
+                  ]
+              )
+                .slice(0, 3)
+                .map((imgUrl, i) => (
+                  <div
+                    key={i}
+                    className="relative aspect-square overflow-hidden rounded-lg bg-slate-100"
+                  >
+                    <img
+                      src={imgUrl}
+                      alt="Media thumbnail"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ))}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100">
+              <div className="text-[11px] font-bold text-slate-400 mb-2">
+                Share profile to get questions
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("facebook")}
+                  className="rounded-lg bg-[#4267B2] py-1.5 text-xs font-black text-white"
+                >
+                  f
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("twitter")}
+                  className="rounded-lg bg-[#1DA1F2] py-1.5 text-xs font-black text-white"
+                >
+                  𝕏
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("whatsapp")}
+                  className="rounded-lg bg-[#25D366] py-1.5 text-xs font-black text-white"
+                >
+                  WA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSocialShare("copy")}
+                  className="rounded-lg bg-slate-200 py-1.5 text-xs font-black text-slate-700"
+                >
+                  {copiedLink ? "✓" : "Copy"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <StoryCardModal
+        card={storyCardItem}
+        onClose={() => setStoryCardItem(null)}
+      />
+
+      <QrCodeModal
+        isOpen={qrOpen}
+        onClose={() => setQrOpen(false)}
+        user={profile}
+      />
+    </div>
+  );
+}

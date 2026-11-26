@@ -1,0 +1,543 @@
+import json
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from app.api.v1.deps import build_qa_card_item, get_current_user, get_optional_current_user
+from app.core.database import get_db
+from app.models import Answer, AnswerComment, Follow, Question, User
+from app.schemas import (
+    AnswerCommentCreateRequest,
+    AnswerCommentItem,
+    AnswerCreateRequest,
+    DirectPromptAnswerRequest,
+    NotificationActivityItem,
+    QACardItem,
+    TopQuestionCard,
+    VibeCheckRequest,
+    VibeCheckResponse,
+)
+from app.services.audio_storage import save_base64_audio, save_base64_image
+from app.services.vibe_shield import evaluate_question_vibe
+
+router = APIRouter(tags=["Answers, Audio & Feed"])
+
+TOP_COMMUNITY_QUESTIONS: list[TopQuestionCard] = [
+    TopQuestionCard(
+        id="tq-1",
+        prompt_body="What has life taught you so far?",
+        category="Late Night",
+        author_name="Marta May",
+        author_avatar="https://api.dicebear.com/9.x/glass/svg?seed=marta",
+        bg_image="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80",
+        answers_count=1420,
+    ),
+    TopQuestionCard(
+        id="tq-2",
+        prompt_body="How many times have you fallen in love?",
+        category="Personal",
+        author_name="Jenny",
+        author_avatar="https://api.dicebear.com/9.x/glass/svg?seed=jenny",
+        bg_image="https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=600&q=80",
+        answers_count=980,
+    ),
+    TopQuestionCard(
+        id="tq-3",
+        prompt_body="What is your favorite sound in the world?",
+        category="Vibes",
+        author_name="Annabelle",
+        author_avatar="https://api.dicebear.com/9.x/glass/svg?seed=annabelle",
+        bg_image="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80",
+        answers_count=645,
+    ),
+    TopQuestionCard(
+        id="tq-4",
+        prompt_body="If you had one wish right now, what would you wish for?",
+        category="Anything Goes",
+        author_name="Kate",
+        author_avatar="https://api.dicebear.com/9.x/glass/svg?seed=kate",
+        bg_image="https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80",
+        answers_count=2110,
+    ),
+]
+
+
+class Base64AudioUploadRequest(BaseModel):
+    audio_base64: str = Field(..., description="Base64 or Data-URL encoded audio (webm/wav/m4a)")
+    file_ext: str = Field(default="webm", max_length=10)
+    duration_sec: int = Field(default=8, ge=1, le=15)
+
+
+class Base64ImageUploadRequest(BaseModel):
+    image_base64: str = Field(..., description="Base64 or Data-URL encoded image (png/jpg/webp)")
+    file_ext: str = Field(default="png", max_length=10)
+
+
+@router.post("/uploads/image")
+async def upload_image_base64(
+    payload: Base64ImageUploadRequest,
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    try:
+        image_url = save_base64_image(payload.image_base64, payload.file_ext)
+        return {
+            "image_url": image_url,
+            "author_id": current_user.id,
+        }
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not decode or save image payload: {exc}",
+        )
+
+
+@router.get("/notifications", response_model=list[NotificationActivityItem])
+async def get_my_notifications(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[NotificationActivityItem]:
+    """
+    Aggregates real live notifications for the signed-in user:
+    - Pending incoming questions
+    - Recent comments on their answers
+    - Likes & Flame Coin rewards on their answers
+    """
+    items: list[NotificationActivityItem] = []
+
+    pending_qs = (
+        db.execute(
+            select(Question)
+            .where(Question.recipient_id == current_user.id, Question.status == "pending")
+            .order_by(Question.created_at.desc())
+            .limit(6)
+        )
+        .scalars()
+        .all()
+    )
+    for pq in pending_qs:
+        items.append(
+            NotificationActivityItem(
+                id=f"notif-q-{pq.id}",
+                kind="question",
+                title="New question in your inbox",
+                subtitle=f'"{pq.body[:70]}"',
+                link="/inbox",
+                created_at=pq.created_at,
+            )
+        )
+
+    my_answers = (
+        db.execute(
+            select(Answer)
+            .options(joinedload(Answer.question), joinedload(Answer.comments))
+            .where(Answer.author_id == current_user.id)
+            .order_by(Answer.created_at.desc())
+            .limit(6)
+        )
+        .unique()
+        .scalars()
+        .all()
+    )
+    for ans in my_answers:
+        if ans.likes_count > 0:
+            items.append(
+                NotificationActivityItem(
+                    id=f"notif-like-{ans.id}",
+                    kind="like",
+                    title=f"{ans.likes_count} people liked your answer",
+                    subtitle=f'"{ans.question.body[:65]}"',
+                    link=f"/u/{current_user.username}",
+                    created_at=ans.created_at,
+                )
+            )
+        for c in ans.comments[-3:]:
+            items.append(
+                NotificationActivityItem(
+                    id=f"notif-comment-{c.id}",
+                    kind="comment",
+                    title=f"{c.author_label} replied to your answer",
+                    subtitle=f'"{c.body[:70]}"',
+                    link=f"/u/{current_user.username}",
+                    created_at=c.created_at,
+                )
+            )
+
+    items.sort(key=lambda x: x.created_at, reverse=True)
+    return items[:15]
+
+
+@router.get("/top-questions", response_model=list[TopQuestionCard])
+async def get_top_community_questions() -> list[TopQuestionCard]:
+    """Returns the 'Top Questions' horizontal carousel items (from Image 4)."""
+    return TOP_COMMUNITY_QUESTIONS
+
+
+@router.post("/answers/upload-audio")
+async def upload_voice_note_base64(
+    payload: Base64AudioUploadRequest,
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    try:
+        audio_url = save_base64_audio(payload.audio_base64, payload.file_ext)
+        return {
+            "audio_url": audio_url,
+            "duration_sec": payload.duration_sec,
+            "author_id": current_user.id,
+        }
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not decode or save audio payload: {exc}",
+        )
+
+
+@router.post("/answers", response_model=QACardItem, status_code=status.HTTP_201_CREATED)
+async def create_answer(
+    payload: AnswerCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> QACardItem:
+    question = db.execute(
+        select(Question)
+        .options(joinedload(Question.sender))
+        .where(Question.id == payload.question_id, Question.recipient_id == current_user.id)
+    ).scalar_one_or_none()
+
+    if not question:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found in your inbox.")
+
+    existing_answer = db.execute(select(Answer).where(Answer.question_id == question.id)).scalar_one_or_none()
+    if existing_answer:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This question has already been answered.")
+
+    if not payload.text_body and not payload.audio_url and not payload.photo_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An answer must include text, a photo, or a 15s voice note.",
+        )
+
+    peaks = payload.waveform_peaks or [
+        0.25, 0.48, 0.72, 0.55, 0.88, 0.64, 0.35, 0.92, 0.78, 0.50, 0.66, 0.84,
+        0.42, 0.75, 0.95, 0.61, 0.45, 0.80, 0.68, 0.52, 0.74, 0.89, 0.40, 0.30,
+    ]
+
+    answer = Answer(
+        question_id=question.id,
+        author_id=current_user.id,
+        answer_type=payload.answer_type,
+        text_body=payload.text_body,
+        photo_url=payload.photo_url,
+        audio_url=payload.audio_url,
+        audio_duration_sec=payload.audio_duration_sec or (12 if payload.audio_url else None),
+        waveform_peaks=json.dumps(peaks),
+        track_title=payload.track_title,
+        track_artist=payload.track_artist,
+        card_theme=payload.card_theme,
+    )
+    question.status = "answered"
+
+    # Reward +25 flame coins and increment Daily Answer Streak
+    current_user.coins_balance = (getattr(current_user, "coins_balance", 150) or 150) + 25
+    current_user.streak_days = (getattr(current_user, "streak_days", 3) or 3) + 1
+
+    db.add(answer)
+    db.commit()
+    db.refresh(answer)
+
+    full_answer = db.execute(
+        select(Answer)
+        .options(
+            joinedload(Answer.question).joinedload(Question.sender),
+            joinedload(Answer.author),
+            joinedload(Answer.comments),
+        )
+        .where(Answer.id == answer.id)
+    ).unique().scalar_one()
+
+    return build_qa_card_item(db, full_answer)
+
+
+@router.post("/answers/direct-prompt", response_model=QACardItem, status_code=status.HTTP_201_CREATED)
+async def answer_top_question_directly(
+    payload: DirectPromptAnswerRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> QACardItem:
+    """
+    Allows a user to tap 'Answer' on any Top Question carousel card on the Wall (Image 4)
+    and publish their answer immediately.
+    """
+    question = Question(
+        recipient_id=current_user.id,
+        sender_id=None,
+        is_anonymous=True,
+        question_mode="shoutout",
+        sender_hint="Top Question • Community Wall",
+        prompt_tag=payload.prompt_tag,
+        body=payload.prompt_body,
+        toxicity_score=0.01,
+        vibe_label="safe",
+        vibe_reason="Community Top Question",
+        status="answered",
+    )
+    db.add(question)
+    db.flush()
+
+    peaks = payload.waveform_peaks or [
+        0.3, 0.55, 0.78, 0.45, 0.9, 0.65, 0.4, 0.85, 0.7, 0.5, 0.75, 0.88,
+    ]
+    ans_type = "hybrid" if (payload.audio_url and payload.text_body) else ("voice" if payload.audio_url else "text")
+
+    answer = Answer(
+        question_id=question.id,
+        author_id=current_user.id,
+        answer_type=ans_type,
+        text_body=payload.text_body,
+        photo_url=payload.photo_url,
+        audio_url=payload.audio_url,
+        audio_duration_sec=payload.audio_duration_sec,
+        waveform_peaks=json.dumps(peaks),
+        card_theme="sunset-glow",
+    )
+    current_user.coins_balance = (getattr(current_user, "coins_balance", 150) or 150) + 25
+
+    db.add(answer)
+    db.commit()
+    db.refresh(answer)
+
+    full_answer = db.execute(
+        select(Answer)
+        .options(
+            joinedload(Answer.question).joinedload(Question.sender),
+            joinedload(Answer.author),
+            joinedload(Answer.comments),
+        )
+        .where(Answer.id == answer.id)
+    ).unique().scalar_one()
+
+    return build_qa_card_item(db, full_answer)
+
+
+@router.post("/answers/{answer_id}/comments", response_model=AnswerCommentItem, status_code=status.HTTP_201_CREATED)
+async def add_comment_to_answer(
+    answer_id: str,
+    payload: AnswerCommentCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> AnswerCommentItem:
+    """
+    Anonymous or signed-in back-and-forth chat thread under any Q&A card (Image 5: 'Chat Anonymously').
+    """
+    answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found.")
+
+    vibe = evaluate_question_vibe(payload.body, "balanced")
+    if not vibe.allowed:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=vibe.reason)
+
+    is_anon = payload.is_anonymous or (current_user is None)
+    label = "Anonymous" if is_anon else f"@{current_user.username}"  # type: ignore[union-attr]
+
+    comment = AnswerComment(
+        answer_id=answer.id,
+        sender_id=None if is_anon else (current_user.id if current_user else None),
+        is_anonymous=is_anon,
+        author_label=label,
+        body=payload.body.strip(),
+    )
+    db.add(comment)
+    db.commit()
+    db.refresh(comment)
+
+    return AnswerCommentItem(
+        id=comment.id,
+        answer_id=comment.answer_id,
+        is_anonymous=comment.is_anonymous,
+        author_label=comment.author_label,
+        body=comment.body,
+        created_at=comment.created_at,
+    )
+
+
+@router.post("/answers/{answer_id}/like")
+async def like_answer_card(answer_id: str, db: Session = Depends(get_db)) -> dict:
+    answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
+    answer.likes_count += 1
+    db.commit()
+    return {"answer_id": answer.id, "likes_count": answer.likes_count}
+
+
+@router.post("/answers/{answer_id}/react")
+async def react_to_answer_card(
+    answer_id: str,
+    reaction: str = Query(..., pattern="^(heart|laugh|fire|wow)$"),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Feature 5: Quick Emoji Reactions ('heart' ❤️, 'laugh' 😂, 'fire' 🔥, 'wow' 😮) on Q&A cards.
+    """
+    answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
+
+    counts = {"heart": int(answer.likes_count or 0), "laugh": 0, "fire": 2, "wow": 0}
+    raw = getattr(answer, "reactions_json", None)
+    if raw:
+        try:
+            loaded = json.loads(raw)
+            if isinstance(loaded, dict):
+                for k in ("heart", "laugh", "fire", "wow"):
+                    if k in loaded:
+                        counts[k] = int(loaded[k])
+        except Exception:
+            pass
+
+    counts[reaction] = counts.get(reaction, 0) + 1
+    answer.likes_count += 1
+    counts["heart"] = max(counts["heart"], int(answer.likes_count))
+    answer.reactions_json = json.dumps(counts)
+
+    db.commit()
+    return {
+        "answer_id": answer.id,
+        "likes_count": answer.likes_count,
+        "reactions": counts,
+    }
+
+
+@router.post("/answers/{answer_id}/pin")
+async def toggle_pin_answer(
+    answer_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Feature 3: Pin or unpin a creator's favorite answer to the top of their profile.
+    """
+    answer = db.execute(
+        select(Answer).where(Answer.id == answer_id, Answer.author_id == current_user.id)
+    ).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found on your profile.")
+
+    new_pinned = not bool(getattr(answer, "is_pinned", False))
+    if new_pinned:
+        # Unpin other answers by this author so there is 1 clean featured pinned answer at the top
+        other_answers = (
+            db.execute(select(Answer).where(Answer.author_id == current_user.id)).scalars().all()
+        )
+        for oa in other_answers:
+            oa.is_pinned = False
+
+    answer.is_pinned = new_pinned
+    db.commit()
+    return {"answer_id": answer.id, "is_pinned": answer.is_pinned}
+
+
+@router.post("/answers/{answer_id}/vote")
+async def vote_on_versus_poll(
+    answer_id: str,
+    option: str = Query(..., pattern="^(a|b)$"),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Interactive 1-tap voting on Versus Poll Q&A cards ('Option A vs Option B').
+    Returns live updated vote counts and percentages.
+    """
+    answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
+
+    votes_a = int(getattr(answer, "poll_votes_a", 1) or 1)
+    votes_b = int(getattr(answer, "poll_votes_b", 1) or 1)
+    if option == "a":
+        votes_a += 1
+        answer.poll_votes_a = votes_a
+    else:
+        votes_b += 1
+        answer.poll_votes_b = votes_b
+
+    db.commit()
+    total = max(1, votes_a + votes_b)
+    return {
+        "answer_id": answer.id,
+        "poll_votes_a": votes_a,
+        "poll_votes_b": votes_b,
+        "percent_a": round((votes_a / total) * 100),
+        "percent_b": round((votes_b / total) * 100),
+    }
+
+
+@router.delete("/answers/{answer_id}")
+async def delete_my_answer(
+    answer_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    answer = db.execute(
+        select(Answer).where(Answer.id == answer_id, Answer.author_id == current_user.id)
+    ).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Answer not found or you do not have permission to delete it.",
+        )
+    db.delete(answer)
+    db.commit()
+    return {"deleted": True, "answer_id": answer_id}
+
+
+@router.get("/feed", response_model=list[QACardItem])
+async def get_public_feed(
+    tab: str = Query(default="discover", description="discover, voice, or following"),
+    prompt_tag: Optional[str] = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> list[QACardItem]:
+    stmt = (
+        select(Answer)
+        .join(Question, Answer.question_id == Question.id)
+        .options(
+            joinedload(Answer.question).joinedload(Question.sender),
+            joinedload(Answer.author),
+            joinedload(Answer.comments),
+        )
+    )
+
+    if tab == "voice":
+        stmt = stmt.where(Answer.audio_url.is_not(None))
+    elif tab == "following" and current_user is not None:
+        followed_ids = (
+            db.execute(
+                select(Follow.following_id).where(Follow.follower_id == current_user.id)
+            )
+            .scalars()
+            .all()
+        )
+        if followed_ids:
+            stmt = stmt.where(Answer.author_id.in_(followed_ids))
+
+    if prompt_tag and prompt_tag != "all":
+        stmt = stmt.where(Question.prompt_tag == prompt_tag)
+
+    stmt = stmt.order_by(Answer.created_at.desc()).limit(limit)
+    answers = db.execute(stmt).unique().scalars().all()
+    return [build_qa_card_item(db, ans) for ans in answers]
+
+
+@router.post("/moderation/vibe-check", response_model=VibeCheckResponse)
+async def preview_vibe_shield(payload: VibeCheckRequest) -> VibeCheckResponse:
+    res = evaluate_question_vibe(payload.body, payload.vibe_filter_level)
+    return VibeCheckResponse(
+        toxicity_score=res.toxicity_score,
+        vibe_label=res.vibe_label,
+        allowed=res.allowed,
+        reason=res.reason,
+    )

@@ -1,0 +1,223 @@
+import json
+import re
+from typing import Optional
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import decode_access_token
+from app.models import Answer, Follow, Question, User
+from app.schemas import AnswerCommentItem, QACardItem, SenderPreview, UserPublicProfile
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+DEFAULT_NOTIFICATION_PREFS: dict[str, bool] = {
+    "push_personal_question": True,
+    "push_question": True,
+    "push_answer": True,
+    "push_like": True,
+    "push_poll_vote": True,
+    "push_reward": True,
+    "push_mention": True,
+    "push_follower": True,
+    "push_friend_poll": True,
+    "email_personal_question": True,
+    "email_question": False,
+}
+
+
+def extract_versus_options(question: Question) -> tuple[Optional[str], Optional[str]]:
+    """Extracts Option A and Option B for Versus polls from explicit columns or 'A vs B' body text."""
+    opt_a = getattr(question, "poll_option_a", None)
+    opt_b = getattr(question, "poll_option_b", None)
+    if opt_a and opt_b:
+        return opt_a, opt_b
+
+    q_mode = getattr(question, "question_mode", "friend") or "friend"
+    body = question.body or ""
+    match = re.split(r"\s+vs\.?\s+", body, maxsplit=1, flags=re.IGNORECASE)
+    if len(match) == 2 and (q_mode == "versus" or " vs " in body.lower()):
+        left = match[0].split(":")[-1].strip(" ?\"'")[:45]
+        right = re.split(r"[\—\-\?\!]", match[1])[0].strip(" ?\"'")[:45]
+        if left and right:
+            return left, right
+
+    if q_mode == "versus":
+        return "Option A 🔥", "Option B ⚡"
+    return None, None
+
+
+async def get_optional_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    if not credentials or not credentials.credentials:
+        return None
+    payload = decode_access_token(credentials.credentials)
+    if not payload or "sub" not in payload:
+        return None
+    user_id = str(payload["sub"])
+    return db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+
+
+async def get_current_user(
+    user: Optional[User] = Depends(get_optional_current_user),
+) -> User:
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required. Please log in.",
+        )
+    return user
+
+
+def build_user_public_profile(db: Session, user: User) -> UserPublicProfile:
+    answered_count = (
+        db.execute(select(func.count(Answer.id)).where(Answer.author_id == user.id)).scalar() or 0
+    )
+    total_likes_count = (
+        db.execute(select(func.coalesce(func.sum(Answer.likes_count), 0)).where(Answer.author_id == user.id)).scalar()
+        or 0
+    )
+    voice_answers_count = (
+        db.execute(
+            select(func.count(Answer.id)).where(Answer.author_id == user.id, Answer.audio_url.is_not(None))
+        ).scalar()
+        or 0
+    )
+    followers_count = (
+        db.execute(select(func.count(Follow.follower_id)).where(Follow.following_id == user.id)).scalar() or 0
+    )
+    following_count = (
+        db.execute(select(func.count(Follow.following_id)).where(Follow.follower_id == user.id)).scalar() or 0
+    )
+
+    prefs = dict(DEFAULT_NOTIFICATION_PREFS)
+    raw_prefs = getattr(user, "notification_prefs", None)
+    if raw_prefs:
+        try:
+            loaded = json.loads(raw_prefs)
+            if isinstance(loaded, dict):
+                prefs.update({str(k): bool(v) for k, v in loaded.items()})
+        except Exception:
+            pass
+
+    streak = int(getattr(user, "streak_days", 3) or 3)
+
+    return UserPublicProfile(
+        id=user.id,
+        username=user.username,
+        display_name=user.display_name,
+        bio=user.bio,
+        avatar_url=user.avatar_url,
+        cover_url=getattr(user, "cover_url", None)
+        or "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=80",
+        mood_emoji=getattr(user, "mood_emoji", "😂") or "😂",
+        location=getattr(user, "location", "Cairo • Dubai") or "Cairo • Dubai",
+        website_url=getattr(user, "website_url", None) or f"voxa.fm/@{user.username}",
+        hashtags=getattr(user, "hashtags", None) or "#design #music #late_night #voxa",
+        is_online=bool(getattr(user, "is_online", True)),
+        allow_anonymous=user.allow_anonymous,
+        vibe_filter_level=user.vibe_filter_level,  # type: ignore[arg-type]
+        active_prompt_deck=user.active_prompt_deck,
+        theme_preference=user.theme_preference,
+        answered_count=int(answered_count),
+        total_likes_count=int(total_likes_count),
+        voice_answers_count=int(voice_answers_count),
+        coins_balance=int(getattr(user, "coins_balance", 150) or 150),
+        streak_days=streak,
+        followers_count=int(followers_count),
+        following_count=int(following_count),
+        notification_prefs=prefs,
+        created_at=user.created_at,
+    )
+
+
+def build_qa_card_item(db: Session, answer: Answer) -> QACardItem:
+    question: Question = answer.question
+    author: User = answer.author
+
+    sender_preview: Optional[SenderPreview] = None
+    if not question.is_anonymous and question.sender:
+        sender_preview = SenderPreview(
+            id=question.sender.id,
+            username=question.sender.username,
+            display_name=question.sender.display_name,
+            avatar_url=question.sender.avatar_url,
+        )
+
+    peaks: list[float] = []
+    if answer.waveform_peaks:
+        try:
+            peaks = [float(x) for x in json.loads(answer.waveform_peaks)]
+        except Exception:
+            peaks = []
+
+    comments_list: list[AnswerCommentItem] = []
+    if hasattr(answer, "comments") and answer.comments:
+        for c in answer.comments:
+            comments_list.append(
+                AnswerCommentItem(
+                    id=c.id,
+                    answer_id=c.answer_id,
+                    is_anonymous=c.is_anonymous,
+                    author_label=c.author_label,
+                    body=c.body,
+                    created_at=c.created_at,
+                )
+            )
+
+    q_mode = getattr(question, "question_mode", "friend") or "friend"
+    opt_a, opt_b = extract_versus_options(question)
+    if opt_a and opt_b and q_mode != "versus":
+        q_mode = "versus"
+
+    votes_a = int(getattr(answer, "poll_votes_a", 1) or 1)
+    votes_b = int(getattr(answer, "poll_votes_b", 1) or 1)
+
+    default_reactions = {"heart": int(answer.likes_count or 0), "laugh": 0, "fire": 2, "wow": 0}
+    raw_reactions = getattr(answer, "reactions_json", None)
+    if raw_reactions:
+        try:
+            parsed = json.loads(raw_reactions)
+            if isinstance(parsed, dict):
+                for k in ("heart", "laugh", "fire", "wow"):
+                    if k in parsed:
+                        default_reactions[k] = int(parsed[k])
+                default_reactions["heart"] = max(default_reactions["heart"], int(answer.likes_count or 0))
+        except Exception:
+            pass
+
+    return QACardItem(
+        answer_id=answer.id,
+        question_id=question.id,
+        question_body=question.body,
+        question_mode=q_mode,  # type: ignore[arg-type]
+        poll_option_a=opt_a,
+        poll_option_b=opt_b,
+        poll_votes_a=votes_a if opt_a else 0,
+        poll_votes_b=votes_b if opt_b else 0,
+        question_prompt_tag=question.prompt_tag,
+        question_is_anonymous=question.is_anonymous,
+        question_sender=sender_preview,
+        question_sender_hint=question.sender_hint,
+        question_created_at=question.created_at,
+        author=build_user_public_profile(db, author),
+        answer_type=answer.answer_type,  # type: ignore[arg-type]
+        text_body=answer.text_body,
+        photo_url=getattr(answer, "photo_url", None),
+        audio_url=answer.audio_url,
+        audio_duration_sec=answer.audio_duration_sec,
+        waveform_peaks=peaks,
+        track_title=answer.track_title,
+        track_artist=answer.track_artist,
+        card_theme=answer.card_theme,  # type: ignore[arg-type]
+        likes_count=answer.likes_count,
+        is_pinned=bool(getattr(answer, "is_pinned", False)),
+        reactions=default_reactions,
+        comments=comments_list,
+        answered_at=answer.created_at,
+    )

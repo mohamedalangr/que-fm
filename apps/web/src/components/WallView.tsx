@@ -1,0 +1,395 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  QACardItem,
+  TopQuestionCard,
+  UserPublicProfile,
+} from "@voxa/shared";
+import { Flame, Image as ImageIcon, Send, Users, Volume2, X } from "lucide-react";
+import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
+import { QACard } from "@/components/QACard";
+import { StoryCardModal } from "@/components/StoryCardModal";
+import { VoiceRecorderStudio } from "@/components/VoiceRecorderStudio";
+
+export function WallView() {
+  const { t } = useVoxaLang();
+  const [creators, setCreators] = useState<UserPublicProfile[]>([]);
+  const [topQuestions, setTopQuestions] = useState<TopQuestionCard[]>([]);
+  const [feed, setFeed] = useState<QACardItem[]>([]);
+  const [activeTab, setActiveTab] = useState<"discover" | "voice" | "following">("discover");
+  const [loading, setLoading] = useState(true);
+  const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
+
+  const [activeTopPrompt, setActiveTopPrompt] =
+    useState<TopQuestionCard | null>(null);
+  const [topAnswerText, setTopAnswerText] = useState("");
+  const [topPhotoUrl, setTopPhotoUrl] = useState("");
+  const [showPhotoInput, setShowPhotoInput] = useState(false);
+  const [topVoice, setTopVoice] = useState<{
+    audioBase64: string;
+    durationSec: number;
+    peaks: number[];
+    fileExt: string;
+  } | null>(null);
+  const [postingTop, setPostingTop] = useState(false);
+
+  const loadWallData = async (tab: "discover" | "voice" | "following") => {
+    setLoading(true);
+    try {
+      const [usersData, topQData, feedData] = await Promise.all([
+        voxaApi.listCreators(),
+        voxaApi.getTopQuestions(),
+        voxaApi.getFeed(tab),
+      ]);
+      setCreators(usersData);
+      setTopQuestions(topQData);
+      setFeed(feedData);
+    } catch {
+      // ignore
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadWallData(activeTab);
+  }, [activeTab]);
+
+  const handlePublishTopQuestionAnswer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTopPrompt) return;
+    if (!topAnswerText.trim() && !topVoice && !topPhotoUrl.trim()) return;
+
+    setPostingTop(true);
+    try {
+      if (!getStoredToken()) {
+        const auth = await voxaApi.login("layla", "voxa2026");
+        setStoredAuth(auth.access_token, auth.user);
+      }
+
+      let audioUrl: string | null = null;
+      let audioDur: number | null = null;
+      if (topVoice) {
+        const up = await voxaApi.uploadAudioBase64(
+          topVoice.audioBase64,
+          topVoice.fileExt,
+          topVoice.durationSec
+        );
+        audioUrl = up.audio_url;
+        audioDur = up.duration_sec;
+      }
+
+      const created = await voxaApi.answerDirectPrompt({
+        prompt_body: activeTopPrompt.prompt_body,
+        text_body: topAnswerText.trim() || null,
+        photo_url: topPhotoUrl.trim() || null,
+        audio_url: audioUrl,
+        audio_duration_sec: audioDur,
+        waveform_peaks: topVoice?.peaks,
+      });
+
+      setFeed((prev) => [created, ...prev]);
+      setActiveTopPrompt(null);
+      setTopAnswerText("");
+      setTopPhotoUrl("");
+      setTopVoice(null);
+    } catch {
+      // ignore
+    } finally {
+      setPostingTop(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-xl space-y-6">
+      {/* Page Title Row (Image 4: "Wall" + VIP/Coins badge) */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight text-slate-900">
+            Wall
+          </h1>
+          <p className="text-xs font-semibold text-slate-400">
+            Also show answers my friends like
+          </p>
+        </div>
+
+        <Link
+          href="/inbox"
+          className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-xs font-extrabold text-[#FF5A36]"
+        >
+          <Flame className="h-4 w-4 fill-[#FF5A36]" />
+          <span>150 Coins</span>
+        </Link>
+      </div>
+
+      {/* Image 4: "Top questions" Horizontal Story Cards with [ Answer ] Button */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-slate-900">
+            Top questions
+          </h2>
+          <Link
+            href="/inbox"
+            className="text-xs font-bold text-slate-400 hover:text-[#FF5A36]"
+          >
+            Browse all
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {topQuestions.map((tq) => (
+            <div
+              key={tq.id}
+              className="group relative flex h-48 flex-col justify-between overflow-hidden rounded-2xl p-3.5 text-white shadow-md"
+            >
+              <img
+                src={tq.bg_image}
+                alt={tq.prompt_body}
+                className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-black/85" />
+
+              <div className="relative z-10 flex items-center gap-1.5">
+                <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                  ★
+                </span>
+                <span className="truncate text-[11px] font-bold text-white/90">
+                  {tq.author_name}
+                </span>
+              </div>
+
+              <p className="relative z-10 text-xs sm:text-sm font-extrabold leading-snug text-white line-clamp-3">
+                {tq.prompt_body}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTopPrompt(tq);
+                  setTopAnswerText("");
+                  setTopPhotoUrl("");
+                  setTopVoice(null);
+                }}
+                className="relative z-10 w-full rounded-full border border-white/60 bg-black/40 py-1.5 text-xs font-extrabold text-white backdrop-blur-sm hover:bg-[#FF5A36] hover:border-[#FF5A36] transition"
+              >
+                Answer
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Feature 4: Top Creators Streak & Flame Leaderboard Strip */}
+      {creators.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+              <Flame className="h-4 w-4 text-[#FF5A36] fill-[#FF5A36]" />
+              <span>Top Creators This Week • Streak Leaderboard</span>
+            </span>
+            <span className="text-[11px] font-bold text-slate-400">
+              Tap to Ask
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {creators.slice(0, 3).map((c, index) => (
+              <Link
+                key={c.id}
+                href={`/u/${c.username}`}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 hover:border-[#FF5A36] hover:bg-white transition"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative shrink-0">
+                    <img
+                      src={
+                        voxaApi.resolveMediaUrl(c.avatar_url) ||
+                        `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`
+                      }
+                      alt={c.display_name}
+                      className="h-10 w-10 rounded-full border border-slate-200 object-cover"
+                    />
+                    <span className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[9px] font-black text-white">
+                      {index + 1}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-extrabold text-slate-900">
+                      {c.display_name.split(" ")[0]}
+                    </div>
+                    <div className="truncate text-[11px] font-bold text-[#FF5A36]">
+                      @{c.username}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <div className="inline-flex items-center gap-0.5 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-black text-[#FF5A36]">
+                    🔥 {c.streak_days || 3}d
+                  </div>
+                  <div className="text-[10px] font-semibold text-slate-400 mt-0.5">
+                    {c.total_likes_count || 0} ❤️
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Feed Filter Switch (All | Voice | Following) */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-extrabold text-slate-900">
+          {t.latestAnswers}
+        </h2>
+
+        <div className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setActiveTab("discover")}
+            className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+              activeTab === "discover"
+                ? "bg-[#FF5A36] text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {t.all}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("voice")}
+            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+              activeTab === "voice"
+                ? "bg-[#FF5A36] text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            <span>{t.voice}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("following")}
+            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+              activeTab === "following"
+                ? "bg-[#FF5A36] text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>{t.following}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Wall Feed */}
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white"
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {feed.map((item) => (
+            <QACard
+              key={item.answer_id}
+              item={item}
+              onOpenStoryModal={(card) => setStoryCardItem(card)}
+            />
+          ))}
+        </div>
+      )}
+
+      {activeTopPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-extrabold text-[#FF5A36]">
+                Answer Top Question (+25 🔥)
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTopPrompt(null)}
+                className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <h3 className="text-lg font-extrabold text-slate-900 mb-4">
+              {activeTopPrompt.prompt_body}
+            </h3>
+
+            <form
+              onSubmit={handlePublishTopQuestionAnswer}
+              className="space-y-3"
+            >
+              <textarea
+                rows={3}
+                autoFocus
+                value={topAnswerText}
+                onChange={(e) => setTopAnswerText(e.target.value)}
+                placeholder="Write your answer..."
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+              />
+
+              {showPhotoInput && (
+                <input
+                  type="url"
+                  value={topPhotoUrl}
+                  onChange={(e) => setTopPhotoUrl(e.target.value)}
+                  placeholder="Paste an image URL..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-[#FF5A36] focus:outline-none"
+                />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPhotoInput(!showPhotoInput);
+                    if (!topPhotoUrl) {
+                      setTopPhotoUrl(
+                        "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80"
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36]"
+                >
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  <span>{topPhotoUrl ? "Photo Attached" : "Add Photo"}</span>
+                </button>
+              </div>
+
+              <VoiceRecorderStudio
+                onVoiceReady={(payload) => setTopVoice(payload)}
+              />
+
+              <button
+                type="submit"
+                disabled={postingTop}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3 text-sm font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
+              >
+                <Send className="h-4 w-4" />
+                <span>
+                  {postingTop ? "Posting to Wall..." : "Post Answer to Wall"}
+                </span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <StoryCardModal
+        card={storyCardItem}
+        onClose={() => setStoryCardItem(null)}
+      />
+    </div>
+  );
+}

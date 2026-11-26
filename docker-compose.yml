@@ -1,0 +1,53 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: voxa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-voxa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voxa}
+      POSTGRES_DB: ${POSTGRES_DB:-voxa}
+    ports:
+      - "5432:5432"
+    volumes:
+      - voxa_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voxa -d voxa"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: voxa-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - voxa_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: voxa-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-voxaadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-voxaadmin123}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - voxa_minio_data:/data
+
+volumes:
+  voxa_pg_data:
+  voxa_redis_data:
+  voxa_minio_data:

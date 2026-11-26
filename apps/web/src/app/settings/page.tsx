@@ -1,0 +1,570 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { UserPublicProfile, VibeFilterLevel } from "@voxa/shared";
+import {
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  KeyRound,
+  LogIn,
+  LogOut,
+  Mail,
+  Smartphone,
+} from "lucide-react";
+import {
+  AUTH_USER_KEY,
+  clearStoredAuth,
+  getStoredToken,
+  voxaApi,
+} from "@/lib/api";
+
+const NOTIFICATION_ITEMS = [
+  { key: "push_personal_question", label: "New personal question", icon: "phone" },
+  { key: "push_question", label: "New question", icon: "phone" },
+  { key: "push_answer", label: "New answer", icon: "phone" },
+  { key: "push_like", label: "New like", icon: "phone" },
+  { key: "push_poll_vote", label: "New photo poll vote", icon: "phone" },
+  { key: "push_reward", label: "New reward", icon: "phone" },
+  { key: "push_mention", label: "New mention", icon: "phone" },
+  { key: "push_follower", label: "New follower", icon: "phone" },
+  { key: "push_friend_poll", label: "Friend created a photo poll", icon: "phone" },
+  { key: "email_personal_question", label: "New personal question", icon: "mail" },
+  { key: "email_question", label: "New question", icon: "mail" },
+] as const;
+
+const MOOD_EMOJIS = ["😂", "🔥", "🌙", "🎧", "✨", "😎", "🚀", "❤️"];
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<UserPublicProfile | null>(null);
+  const [isUnauthenticated, setIsUnauthenticated] = useState(false);
+  const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
+  const [location, setLocation] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [hashtags, setHashtags] = useState("");
+  const [moodEmoji, setMoodEmoji] = useState("😂");
+  const [allowAnonymous, setAllowAnonymous] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
+  const [vibeLevel, setVibeLevel] = useState<VibeFilterLevel>("balanced");
+  const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Change Password State
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [changingPass, setChangingPass] = useState(false);
+
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  };
+
+  const loadSettings = async () => {
+    try {
+      if (!getStoredToken()) {
+        setIsUnauthenticated(true);
+        return;
+      }
+      setIsUnauthenticated(false);
+      const me = await voxaApi.getMe();
+      setUser(me);
+      setDisplayName(me.display_name);
+      setBio(me.bio || "");
+      setAvatarUrl(me.avatar_url || "");
+      setCoverUrl(me.cover_url || "");
+      setLocation(me.location || "Cairo • Dubai");
+      setWebsiteUrl(me.website_url || `voxa.fm/@${me.username}`);
+      setHashtags(me.hashtags || "#design #music #late_night #voxa");
+      setMoodEmoji(me.mood_emoji || "😂");
+      setAllowAnonymous(me.allow_anonymous);
+      setIsOnline(me.is_online !== false);
+      setVibeLevel(me.vibe_filter_level);
+      setNotifPrefs(me.notification_prefs || {});
+    } catch {
+      setIsUnauthenticated(true);
+    }
+  };
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const handleImageFileUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "avatar" | "cover"
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const base64 = String(reader.result || "");
+        const ext = file.name.split(".").pop() || "png";
+        const res = await voxaApi.uploadImageBase64(base64, ext);
+        if (target === "avatar") {
+          setAvatarUrl(res.image_url);
+        } else {
+          setCoverUrl(res.image_url);
+        }
+        showToast(
+          target === "avatar" ? "Avatar photo uploaded!" : "Cover banner uploaded!"
+        );
+      } catch {
+        showToast("Could not upload image");
+      } finally {
+        setUploadingImage(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleToggleNotif = async (key: string) => {
+    const nextPrefs = {
+      ...notifPrefs,
+      [key]: !(notifPrefs[key] ?? true),
+    };
+    setNotifPrefs(nextPrefs);
+    try {
+      const updated = await voxaApi.updateProfile({
+        notification_prefs: nextPrefs,
+      });
+      setUser(updated);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+      }
+      showToast("Notification preference saved");
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const updated = await voxaApi.updateProfile({
+        display_name: displayName,
+        bio,
+        avatar_url: avatarUrl || undefined,
+        cover_url: coverUrl || undefined,
+        location,
+        website_url: websiteUrl,
+        hashtags,
+        mood_emoji: moodEmoji,
+        allow_anonymous: allowAnonymous,
+        is_online: isOnline,
+        vibe_filter_level: vibeLevel,
+        notification_prefs: notifPrefs,
+      });
+      setUser(updated);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+        window.dispatchEvent(new Event("voxa-auth-change"));
+      }
+      showToast("Profile & settings saved!");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (isUnauthenticated) {
+    return (
+      <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
+        <h1 className="text-xl font-black text-slate-900">
+          Sign in to edit your Settings
+        </h1>
+        <p className="text-xs text-slate-500">
+          Log in to customize your profile avatar, mood emoji, and notification
+          switches.
+        </p>
+        <Link
+          href="/login"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] px-6 py-3 text-sm font-extrabold text-white"
+        >
+          <LogIn className="h-4 w-4" />
+          <span>Go to Log in / Sign up</span>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-xl space-y-6">
+      {toast && (
+        <div className="fixed bottom-20 right-6 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-xl">
+          <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Hidden File Inputs for Real Device Avatar & Cover Upload */}
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        onChange={(e) => handleImageFileUpload(e, "avatar")}
+        className="hidden"
+      />
+      <input
+        ref={coverInputRef}
+        type="file"
+        accept="image/*"
+        onChange={(e) => handleImageFileUpload(e, "cover")}
+        className="hidden"
+      />
+
+      {/* Top Settings Bar (Image 4) */}
+      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/u/${user?.username || "layla"}`}
+            className="rounded-full p-1 text-slate-600 hover:bg-slate-100"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <h1 className="text-xl font-black text-slate-900">Settings</h1>
+        </div>
+
+        <span className="rounded-full bg-slate-100 px-3.5 py-1 text-xs font-extrabold text-slate-700">
+          VIP
+        </span>
+      </div>
+
+      {/* Section 1: Profile Edit & Real Avatar/Cover Upload */}
+      <form
+        onSubmit={handleSaveProfile}
+        className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
+      >
+        <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#FF3B5C]">
+          Profile & Appearance
+        </h2>
+
+        {/* Avatar & Cover Upload Preview Row */}
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-slate-50 p-4 border border-slate-200/80">
+          <div className="relative">
+            <img
+              src={
+                voxaApi.resolveMediaUrl(avatarUrl) ||
+                `https://api.dicebear.com/9.x/glass/svg?seed=${
+                  user?.username || "layla"
+                }`
+              }
+              alt="Avatar"
+              className="h-16 w-16 rounded-full border-2 border-[#FF5A36] object-cover"
+            />
+            <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs shadow">
+              {moodEmoji}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={uploadingImage}
+              onClick={() => avatarInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#FF5A36]" />
+              <span>Upload Avatar Photo</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={uploadingImage}
+              onClick={() => coverInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#FF5A36]" />
+              <span>Upload Cover Banner</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mood Emoji Picker */}
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-2">
+            Avatar Mood Status Emoji
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {MOOD_EMOJIS.map((em) => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => setMoodEmoji(em)}
+                className={`flex h-10 w-10 items-center justify-center rounded-full text-lg border transition ${
+                  moodEmoji === em
+                    ? "border-[#FF5A36] bg-orange-50 scale-110 shadow-xs"
+                    : "border-slate-200 bg-slate-50 hover:bg-slate-100"
+                }`}
+              >
+                {em}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Display Name
+            </label>
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Location (📍)
+            </label>
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            About / Bio
+          </label>
+          <textarea
+            rows={2}
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Website / Social Link (🔗)
+            </label>
+            <input
+              type="text"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Interest Hashtags (#)
+            </label>
+            <input
+              type="text"
+              value={hashtags}
+              onChange={(e) => setHashtags(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="divide-y divide-slate-100 pt-2">
+          <div className="flex items-center justify-between py-3">
+            <span className="text-sm font-medium text-slate-800">
+              Allow anonymous questions
+            </span>
+            <button
+              type="button"
+              onClick={() => setAllowAnonymous(!allowAnonymous)}
+              className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                allowAnonymous ? "bg-[#FF3B5C]/35" : "bg-slate-200"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full shadow-md transition-transform ${
+                  allowAnonymous
+                    ? "translate-x-5 bg-[#FF3B5C]"
+                    : "translate-x-0 bg-slate-400"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between py-3">
+            <span className="text-sm font-medium text-slate-800">
+              Show online status (● Online)
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsOnline(!isOnline)}
+              className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                isOnline ? "bg-[#FF3B5C]/35" : "bg-slate-200"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full shadow-md transition-transform ${
+                  isOnline
+                    ? "translate-x-5 bg-[#FF3B5C]"
+                    : "translate-x-0 bg-slate-400"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full rounded-full bg-[#FF5A36] py-3 text-sm font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
+        >
+          {saving ? "Saving..." : "Save Profile & Appearance"}
+        </button>
+      </form>
+
+      {/* Section 2: Notifications List with Coral Switches (Exact Match to Image 4) */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#FF3B5C] mb-4">
+          Notifications
+        </h2>
+
+        <div className="divide-y divide-slate-100">
+          {NOTIFICATION_ITEMS.map((item) => {
+            const isChecked = notifPrefs[item.key] ?? true;
+            return (
+              <div
+                key={item.key}
+                className="flex items-center justify-between py-3.5"
+              >
+                <div className="flex items-center gap-3.5">
+                  {item.icon === "phone" ? (
+                    <Smartphone className="h-5 w-5 text-slate-300" />
+                  ) : (
+                    <Mail className="h-5 w-5 text-slate-300" />
+                  )}
+                  <span className="text-sm font-medium text-slate-800">
+                    {item.label}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isChecked}
+                  onClick={() => handleToggleNotif(item.key)}
+                  className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                    isChecked ? "bg-[#FF3B5C]/35" : "bg-slate-200"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full shadow-md transition-transform ${
+                      isChecked
+                        ? "translate-x-5 bg-[#FF3B5C]"
+                        : "translate-x-0 bg-slate-400"
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      {/* Section 3: Change Password & Account Sign Out */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-[#FF3B5C]" />
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#FF3B5C]">
+            Security & Account
+          </h2>
+        </div>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!currentPassword || newPassword.length < 6) return;
+            setChangingPass(true);
+            try {
+              const res = await voxaApi.changePassword(
+                currentPassword,
+                newPassword
+              );
+              setCurrentPassword("");
+              setNewPassword("");
+              showToast(res.message);
+            } catch (err: unknown) {
+              showToast(
+                err instanceof Error ? err.message : "Could not update password"
+              );
+            } finally {
+              setChangingPass(false);
+            }
+          }}
+          className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end"
+        >
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Current Password
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              placeholder="••••••"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              New Password (6+ chars)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              placeholder="••••••"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={changingPass}
+            className="rounded-xl bg-slate-900 py-2.5 px-4 text-xs font-extrabold text-white hover:bg-slate-800 transition"
+          >
+            {changingPass ? "Updating..." : "Update Password"}
+          </button>
+        </form>
+
+        <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+          <span className="text-xs text-slate-500">
+            Signed in as <strong>@{user?.username}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              clearStoredAuth();
+              router.push("/");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Log out of Voxa.fm</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

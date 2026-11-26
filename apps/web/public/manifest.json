@@ -1,0 +1,10 @@
+{
+  "name": "Voxa.fm — Ask. Voice. Repeat. Anonymously.",
+  "short_name": "Voxa.fm",
+  "description": "Ask anything anonymously or openly. Reply with text, photos, or a 15-second voice note.",
+  "start_url": "/wall",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#FF5A36",
+  "orientation": "portrait"
+}

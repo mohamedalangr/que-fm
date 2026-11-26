@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Voxa.fm — Simple Q&A",
+    "slug": "voxa-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "voxa",
+    "splash": {
+      "backgroundColor": "#F8FAFC"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.voxa.mobile",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Voxa needs microphone access so you can record 15-second voice replies."
+      }
+    },
+    "android": {
+      "package": "app.voxa.mobile",
+      "permissions": ["RECORD_AUDIO"]
+    }
+  }
+}
