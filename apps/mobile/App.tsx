@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   FlatList,
+  Image,
   LayoutAnimation,
   Modal,
   Platform,
@@ -26,6 +27,7 @@ if (
 ) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+import * as ImagePicker from "expo-image-picker";
 import {
   CreatorAnalyticsResponse,
   createVoxaClient,
@@ -148,6 +150,10 @@ export default function VoxaMobileApp() {
   const [insightsModalOpen, setInsightsModalOpen] = useState(false);
   const [followingModalOpen, setFollowingModalOpen] = useState(false);
   const [followingList, setFollowingList] = useState<UserPublicProfile[]>([]);
+  const [mediaTarget, setMediaTarget] = useState<"avatar" | "cover" | null>(
+    null
+  );
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   // Inbox Reply & 15s Voice Recorder State
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -485,6 +491,64 @@ export default function VoxaMobileApp() {
       await loadAppContent(token, currentUser);
     } catch {
       // ignore
+    }
+  };
+
+  const handlePickDeviceMedia = async (source: "gallery" | "camera") => {
+    if (!mediaTarget || !currentUser) return;
+    try {
+      if (source === "camera") {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert("Permission Needed", "Camera access is required to take a photo.");
+          return;
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert("Permission Needed", "Gallery access is required to pick a photo.");
+          return;
+        }
+      }
+
+      const result =
+        source === "camera"
+          ? await ImagePicker.launchCameraAsync({
+              mediaTypes: ["images"],
+              allowsEditing: true,
+              aspect: mediaTarget === "avatar" ? [1, 1] : [16, 9],
+              quality: 0.75,
+              base64: true,
+            })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ["images"],
+              allowsEditing: true,
+              aspect: mediaTarget === "avatar" ? [1, 1] : [16, 9],
+              quality: 0.75,
+              base64: true,
+            });
+
+      if (result.canceled || !result.assets?.[0]?.base64) return;
+      setUploadingMedia(true);
+      const uploaded = await client.uploadImageBase64(
+        result.assets[0].base64,
+        "jpg"
+      );
+      const updated = await client.updateProfile(
+        mediaTarget === "avatar"
+          ? { avatar_url: uploaded.image_url }
+          : { cover_url: uploaded.image_url }
+      );
+      setCurrentUser(updated);
+      setMediaTarget(null);
+      Alert.alert("Updated!", "Your profile image has been saved.");
+    } catch (err: unknown) {
+      Alert.alert(
+        "Upload Error",
+        err instanceof Error ? err.message : "Could not upload photo"
+      );
+    } finally {
+      setUploadingMedia(false);
     }
   };
 
@@ -1301,9 +1365,99 @@ export default function VoxaMobileApp() {
         </ScrollView>
       ) : activeTab === "profile" ? (
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.card}>
-            <View style={styles.cardTop}>
-              <View>
+          <View style={[styles.card, { padding: 0, overflow: "hidden" }]}>
+            {/* Full-Width Cover Banner + Avatar Photo */}
+            <View style={{ height: 140, backgroundColor: "#0F172A", position: "relative" }}>
+              <Image
+                source={{
+                  uri:
+                    client.resolveMediaUrl(currentUser?.cover_url) ||
+                    "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=80",
+                }}
+                style={{ width: "100%", height: "100%", opacity: 0.85 }}
+                resizeMode="cover"
+              />
+              <TouchableOpacity
+                onPress={() => setMediaTarget("cover")}
+                style={{
+                  position: "absolute",
+                  top: 10,
+                  right: 10,
+                  backgroundColor: "rgba(0,0,0,0.6)",
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 99,
+                }}
+              >
+                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>
+                  📷 Edit Cover
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ padding: 16 }}>
+              <View style={[styles.cardTop, { marginTop: -44, alignItems: "flex-end" }]}>
+                <TouchableOpacity
+                  onPress={() => setMediaTarget("avatar")}
+                  style={{ position: "relative" }}
+                >
+                  <Image
+                    source={{
+                      uri:
+                        client.resolveMediaUrl(currentUser?.avatar_url) ||
+                        `https://api.dicebear.com/9.x/glass/svg?seed=${currentUser?.username}`,
+                    }}
+                    style={{
+                      width: 76,
+                      height: 76,
+                      borderRadius: 38,
+                      borderWidth: 3,
+                      borderColor: "#FFFFFF",
+                      backgroundColor: "#1E293B",
+                    }}
+                  />
+                  <View
+                    style={{
+                      position: "absolute",
+                      bottom: 0,
+                      right: -2,
+                      backgroundColor: "#FF5A36",
+                      borderRadius: 12,
+                      paddingHorizontal: 5,
+                      paddingVertical: 2,
+                    }}
+                  >
+                    <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "900" }}>
+                      📷
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.rowGap}>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      try {
+                        const stats = await client.getCreatorAnalytics();
+                        setAnalyticsData(stats);
+                        setInsightsModalOpen(true);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    style={styles.switchChip}
+                  >
+                    <Text style={styles.switchChipText}>📊 Insights</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setQrModalOpen(true)}
+                    style={styles.switchChip}
+                  >
+                    <Text style={styles.switchChipText}>{t.qrCode}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={{ marginTop: 10 }}>
                 <Text style={styles.pageHeading}>
                   {currentUser?.display_name} {currentUser?.mood_emoji || "😂"}
                 </Text>
@@ -1311,30 +1465,7 @@ export default function VoxaMobileApp() {
                   @{currentUser?.username} • ● Online
                 </Text>
               </View>
-              <View style={styles.rowGap}>
-                <TouchableOpacity
-                  onPress={async () => {
-                    try {
-                      const stats = await client.getCreatorAnalytics();
-                      setAnalyticsData(stats);
-                      setInsightsModalOpen(true);
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  style={styles.switchChip}
-                >
-                  <Text style={styles.switchChipText}>📊 Insights</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setQrModalOpen(true)}
-                  style={styles.switchChip}
-                >
-                  <Text style={styles.switchChipText}>{t.qrCode}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            <Text style={styles.answerText}>{currentUser?.bio}</Text>
+              <Text style={styles.answerText}>{currentUser?.bio}</Text>
 
             <View style={[styles.rowGap, { marginTop: 10 }]}>
               <View style={styles.switchChip}>
@@ -1380,6 +1511,7 @@ export default function VoxaMobileApp() {
                   </Text>
                 </TouchableOpacity>
               ))}
+            </View>
             </View>
           </View>
 
@@ -1783,6 +1915,61 @@ export default function VoxaMobileApp() {
               <Text style={[styles.coralPillBtnText, { textAlign: "center" }]}>
                 Done
               </Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Mobile Camera / Gallery / Preset Picker Modal */}
+      <Modal
+        visible={mediaTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMediaTarget(null)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setMediaTarget(null)}
+          style={styles.modalBackdrop}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.modalCard}>
+            <Text style={styles.pageHeading}>
+              {mediaTarget === "avatar"
+                ? "Update Profile Picture"
+                : "Update Cover Banner"}
+            </Text>
+            <Text style={[styles.anonLabel, { marginBottom: 14 }]}>
+              Choose from your device gallery or open your camera
+            </Text>
+
+            <TouchableOpacity
+              disabled={uploadingMedia}
+              onPress={() => handlePickDeviceMedia("gallery")}
+              style={[styles.primaryFullBtn, { marginBottom: 10 }]}
+            >
+              <Text style={styles.primaryFullBtnText}>
+                {uploadingMedia ? "Uploading..." : "🖼️ Choose from Gallery"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              disabled={uploadingMedia}
+              onPress={() => handlePickDeviceMedia("camera")}
+              style={[
+                styles.primaryFullBtn,
+                { marginBottom: 10, backgroundColor: "#0F172A" },
+              ]}
+            >
+              <Text style={styles.primaryFullBtnText}>
+                📸 Open Camera &amp; Take Photo
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setMediaTarget(null)}
+              style={[styles.switchChip, { alignItems: "center", paddingVertical: 10 }]}
+            >
+              <Text style={styles.switchChipText}>Cancel</Text>
             </TouchableOpacity>
           </TouchableOpacity>
         </TouchableOpacity>

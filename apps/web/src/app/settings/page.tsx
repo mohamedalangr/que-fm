@@ -24,6 +24,7 @@ import {
   voxaApi,
 } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { ProfileMediaModal } from "@/components/ProfileMediaModal";
 
 const NOTIFICATION_ITEMS = [
   { key: "push_personal_question", label: "New personal question", icon: "phone" },
@@ -62,6 +63,9 @@ export default function SettingsPage() {
   const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [mediaModalTarget, setMediaModalTarget] = useState<
+    "avatar" | "cover" | null
+  >(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Change Password State
@@ -293,21 +297,21 @@ export default function SettingsPage() {
             <button
               type="button"
               disabled={uploadingImage}
-              onClick={() => avatarInputRef.current?.click()}
+              onClick={() => setMediaModalTarget("avatar")}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
               <Camera className="h-3.5 w-3.5 text-[#FF5A36]" />
-              <span>Upload Avatar Photo</span>
+              <span>Change Avatar (Gallery / Camera)</span>
             </button>
 
             <button
               type="button"
               disabled={uploadingImage}
-              onClick={() => coverInputRef.current?.click()}
+              onClick={() => setMediaModalTarget("cover")}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
               <Camera className="h-3.5 w-3.5 text-[#FF5A36]" />
-              <span>Upload Cover Banner</span>
+              <span>Change Cover (Gallery / Camera)</span>
             </button>
           </div>
         </div>
@@ -653,6 +657,17 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+      <ProfileMediaModal
+        isOpen={mediaModalTarget !== null}
+        target={mediaModalTarget || "avatar"}
+        onClose={() => setMediaModalTarget(null)}
+        onUpdated={(updated) => {
+          setUser(updated);
+          setAvatarUrl(updated.avatar_url || "");
+          setCoverUrl(updated.cover_url || "");
+          showToast("Profile image updated!");
+        }}
+      />
     </div>
   );
 }

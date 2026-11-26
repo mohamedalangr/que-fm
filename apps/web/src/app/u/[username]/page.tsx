@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { PROMPT_DECKS, QACardItem, UserPublicProfile } from "@voxa/shared";
 import {
   BarChart3,
+  Camera,
   Check,
   Crown,
   Edit3,
@@ -29,6 +30,7 @@ import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { QrCodeModal } from "@/components/QrCodeModal";
 import { CreatorInsightsModal } from "@/components/CreatorInsightsModal";
+import { ProfileMediaModal } from "@/components/ProfileMediaModal";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
 
 export default function PublicProfileAskPage() {
@@ -42,6 +44,13 @@ export default function PublicProfileAskPage() {
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
+  const [mediaPickerTarget, setMediaPickerTarget] = useState<
+    "avatar" | "cover" | null
+  >(null);
+  const [lightboxImage, setLightboxImage] = useState<{
+    url: string;
+    title: string;
+  } | null>(null);
 
   // Interactive Following List Modal State (Followers remain strictly private!)
   const [followingOpen, setFollowingOpen] = useState(false);
@@ -261,9 +270,27 @@ export default function PublicProfileAskPage() {
           <img
             src={resolvedCover}
             alt="Cover"
-            className="h-full w-full object-cover opacity-65"
+            onClick={() =>
+              setLightboxImage({
+                url: resolvedCover,
+                title: `${profile.display_name}'s Cover Banner`,
+              })
+            }
+            className="h-full w-full cursor-pointer object-cover opacity-70 hover:opacity-80 transition"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent" />
+
+          {/* Top-Left Edit Cover Button (Own Profile Only) */}
+          {isOwnProfile && (
+            <button
+              type="button"
+              onClick={() => setMediaPickerTarget("cover")}
+              className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-sm hover:bg-[#FF5A36] hover:border-[#FF5A36] transition"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              <span>Edit Cover</span>
+            </button>
+          )}
 
           {/* Top-Right Action Buttons */}
           <div className="absolute right-4 top-4 flex items-center gap-2">
@@ -330,14 +357,31 @@ export default function PublicProfileAskPage() {
                 <img
                   src={resolvedAvatar}
                   alt={profile.display_name}
-                  className="h-20 w-20 sm:h-24 sm:w-24 rounded-full border-4 border-white/90 bg-slate-800 object-cover shadow-xl"
+                  onClick={() =>
+                    setLightboxImage({
+                      url: resolvedAvatar,
+                      title: `@${profile.username} • Profile Picture`,
+                    })
+                  }
+                  className="h-20 w-20 sm:h-24 sm:w-24 cursor-pointer rounded-full border-4 border-white/90 bg-slate-800 object-cover shadow-xl hover:scale-105 transition"
                 />
-                <span
-                  title="Current Mood"
-                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-base shadow-md ring-2 ring-slate-900"
-                >
-                  {profile.mood_emoji || "😂"}
-                </span>
+                {isOwnProfile ? (
+                  <button
+                    type="button"
+                    onClick={() => setMediaPickerTarget("avatar")}
+                    title="Change Profile Picture (Camera or Gallery)"
+                    className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#FF5A36] text-white shadow-md ring-2 ring-slate-900 hover:bg-[#e94d2b] transition"
+                  >
+                    <Camera className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <span
+                    title="Current Mood"
+                    className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-base shadow-md ring-2 ring-slate-900"
+                  >
+                    {profile.mood_emoji || "😂"}
+                  </span>
+                )}
               </div>
 
               <div className="text-white">
@@ -859,6 +903,47 @@ export default function PublicProfileAskPage() {
         onClose={() => setInsightsOpen(false)}
         username={profile.username}
       />
+
+      <ProfileMediaModal
+        isOpen={mediaPickerTarget !== null}
+        target={mediaPickerTarget || "avatar"}
+        onClose={() => setMediaPickerTarget(null)}
+        onUpdated={(updatedUser) => {
+          setProfile(updatedUser);
+          setCurrentUser(updatedUser);
+        }}
+      />
+
+      {/* Clickable Full-Size Avatar / Cover Lightbox */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-2xl w-full overflow-hidden rounded-3xl border border-white/20 bg-slate-900 shadow-2xl animate-voxa-pop"
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-white/10 text-white">
+              <span className="text-xs font-extrabold">
+                {lightboxImage.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                className="rounded-full bg-white/10 p-1.5 text-white hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.title}
+              className="max-h-[75vh] w-full object-contain bg-black"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Interactive Following List Modal (Only creators YOU follow; Followers stay private!) */}
       {followingOpen && (
