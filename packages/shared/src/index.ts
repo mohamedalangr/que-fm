@@ -158,6 +158,7 @@ export interface UserPublicProfile {
   is_boosted?: boolean;
   profile_views?: number;
   daily_claim_available?: boolean;
+  muted_words?: string | null;
   badges?: string[];
   followers_count: number;
   following_count: number;
@@ -288,6 +289,7 @@ export interface QACardItem {
   likes_count: number;
   is_pinned?: boolean;
   is_secret?: boolean;
+  is_bookmarked?: boolean;
   reactions?: Record<string, number>;
   comments?: AnswerCommentItem[];
   answered_at: string;
@@ -408,11 +410,19 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     getTopQuestions(): Promise<TopQuestionCard[]> {
       return request<TopQuestionCard[]>('/top-questions');
     },
-    getFeed(tab: 'discover' | 'voice' | 'following' = 'discover', promptTag?: string, searchQuery?: string): Promise<QACardItem[]> {
+    getFeed(tab: 'discover' | 'voice' | 'following' | 'saved' = 'discover', promptTag?: string, searchQuery?: string): Promise<QACardItem[]> {
       const params = new URLSearchParams({ tab });
       if (promptTag && promptTag !== 'all') params.set('prompt_tag', promptTag);
       if (searchQuery && searchQuery.trim()) params.set('q', searchQuery.trim());
       return request<QACardItem[]>(`/feed?${params.toString()}`);
+    },
+    getAnswerById(answerId: string): Promise<QACardItem> {
+      return request<QACardItem>(`/answers/${encodeURIComponent(answerId)}`);
+    },
+    toggleBookmark(answerId: string): Promise<{ bookmarked: boolean; answer_id: string }> {
+      return request<{ bookmarked: boolean; answer_id: string }>(`/answers/${encodeURIComponent(answerId)}/bookmark`, {
+        method: 'POST',
+      });
     },
     login(username_or_email: string, password: string): Promise<AuthTokenResponse> {
       return request<AuthTokenResponse>('/auth/login', {
@@ -458,6 +468,7 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       active_prompt_deck: string;
       theme_preference: CardTheme;
       ama_topic: string | null;
+      muted_words: string | null;
       notification_prefs: Record<string, boolean>;
     }>): Promise<UserPublicProfile> {
       return request<UserPublicProfile>('/users/me', {

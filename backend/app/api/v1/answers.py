@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.v1.deps import build_qa_card_item, get_current_user, get_optional_current_user
 from app.core.database import get_db
-from app.models import Answer, AnswerComment, Follow, Question, User
+from app.core.events import event_bus
+from app.models import Answer, AnswerComment, Bookmark, Follow, Question, User
 from app.schemas import (
     AnswerCommentCreateRequest,
     AnswerCommentItem,
@@ -355,6 +356,12 @@ async def add_comment_to_answer(
     db.commit()
     db.refresh(comment)
 
+    event_bus.publish(
+        answer.author_id,
+        "new_comment",
+        {"answer_id": answer.id, "author_label": comment.author_label, "body": comment.body[:70]},
+    )
+
     return AnswerCommentItem(
         id=comment.id,
         answer_id=comment.answer_id,
@@ -515,6 +522,60 @@ async def vote_on_versus_poll(
     }
 
 
+@router.get("/answers/{answer_id}", response_model=QACardItem)
+async def get_single_answer_card(
+    answer_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> QACardItem:
+    """
+    Returns a single Q&A card by ID for individual permalink pages (/q/[answerId]) and OpenGraph previews.
+    """
+    ans = (
+        db.execute(
+            select(Answer)
+            .options(
+                joinedload(Answer.question).joinedload(Question.sender),
+                joinedload(Answer.author),
+                joinedload(Answer.comments),
+            )
+            .where(Answer.id == answer_id)
+        )
+        .unique()
+        .scalar_one_or_none()
+    )
+    if not ans:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Q&A card not found.")
+    return build_qa_card_item(db, ans, viewer_id=current_user.id if current_user else None)
+
+
+@router.post("/answers/{answer_id}/bookmark")
+async def toggle_bookmark_answer(
+    answer_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Save or unsave a favorite Q&A card to the user's personal Bookmarks ('Saved' tab on the Wall).
+    """
+    ans = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
+    if not ans:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
+
+    existing = db.execute(
+        select(Bookmark).where(Bookmark.user_id == current_user.id, Bookmark.answer_id == answer_id)
+    ).scalar_one_or_none()
+
+    if existing:
+        db.delete(existing)
+        db.commit()
+        return {"bookmarked": False, "answer_id": answer_id}
+
+    db.add(Bookmark(user_id=current_user.id, answer_id=answer_id))
+    db.commit()
+    return {"bookmarked": True, "answer_id": answer_id}
+
+
 @router.delete("/answers/{answer_id}")
 async def delete_my_answer(
     answer_id: str,
@@ -536,7 +597,7 @@ async def delete_my_answer(
 
 @router.get("/feed", response_model=list[QACardItem])
 async def get_public_feed(
-    tab: str = Query(default="discover", description="discover, voice, or following"),
+    tab: str = Query(default="discover", description="discover, voice, following, or saved"),
     prompt_tag: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None, description="Optional search or hashtag filter"),
     limit: int = Query(default=30, ge=1, le=100),
@@ -555,6 +616,17 @@ async def get_public_feed(
 
     if tab == "voice":
         stmt = stmt.where(Answer.audio_url.is_not(None))
+    elif tab == "saved":
+        if not current_user:
+            return []
+        saved_ids = (
+            db.execute(select(Bookmark.answer_id).where(Bookmark.user_id == current_user.id))
+            .scalars()
+            .all()
+        )
+        if not saved_ids:
+            return []
+        stmt = stmt.where(Answer.id.in_(saved_ids))
     elif tab == "following" and current_user is not None:
         followed_ids = (
             db.execute(
@@ -581,7 +653,8 @@ async def get_public_feed(
 
     stmt = stmt.order_by(Answer.created_at.desc()).limit(limit)
     answers = db.execute(stmt).unique().scalars().all()
-    return [build_qa_card_item(db, ans) for ans in answers]
+    viewer_id = current_user.id if current_user else None
+    return [build_qa_card_item(db, ans, viewer_id=viewer_id) for ans in answers]
 
 
 @router.post("/moderation/vibe-check", response_model=VibeCheckResponse)

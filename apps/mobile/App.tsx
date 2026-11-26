@@ -129,10 +129,12 @@ export default function VoxaMobileApp() {
   const [creators, setCreators] = useState<UserPublicProfile[]>([]);
   const [topQuestions, setTopQuestions] = useState<TopQuestionCard[]>([]);
   const [feed, setFeed] = useState<QACardItem[]>([]);
-  const [feedTab, setFeedTab] = useState<"discover" | "voice" | "following">(
-    "discover"
-  );
+  const [feedTab, setFeedTab] = useState<
+    "discover" | "voice" | "following" | "saved"
+  >("discover");
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
+  const [darkMode, setDarkMode] = useState(false);
+  const [mutedWordsInput, setMutedWordsInput] = useState("");
   const [wallSearchQuery, setWallSearchQuery] = useState<string>("");
   const [inbox, setInbox] = useState<QuestionInboxItem[]>([]);
   const [inboxFilter, setInboxFilter] = useState<
@@ -283,6 +285,7 @@ export default function VoxaMobileApp() {
       const res = await client.login(u, p);
       setToken(res.access_token);
       setCurrentUser(res.user);
+      setMutedWordsInput(res.user.muted_words || "");
       setScreenMode("app");
       setActiveTab("wall");
       await loadAppContent(res.access_token, res.user);
@@ -318,6 +321,7 @@ export default function VoxaMobileApp() {
       });
       setToken(res.access_token);
       setCurrentUser(res.user);
+      setMutedWordsInput(res.user.muted_words || "");
       setScreenMode("app");
       setActiveTab("inbox");
       await loadAppContent(res.access_token, res.user);
@@ -792,6 +796,27 @@ export default function VoxaMobileApp() {
           </View>
 
           <View style={styles.rowGap}>
+            <TouchableOpacity
+              onPress={async () => {
+                try {
+                  const res = await client.toggleBookmark(item.answer_id);
+                  const updateList = (list: QACardItem[]) =>
+                    list.map((c) =>
+                      c.answer_id === item.answer_id
+                        ? { ...c, is_bookmarked: res.bookmarked }
+                        : c
+                    );
+                  setFeed(updateList);
+                  setMyAnswers(updateList);
+                } catch {
+                  // ignore
+                }
+              }}
+            >
+              <Text style={styles.shareText}>
+                {item.is_bookmarked ? "🔖 Saved" : "🔖 Save"}
+              </Text>
+            </TouchableOpacity>
             {isAuthor && (
               <TouchableOpacity onPress={() => handleTogglePin(item.answer_id)}>
                 <Text style={styles.shareText}>
@@ -844,16 +869,41 @@ export default function VoxaMobileApp() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+    <SafeAreaView
+      style={[
+        styles.container,
+        darkMode && { backgroundColor: "#0B0F19" },
+      ]}
+    >
+      <StatusBar
+        barStyle={darkMode ? "light-content" : "dark-content"}
+        backgroundColor={darkMode ? "#111827" : "#FFFFFF"}
+      />
 
       {/* Authenticated Top Header */}
-      <View style={styles.header}>
-        <Text style={styles.brandTitle}>
+      <View
+        style={[
+          styles.header,
+          darkMode && {
+            backgroundColor: "#111827",
+            borderBottomColor: "#1E293B",
+          },
+        ]}
+      >
+        <Text style={[styles.brandTitle, darkMode && { color: "#F8FAFC" }]}>
           voxa<Text style={styles.brandCoral}>.fm</Text>
         </Text>
 
         <View style={styles.rowGap}>
+          <TouchableOpacity
+            onPress={() => setDarkMode(!darkMode)}
+            style={styles.langPill}
+          >
+            <Text style={styles.langPillText}>
+              {darkMode ? "☀️" : "🌙"}
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             onPress={() => setLang(lang === "en" ? "ar" : "en")}
             style={styles.langPill}
@@ -993,13 +1043,14 @@ export default function VoxaMobileApp() {
             ))}
           </View>
 
-          {/* Feed Filter Switch (All | Voice | Following) */}
+          {/* Feed Filter Switch (All | Voice | Following | Saved) */}
           <View style={[styles.rowGap, { marginBottom: 12 }]}>
             {(
               [
                 { id: "discover", label: t.all },
                 { id: "voice", label: t.voice },
                 { id: "following", label: t.following },
+                { id: "saved", label: "🔖 Saved" },
               ] as const
             ).map((ft) => (
               <TouchableOpacity
@@ -1358,6 +1409,36 @@ export default function VoxaMobileApp() {
                 }}
                 trackColor={{ false: "#CBD5E1", true: "#FF5A36" }}
               />
+            </View>
+
+            {/* Custom Muted Words (Personal Vibe Shield) */}
+            <View style={{ marginTop: 18 }}>
+              <Text style={styles.anonLabel}>
+                🛡️ Custom Muted Words (comma-separated)
+              </Text>
+              <TextInput
+                style={[styles.textInput, { marginTop: 6 }]}
+                placeholder="e.g. spoilers, crypto, promo"
+                placeholderTextColor="#94A3B8"
+                value={mutedWordsInput}
+                onChangeText={setMutedWordsInput}
+              />
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const updated = await client.updateProfile({
+                      muted_words: mutedWordsInput.trim() || null,
+                    });
+                    setCurrentUser(updated);
+                    Alert.alert("Saved", "Custom muted words updated!");
+                  } catch {
+                    // ignore
+                  }
+                }}
+                style={styles.switchChip}
+              >
+                <Text style={styles.switchChipText}>Save Muted Words</Text>
+              </TouchableOpacity>
             </View>
 
             {/* Change Password */}

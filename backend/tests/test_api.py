@@ -364,6 +364,40 @@ async def _run_e2e_checks():
         assert clear_spam.status_code == 200
         assert clear_spam.json()["cleared"] is True
 
+        # 13. Verify Permalink (/answers/{id}), Bookmarks (toggle + tab=saved), and Custom Muted Words
+        permalink = await client.get(f"/api/v1/answers/{super_ans.json()['answer_id']}", headers=headers)
+        assert permalink.status_code == 200
+        assert permalink.json()["answer_id"] == super_ans.json()["answer_id"]
+
+        bm_on = await client.post(f"/api/v1/answers/{super_ans.json()['answer_id']}/bookmark", headers=headers)
+        assert bm_on.status_code == 200
+        assert bm_on.json()["bookmarked"] is True
+
+        saved_feed = await client.get("/api/v1/feed?tab=saved", headers=headers)
+        assert saved_feed.status_code == 200
+        assert any(c["answer_id"] == super_ans.json()["answer_id"] and c["is_bookmarked"] is True for c in saved_feed.json())
+
+        # Custom Muted Words filter check
+        mute_update = await client.patch(
+            "/api/v1/users/me",
+            headers=headers,
+            json={"muted_words": "spoiler_alert, banned_phrase"},
+        )
+        assert mute_update.status_code == 200
+
+        muted_q = await client.post(
+            "/api/v1/questions",
+            json={
+                "recipient_username": "layla",
+                "body": "Hey check out this spoiler_alert about the movie!",
+                "is_anonymous": True,
+            },
+        )
+        assert muted_q.status_code == 201
+        assert muted_q.json()["vibe_shield_passed"] is False
+        assert muted_q.json()["vibe_label"] == "muted"
+        assert muted_q.json()["status"] == "blocked"
+
 
 def test_voxa_backend_e2e():
     asyncio.run(_run_e2e_checks())

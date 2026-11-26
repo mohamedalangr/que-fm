@@ -115,8 +115,13 @@ export default function CreatorInboxPage() {
   useEffect(() => {
     loadInbox(statusTab, modePill);
     const onAuthChange = () => loadInbox(statusTab, modePill);
+    const onLiveEvent = () => loadInbox(statusTab, modePill);
     window.addEventListener("voxa-auth-change", onAuthChange);
-    return () => window.removeEventListener("voxa-auth-change", onAuthChange);
+    window.addEventListener("voxa-live-event", onLiveEvent);
+    return () => {
+      window.removeEventListener("voxa-auth-change", onAuthChange);
+      window.removeEventListener("voxa-live-event", onLiveEvent);
+    };
   }, [statusTab, modePill]);
 
   const handleQuickDemoLogin = async (username: string) => {
@@ -309,6 +314,13 @@ export default function CreatorInboxPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h1 className="text-2xl font-black text-slate-900">{t.inbox}</h1>
+          <span
+            title="Real-Time SSE Live Inbox Sync"
+            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-black text-emerald-700"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Live</span>
+          </span>
           <button
             type="button"
             onClick={() => setShowStickerModal(true)}

@@ -49,6 +49,7 @@ class UserUpdateProfileRequest(BaseModel):
     active_prompt_deck: Optional[str] = None
     theme_preference: Optional[CardTheme] = None
     ama_topic: Optional[str] = Field(default=None, max_length=120)
+    muted_words: Optional[str] = Field(default=None, max_length=500)
     notification_prefs: Optional[dict[str, bool]] = None
 
 
@@ -77,6 +78,7 @@ class UserPublicProfile(BaseModel):
     is_boosted: bool = False
     profile_views: int = 42
     daily_claim_available: bool = True
+    muted_words: Optional[str] = None
     badges: list[str] = []
     followers_count: int = 0
     following_count: int = 0
@@ -232,6 +234,7 @@ class QACardItem(BaseModel):
     likes_count: int
     is_pinned: bool = False
     is_secret: bool = False
+    is_bookmarked: bool = False
     reactions: dict[str, int] = {"heart": 0, "laugh": 0, "fire": 0, "wow": 0}
     comments: list[AnswerCommentItem] = []
     answered_at: datetime

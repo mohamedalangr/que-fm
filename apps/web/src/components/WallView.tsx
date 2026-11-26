@@ -8,6 +8,7 @@ import {
   UserPublicProfile,
 } from "@voxa/shared";
 import {
+  Bookmark,
   Dices,
   Flame,
   Gift,
@@ -57,7 +58,9 @@ export function WallView() {
   const [creators, setCreators] = useState<UserPublicProfile[]>([]);
   const [topQuestions, setTopQuestions] = useState<TopQuestionCard[]>([]);
   const [feed, setFeed] = useState<QACardItem[]>([]);
-  const [activeTab, setActiveTab] = useState<"discover" | "voice" | "following">("discover");
+  const [activeTab, setActiveTab] = useState<
+    "discover" | "voice" | "following" | "saved"
+  >("discover");
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
   const [wallSearchQuery, setWallSearchQuery] = useState<string>("");
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
@@ -87,7 +90,7 @@ export function WallView() {
   const [postingTop, setPostingTop] = useState(false);
 
   const loadWallData = async (
-    tab: "discover" | "voice" | "following",
+    tab: "discover" | "voice" | "following" | "saved",
     topic = selectedTopic,
     query = wallSearchQuery
   ) => {
@@ -495,6 +498,18 @@ export function WallView() {
             >
               <Users className="h-3.5 w-3.5" />
               <span>{t.following}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("saved")}
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                activeTab === "saved"
+                  ? "bg-[#FF5A36] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              <span>{lang === "ar" ? "المحفوظات" : "Saved"}</span>
             </button>
           </div>
         </div>

@@ -4,7 +4,9 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AnswerCommentItem, QACardItem } from "@voxa/shared";
 import {
+  Bookmark,
   CheckCircle2,
+  ExternalLink,
   Flag,
   Heart,
   MessageCircle,
@@ -36,6 +38,9 @@ export function QACard({
   const [likes, setLikes] = useState(item.likes_count);
   const [hasLiked, setHasLiked] = useState(false);
   const [isPinned, setIsPinned] = useState<boolean>(Boolean(item.is_pinned));
+  const [isBookmarked, setIsBookmarked] = useState<boolean>(
+    Boolean(item.is_bookmarked)
+  );
   const [reactions, setReactions] = useState<Record<string, number>>(
     item.reactions || { heart: item.likes_count, laugh: 0, fire: 2, wow: 0 }
   );
@@ -113,6 +118,18 @@ export function QACard({
       if (onPinChange) onPinChange();
     } catch {
       // ignore
+    }
+  };
+
+  const handleToggleBookmark = async () => {
+    const next = !isBookmarked;
+    setIsBookmarked(next);
+    playVoxaSfx("pop");
+    try {
+      const res = await voxaApi.toggleBookmark(item.answer_id);
+      setIsBookmarked(res.bookmarked);
+    } catch {
+      // keep optimistic state if unauthenticated
     }
   };
 
@@ -508,6 +525,31 @@ export function QACard({
               <span>{isPinned ? t.unpin : t.pinToProfile}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleToggleBookmark}
+            title={isBookmarked ? "Remove from Saved" : "Save Q&A Card"}
+            className={`inline-flex items-center gap-1 text-xs font-bold transition ${
+              isBookmarked
+                ? "text-[#FF5A36]"
+                : "text-slate-400 hover:text-[#FF5A36]"
+            }`}
+          >
+            <Bookmark
+              className={`h-4 w-4 ${
+                isBookmarked ? "fill-[#FF5A36] text-[#FF5A36]" : ""
+              }`}
+            />
+          </button>
+
+          <Link
+            href={`/q/${item.answer_id}`}
+            title="Open Q&A Permalink"
+            className="text-slate-400 hover:text-[#FF5A36] transition"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
 
           {onOpenStoryModal && (
             <button

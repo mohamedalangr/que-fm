@@ -303,6 +303,7 @@ async def get_user_answered_cards(
     sort: str = Query(default="latest", pattern="^(latest|top)$"),
     filter_type: str = Query(default="all", pattern="^(all|answers|media)$"),
     db: Session = Depends(get_db),
+    viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[QACardItem]:
     clean_username = username.lstrip("@").strip().lower()
     user = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
@@ -328,7 +329,8 @@ async def get_user_answered_cards(
         stmt = stmt.order_by(Answer.is_pinned.desc(), Answer.created_at.desc())
 
     answers = db.execute(stmt).unique().scalars().all()
-    return [build_qa_card_item(db, ans) for ans in answers]
+    viewer_id = viewer.id if viewer else None
+    return [build_qa_card_item(db, ans, viewer_id=viewer_id) for ans in answers]
 
 
 @router.patch("/me", response_model=UserPublicProfile)

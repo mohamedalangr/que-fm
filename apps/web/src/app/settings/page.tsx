@@ -54,6 +54,7 @@ export default function SettingsPage() {
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [hashtags, setHashtags] = useState("");
   const [amaTopic, setAmaTopic] = useState("");
+  const [mutedWords, setMutedWords] = useState("");
   const [moodEmoji, setMoodEmoji] = useState("😂");
   const [allowAnonymous, setAllowAnonymous] = useState(true);
   const [isOnline, setIsOnline] = useState(true);
@@ -93,6 +94,7 @@ export default function SettingsPage() {
       setWebsiteUrl(me.website_url || `voxa.fm/@${me.username}`);
       setHashtags(me.hashtags || "#design #music #late_night #voxa");
       setAmaTopic(me.ama_topic || "");
+      setMutedWords(me.muted_words || "");
       setMoodEmoji(me.mood_emoji || "😂");
       setAllowAnonymous(me.allow_anonymous);
       setIsOnline(me.is_online !== false);
@@ -170,6 +172,7 @@ export default function SettingsPage() {
         website_url: websiteUrl,
         hashtags,
         ama_topic: amaTopic.trim() || null,
+        muted_words: mutedWords.trim() || null,
         mood_emoji: moodEmoji,
         allow_anonymous: allowAnonymous,
         is_online: isOnline,
@@ -379,6 +382,19 @@ export default function SettingsPage() {
             value={amaTopic}
             onChange={(e) => setAmaTopic(e.target.value)}
             className="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">
+            🛡️ Custom Muted Words (Personal Vibe Shield, comma-separated)
+          </label>
+          <input
+            type="text"
+            placeholder="e.g. spoilers, crypto, promo, gossip"
+            value={mutedWords}
+            onChange={(e) => setMutedWords(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
           />
         </div>
 

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api.v1 import answers, auth, questions, users
+from app.api.v1 import answers, auth, events, questions, users
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
 from app.services.seed import seed_initial_data
@@ -28,6 +28,7 @@ def _ensure_new_columns() -> None:
         "ALTER TABLE users ADD COLUMN is_boosted BOOLEAN NOT NULL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN profile_views INTEGER NOT NULL DEFAULT 42",
         "ALTER TABLE users ADD COLUMN last_daily_claim VARCHAR(32)",
+        "ALTER TABLE users ADD COLUMN muted_words TEXT",
         "ALTER TABLE questions ADD COLUMN question_mode VARCHAR(20) NOT NULL DEFAULT 'friend'",
         "ALTER TABLE questions ADD COLUMN poll_option_a VARCHAR(120)",
         "ALTER TABLE questions ADD COLUMN poll_option_b VARCHAR(120)",
@@ -87,6 +88,7 @@ app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(questions.router, prefix=settings.API_V1_STR)
 app.include_router(answers.router, prefix=settings.API_V1_STR)
+app.include_router(events.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", tags=["System"])

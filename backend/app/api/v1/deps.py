@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
-from app.models import Answer, Follow, Question, User
+from app.models import Answer, Bookmark, Follow, Question, User
 from app.schemas import AnswerCommentItem, QACardItem, SenderPreview, UserPublicProfile
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -179,6 +179,7 @@ def build_user_public_profile(
         is_boosted=is_boosted,
         profile_views=profile_views,
         daily_claim_available=daily_claim_available,
+        muted_words=getattr(user, "muted_words", None),
         badges=badges,
         followers_count=int(followers_count),
         following_count=int(following_count),
@@ -189,7 +190,7 @@ def build_user_public_profile(
     )
 
 
-def build_qa_card_item(db: Session, answer: Answer) -> QACardItem:
+def build_qa_card_item(db: Session, answer: Answer, viewer_id: Optional[str] = None) -> QACardItem:
     question: Question = answer.question
     author: User = answer.author
 
@@ -244,6 +245,18 @@ def build_qa_card_item(db: Session, answer: Answer) -> QACardItem:
         except Exception:
             pass
 
+    is_bookmarked = False
+    if viewer_id:
+        is_bookmarked = (
+            db.execute(
+                select(Bookmark).where(
+                    Bookmark.user_id == viewer_id,
+                    Bookmark.answer_id == answer.id,
+                )
+            ).scalar_one_or_none()
+            is not None
+        )
+
     return QACardItem(
         answer_id=answer.id,
         question_id=question.id,
@@ -272,6 +285,7 @@ def build_qa_card_item(db: Session, answer: Answer) -> QACardItem:
         likes_count=answer.likes_count,
         is_pinned=bool(getattr(answer, "is_pinned", False)),
         is_secret=bool(getattr(answer, "is_secret", False)),
+        is_bookmarked=is_bookmarked,
         reactions=default_reactions,
         comments=comments_list,
         answered_at=answer.created_at,

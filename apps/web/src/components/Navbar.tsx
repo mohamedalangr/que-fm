@@ -17,10 +17,12 @@ import {
   Menu,
   MessageCircle,
   MessageCircleQuestion,
+  Moon,
   Plus,
   Search,
   Settings,
   Shield,
+  Sun,
   User,
   UserPlus,
   Users,
@@ -38,6 +40,7 @@ import {
 } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { isSfxMuted, playVoxaSfx, toggleSfxMuted } from "@/lib/sfx";
+import { applyVoxaTheme, getVoxaTheme, toggleVoxaTheme, VoxaTheme } from "@/lib/theme";
 import { AskComposerModal } from "./AskComposerModal";
 
 export function Navbar() {
@@ -53,13 +56,59 @@ export function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [notifications, setNotifications] = useState<NotificationActivityItem[]>([]);
   const [sfxMuted, setSfxMuted] = useState(false);
+  const [theme, setTheme] = useState<VoxaTheme>("light");
+  const [liveToast, setLiveToast] = useState<string | null>(null);
 
   useEffect(() => {
     setSfxMuted(isSfxMuted());
+    const savedTheme = getVoxaTheme();
+    setTheme(savedTheme);
+    applyVoxaTheme(savedTheme);
+
     const onSfx = () => setSfxMuted(isSfxMuted());
+    const onTheme = () => setTheme(getVoxaTheme());
     window.addEventListener("voxa-sfx-change", onSfx);
-    return () => window.removeEventListener("voxa-sfx-change", onSfx);
+    window.addEventListener("voxa-theme-change", onTheme);
+    return () => {
+      window.removeEventListener("voxa-sfx-change", onSfx);
+      window.removeEventListener("voxa-theme-change", onTheme);
+    };
   }, []);
+
+  // Real-time Server-Sent Events (SSE) stream for live Inbox & Notifications
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token || isStandalonePublicPage) return;
+
+    const url = `${voxaApi.backendOrigin}/api/v1/events/stream?token=${encodeURIComponent(
+      token
+    )}`;
+    const es = new EventSource(url);
+
+    es.addEventListener("new_question", (ev) => {
+      try {
+        const data = JSON.parse((ev as MessageEvent).data);
+        playVoxaSfx("pop");
+        setLiveToast(
+          data.is_super_ask
+            ? `👑 VIP Super Ask: "${data.body}"`
+            : `💬 New Question: "${data.body}"`
+        );
+        window.dispatchEvent(new Event("voxa-live-event"));
+        setTimeout(() => setLiveToast(null), 4500);
+      } catch {
+        // ignore
+      }
+    });
+
+    es.addEventListener("new_comment", () => {
+      window.dispatchEvent(new Event("voxa-live-event"));
+    });
+
+    return () => {
+      es.close();
+    };
+  }, [currentUser?.id, isStandalonePublicPage]);
 
   const isStandalonePublicPage =
     pathname === "/" || pathname === "/login" || pathname === "/signup";
@@ -152,6 +201,29 @@ export function Navbar() {
               className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-black text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
               {lang === "en" ? "عربي" : "EN"}
+            </button>
+
+            {/* Late-Night Dark Mode Toggle (☀️ / 🌙) */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = toggleVoxaTheme();
+                setTheme(next);
+                playVoxaSfx("pop");
+              }}
+              title={
+                theme === "dark"
+                  ? "Switch to Daylight White"
+                  : "Switch to Late-Night Dark Mode"
+              }
+              aria-label="Toggle dark mode"
+              className="rounded-full p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4 text-slate-500" />
+              )}
             </button>
 
             {/* Tactile Sound FX Mute/Unmute Toggle */}
@@ -530,6 +602,16 @@ export function Navbar() {
         recipientDisplayName={currentUser?.display_name || "Layla Al-Mansoor"}
         recipientAvatar={currentUser?.avatar_url}
       />
+
+      {liveToast && (
+        <Link
+          href="/inbox"
+          className="fixed bottom-24 right-5 z-50 flex items-center gap-2 rounded-2xl border border-[#FF5A36] bg-slate-900 px-4 py-3 text-xs font-extrabold text-white shadow-2xl animate-voxa-pop"
+        >
+          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+          <span className="max-w-xs truncate">{liveToast}</span>
+        </Link>
+      )}
     </>
   );
 }

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.v1.deps import extract_versus_options, get_current_user, get_optional_current_user
 from app.core.database import get_db
+from app.core.events import event_bus
 from app.core.rate_limiter import rate_limiter
 from app.core.security import compute_sender_fingerprint
 from app.models import BlockedFingerprint, Follow, Question, User
@@ -129,6 +130,22 @@ async def submit_question(
 
     vibe_eval = evaluate_question_vibe(payload.body, recipient.vibe_filter_level)
     question_status = "pending" if vibe_eval.allowed else "blocked"
+    vibe_label = vibe_eval.vibe_label
+    vibe_reason = vibe_eval.reason
+    vibe_passed = vibe_eval.allowed
+
+    # Check creator-defined custom muted words (Personal Vibe Shield)
+    raw_muted = getattr(recipient, "muted_words", None) or ""
+    if vibe_passed and raw_muted.strip():
+        body_lower = payload.body.lower()
+        for raw_w in raw_muted.split(","):
+            w = raw_w.strip().lower()
+            if len(w) >= 2 and w in body_lower:
+                question_status = "blocked"
+                vibe_label = "muted"
+                vibe_reason = f"Filtered by creator's muted word: {w}"
+                vibe_passed = False
+                break
 
     device_clue = _detect_device_clue(user_agent)
     hint = payload.sender_hint or device_clue
@@ -145,7 +162,7 @@ async def submit_question(
             q_mode = "versus"
 
     is_super_ask = bool(getattr(payload, "is_super_ask", False))
-    if is_super_ask and vibe_eval.allowed:
+    if is_super_ask and vibe_passed:
         super_cost = 25
         if current_user is not None:
             asker_bal = int(getattr(current_user, "coins_balance", 150) or 150)
@@ -169,8 +186,8 @@ async def submit_question(
         prompt_tag=payload.prompt_tag or "general",
         body=payload.body,
         toxicity_score=vibe_eval.toxicity_score,
-        vibe_label=vibe_eval.vibe_label,
-        vibe_reason=vibe_eval.reason,
+        vibe_label=vibe_label,
+        vibe_reason=vibe_reason,
         status=question_status,
     )
     db.add(question)
@@ -178,7 +195,7 @@ async def submit_question(
     # Feature 3: Community Broadcast Shoutouts ('👋 Ask people')
     # When question_mode == 'shoutout' and passes Vibe Shield, broadcast to up to 5 active community creators!
     shoutout_count = 1
-    if q_mode == "shoutout" and vibe_eval.allowed:
+    if q_mode == "shoutout" and vibe_passed:
         other_creators = (
             db.execute(
                 select(User)
@@ -215,22 +232,34 @@ async def submit_question(
     db.commit()
     db.refresh(question)
 
+    if vibe_passed:
+        event_bus.publish(
+            recipient.id,
+            "new_question",
+            {
+                "question_id": question.id,
+                "body": question.body[:90],
+                "is_super_ask": is_super_ask,
+                "question_mode": q_mode,
+            },
+        )
+
     msg = (
         f"👑 VIP Super Ask pinned to the top of @{recipient.username}'s inbox!"
-        if (is_super_ask and vibe_eval.allowed)
+        if (is_super_ask and vibe_passed)
         else f"👋 Shoutout broadcasted to {shoutout_count} active people nearby!"
-        if (q_mode == "shoutout" and vibe_eval.allowed and shoutout_count > 1)
+        if (q_mode == "shoutout" and vibe_passed and shoutout_count > 1)
         else f"Delivered to @{recipient.username}'s inbox!"
-        if vibe_eval.allowed
-        else f"Shielded by @{recipient.username}'s Vibe Filter ({vibe_eval.reason})"
+        if vibe_passed
+        else f"Shielded by @{recipient.username}'s Vibe Filter ({vibe_reason})"
     )
 
     return QuestionSubmittedResponse(
         id=question.id,
         recipient_username=recipient.username,
         status=question.status,  # type: ignore[arg-type]
-        vibe_shield_passed=vibe_eval.allowed,
-        vibe_label=vibe_eval.vibe_label,
+        vibe_shield_passed=vibe_passed,
+        vibe_label=vibe_label,
         toxicity_score=vibe_eval.toxicity_score,
         is_super_ask=is_super_ask,
         shoutout_recipients_count=shoutout_count,

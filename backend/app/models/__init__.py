@@ -55,6 +55,7 @@ class User(Base):
     is_boosted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     profile_views: Mapped[int] = mapped_column(Integer, default=42, nullable=False)
     last_daily_claim: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    muted_words: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     notification_prefs: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -149,6 +150,14 @@ class Follow(Base):
 
     follower_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     following_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class Bookmark(Base):
+    __tablename__ = "bookmarks"
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    answer_id: Mapped[str] = mapped_column(String(36), ForeignKey("answers.id", ondelete="CASCADE"), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
