@@ -592,8 +592,14 @@ export function WallView() {
       )}
 
       {activeTopPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div
+          onClick={() => setActiveTopPrompt(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
+          >
             <div className="flex items-center justify-between mb-3">
               <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-extrabold text-[#FF5A36]">
                 Answer Top Question (+25 🔥)
@@ -678,8 +684,14 @@ export function WallView() {
 
       {/* Full Explore & Streak Leaderboard Modal */}
       {leaderboardOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop">
+        <div
+          onClick={() => setLeaderboardOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Trophy className="h-5 w-5 text-[#FF5A36]" />

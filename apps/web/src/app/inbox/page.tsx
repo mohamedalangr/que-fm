@@ -691,8 +691,14 @@ export default function CreatorInboxPage() {
 
       {/* Flame Coins Modal */}
       {showCoinsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-sm rounded-3xl bg-slate-900 p-6 text-center text-white shadow-2xl">
+        <div
+          onClick={() => setShowCoinsModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm rounded-3xl bg-slate-900 p-6 text-center text-white shadow-2xl animate-voxa-pop"
+          >
             <button
               type="button"
               onClick={() => setShowCoinsModal(false)}

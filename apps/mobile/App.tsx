@@ -1539,9 +1539,18 @@ export default function VoxaMobileApp() {
       )}
 
       {/* Ask Composer Modal ('+' Floating Button) */}
-      <Modal visible={askModalOpen} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+      <Modal
+        visible={askModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAskModalOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setAskModalOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.modalCard}>
             <View style={styles.cardTop}>
               <Text style={styles.pageHeading}>Ask Question</Text>
               <TouchableOpacity onPress={() => setAskModalOpen(false)}>
@@ -1639,14 +1648,26 @@ export default function VoxaMobileApp() {
                 <Text style={styles.postBtnText}>Send →</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* QR Code Badge Modal */}
-      <Modal visible={qrModalOpen} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { alignItems: "center" }]}>
+      <Modal
+        visible={qrModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrModalOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setQrModalOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={[styles.modalCard, { alignItems: "center" }]}
+          >
             <Text style={styles.pageHeading}>
               voxa.fm/@{currentUser?.username}
             </Text>
@@ -1659,14 +1680,23 @@ export default function VoxaMobileApp() {
             >
               <Text style={styles.coralPillBtnText}>Done</Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* Creator Analytics & Insights Modal */}
-      <Modal visible={insightsModalOpen} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+      <Modal
+        visible={insightsModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInsightsModalOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setInsightsModalOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.modalCard}>
             <Text style={styles.pageHeading}>
               📊 Creator Insights (@{currentUser?.username})
             </Text>
@@ -1700,14 +1730,23 @@ export default function VoxaMobileApp() {
                 Done
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* Following List Modal (Followers remain strictly private!) */}
-      <Modal visible={followingModalOpen} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+      <Modal
+        visible={followingModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFollowingModalOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setFollowingModalOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.modalCard}>
             <Text style={styles.pageHeading}>
               Creators You Follow ({followingList.length})
             </Text>
@@ -1745,8 +1784,8 @@ export default function VoxaMobileApp() {
                 Done
               </Text>
             </TouchableOpacity>
-          </View>
-        </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       {/* Bottom Navigation Bar with Floating Coral '+' Button */}
