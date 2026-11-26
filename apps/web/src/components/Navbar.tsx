@@ -59,6 +59,9 @@ export function Navbar() {
   const [theme, setTheme] = useState<VoxaTheme>("light");
   const [liveToast, setLiveToast] = useState<string | null>(null);
 
+  const isStandalonePublicPage =
+    pathname === "/" || pathname === "/login" || pathname === "/signup";
+
   useEffect(() => {
     setSfxMuted(isSfxMuted());
     const savedTheme = getVoxaTheme();
@@ -109,9 +112,6 @@ export function Navbar() {
       es.close();
     };
   }, [currentUser?.id, isStandalonePublicPage]);
-
-  const isStandalonePublicPage =
-    pathname === "/" || pathname === "/login" || pathname === "/signup";
 
   const syncUser = () => {
     if (typeof window === "undefined") return;
