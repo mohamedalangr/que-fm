@@ -17,14 +17,21 @@ import { VoiceWaveformPlayer } from "./VoiceWaveformPlayer";
 import { IncognitoAvatar } from "./IncognitoAvatar";
 import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { playVoxaSfx } from "@/lib/sfx";
 
 interface QACardProps {
   item: QACardItem;
   onOpenStoryModal?: (item: QACardItem) => void;
   onPinChange?: () => void;
+  onTopicSelect?: (topic: string) => void;
 }
 
-export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
+export function QACard({
+  item,
+  onOpenStoryModal,
+  onPinChange,
+  onTopicSelect,
+}: QACardProps) {
   const { t } = useVoxaLang();
   const [likes, setLikes] = useState(item.likes_count);
   const [hasLiked, setHasLiked] = useState(false);
@@ -60,6 +67,7 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
   const [sendingComment, setSendingComment] = useState(false);
 
   const triggerBurst = (emojiChar: string) => {
+    playVoxaSfx("pop");
     setBurstEmoji(emojiChar);
     setTimeout(() => setBurstEmoji(null), 750);
   };
@@ -217,6 +225,11 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
                   ? "Anonymous"
                   : `@${item.question_sender?.username}`}
               </span>
+              {item.is_super_ask && (
+                <span className="rounded-full bg-gradient-to-r from-amber-400 to-[#FF5A36] px-2 py-0.5 text-[10px] font-black text-white shadow-2xs">
+                  👑 VIP Super Ask
+                </span>
+              )}
               {item.question_mode === "shoutout" && (
                 <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-[#FF5A36]">
                   👋 Shoutout
@@ -226,6 +239,17 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
                 <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-[#FF3B5C]">
                   ❤️❤️ Versus Poll
                 </span>
+              )}
+              {item.question_prompt_tag && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onTopicSelect && onTopicSelect(item.question_prompt_tag!)
+                  }
+                  className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-600 hover:bg-orange-50 hover:text-[#FF5A36] transition"
+                >
+                  #{item.question_prompt_tag}
+                </button>
               )}
             </div>
           </div>

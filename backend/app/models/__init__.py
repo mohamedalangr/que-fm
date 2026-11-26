@@ -53,6 +53,8 @@ class User(Base):
     streak_days: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
     ama_topic: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     is_boosted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    profile_views: Mapped[int] = mapped_column(Integer, default=42, nullable=False)
+    last_daily_claim: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     notification_prefs: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -82,6 +84,7 @@ class Question(Base):
     question_mode: Mapped[str] = mapped_column(String(20), default="friend", nullable=False)  # friend, shoutout, versus
     poll_option_a: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     poll_option_b: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    is_super_ask: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     toxicity_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     vibe_label: Mapped[str] = mapped_column(String(30), default="safe", nullable=False)

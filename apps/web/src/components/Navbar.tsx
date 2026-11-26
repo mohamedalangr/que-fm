@@ -24,6 +24,8 @@ import {
   User,
   UserPlus,
   Users,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from "lucide-react";
@@ -35,6 +37,7 @@ import {
   voxaApi,
 } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { isSfxMuted, playVoxaSfx, toggleSfxMuted } from "@/lib/sfx";
 import { AskComposerModal } from "./AskComposerModal";
 
 export function Navbar() {
@@ -49,6 +52,14 @@ export function Navbar() {
   const [creators, setCreators] = useState<UserPublicProfile[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [notifications, setNotifications] = useState<NotificationActivityItem[]>([]);
+  const [sfxMuted, setSfxMuted] = useState(false);
+
+  useEffect(() => {
+    setSfxMuted(isSfxMuted());
+    const onSfx = () => setSfxMuted(isSfxMuted());
+    window.addEventListener("voxa-sfx-change", onSfx);
+    return () => window.removeEventListener("voxa-sfx-change", onSfx);
+  }, []);
 
   const isStandalonePublicPage =
     pathname === "/" || pathname === "/login" || pathname === "/signup";
@@ -141,6 +152,25 @@ export function Navbar() {
               className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-black text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
               {lang === "en" ? "عربي" : "EN"}
+            </button>
+
+            {/* Tactile Sound FX Mute/Unmute Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                const muted = toggleSfxMuted();
+                setSfxMuted(muted);
+                if (!muted) playVoxaSfx("pop");
+              }}
+              title={sfxMuted ? "Unmute UI Sound FX" : "Mute UI Sound FX"}
+              aria-label="Toggle sound effects"
+              className="rounded-full p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
+            >
+              {sfxMuted ? (
+                <VolumeX className="h-4 w-4 text-slate-400" />
+              ) : (
+                <Volume2 className="h-4 w-4 text-[#FF5A36]" />
+              )}
             </button>
 
             <Link

@@ -75,6 +75,8 @@ class UserPublicProfile(BaseModel):
     streak_days: int = 3
     ama_topic: Optional[str] = None
     is_boosted: bool = False
+    profile_views: int = 42
+    daily_claim_available: bool = True
     badges: list[str] = []
     followers_count: int = 0
     following_count: int = 0
@@ -99,6 +101,7 @@ class QuestionCreateRequest(BaseModel):
     question_mode: QuestionMode = "friend"
     poll_option_a: Optional[str] = Field(default=None, max_length=120)
     poll_option_b: Optional[str] = Field(default=None, max_length=120)
+    is_super_ask: bool = False
     prompt_tag: Optional[str] = Field(default="general", max_length=50)
     sender_hint: Optional[str] = Field(default=None, max_length=120)
     client_device_id: Optional[str] = Field(default="", max_length=64)
@@ -126,6 +129,7 @@ class QuestionSubmittedResponse(BaseModel):
     vibe_shield_passed: bool
     vibe_label: str
     toxicity_score: float
+    is_super_ask: bool = False
     shoutout_recipients_count: int = 1
     message: str
     created_at: datetime
@@ -136,6 +140,7 @@ class QuestionInboxItem(BaseModel):
     recipient_id: str
     is_anonymous: bool
     question_mode: QuestionMode = "friend"
+    is_super_ask: bool = False
     poll_option_a: Optional[str] = None
     poll_option_b: Optional[str] = None
     sender: Optional[SenderPreview] = None
@@ -204,6 +209,7 @@ class QACardItem(BaseModel):
     question_id: str
     question_body: str
     question_mode: QuestionMode = "friend"
+    is_super_ask: bool = False
     poll_option_a: Optional[str] = None
     poll_option_b: Optional[str] = None
     poll_votes_a: int = 0
@@ -250,3 +256,29 @@ class NotificationActivityItem(BaseModel):
     subtitle: str
     link: str
     created_at: datetime
+
+
+class DailyClaimResponse(BaseModel):
+    claimed: bool
+    reward_coins: int
+    coins_balance: int
+    streak_days: int
+    message: str
+
+
+class CreatorAnalyticsResponse(BaseModel):
+    profile_views: int
+    total_questions_received: int
+    answered_count: int
+    pending_count: int
+    blocked_spam_count: int
+    response_rate_percent: int
+    total_likes_count: int
+    voice_answers_count: int
+    secret_answers_count: int
+    super_asks_received: int
+    coins_balance: int
+    streak_days: int
+    reactions_breakdown: dict[str, int]
+    top_answer_question: Optional[str] = None
+    top_answer_likes: int = 0

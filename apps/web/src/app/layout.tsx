@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
@@ -14,11 +14,23 @@ const spaceGrotesk = Space_Grotesk({
   variable: "--font-space",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#FF5A36",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+};
+
 export const metadata: Metadata = {
   title: "Voxa.fm — Ask. Chat. Repeat. Anonymously.",
   description:
     "Ask anything anonymously or openly. Reply with text, photos, or a 15-second voice note.",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Voxa.fm",
+  },
 };
 
 export default function RootLayout({

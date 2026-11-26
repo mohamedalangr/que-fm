@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PROMPT_DECKS, QACardItem, UserPublicProfile } from "@voxa/shared";
 import {
+  BarChart3,
   Check,
+  Crown,
   Edit3,
   Hash,
   Heart,
@@ -22,9 +24,11 @@ import {
 } from "lucide-react";
 import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { playVoxaSfx } from "@/lib/sfx";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { QrCodeModal } from "@/components/QrCodeModal";
+import { CreatorInsightsModal } from "@/components/CreatorInsightsModal";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
 
 export default function PublicProfileAskPage() {
@@ -37,6 +41,7 @@ export default function PublicProfileAskPage() {
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
 
   // Interactive Followers Modal State
   const [followersOpen, setFollowersOpen] = useState(false);
@@ -51,6 +56,7 @@ export default function PublicProfileAskPage() {
   // Unified One-Box Ask Composer on Profile
   const [questionText, setQuestionText] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(true);
+  const [isSuperAsk, setIsSuperAsk] = useState(false);
   const [sending, setSending] = useState(false);
   const [sentReceipt, setSentReceipt] = useState<string | null>(null);
 
@@ -110,10 +116,13 @@ export default function PublicProfileAskPage() {
         recipient_username: profile.username,
         body: questionText.trim(),
         is_anonymous: isAnonymous,
+        is_super_ask: isSuperAsk,
       });
+      playVoxaSfx(isSuperAsk ? "coin" : "success");
       setSentReceipt(res.message);
       if (res.vibe_shield_passed) {
         setQuestionText("");
+        setIsSuperAsk(false);
       }
       setTimeout(() => setSentReceipt(null), 4000);
     } catch (err: unknown) {
@@ -259,12 +268,22 @@ export default function PublicProfileAskPage() {
           {/* Top-Right Action Buttons */}
           <div className="absolute right-4 top-4 flex items-center gap-2">
             {isOwnProfile ? (
-              <Link
-                href="/settings"
-                className="rounded-full border border-white/40 bg-black/30 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
-              >
-                {t.editProfile}
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setInsightsOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-black/30 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
+                >
+                  <BarChart3 className="h-3.5 w-3.5 text-[#FF5A36]" />
+                  <span>Insights</span>
+                </button>
+                <Link
+                  href="/settings"
+                  className="rounded-full border border-white/40 bg-black/30 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
+                >
+                  {t.editProfile}
+                </Link>
+              </>
             ) : (
               <button
                 type="button"
@@ -454,19 +473,34 @@ export default function PublicProfileAskPage() {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={() => setIsAnonymous(!isAnonymous)}
-                  className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-white/15"
-                >
-                  <IncognitoAvatar size="sm" />
-                  <span>
-                    {isAnonymous
-                      ? "Asking Anonymously"
-                      : `Public as @${currentUser?.username || "guest"}`}
-                  </span>
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAnonymous(!isAnonymous)}
+                    className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-white/15"
+                  >
+                    <IncognitoAvatar size="sm" />
+                    <span>
+                      {isAnonymous
+                        ? "Asking Anonymously"
+                        : `Public as @${currentUser?.username || "guest"}`}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsSuperAsk(!isSuperAsk)}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                      isSuperAsk
+                        ? "bg-gradient-to-r from-amber-400 to-[#FF5A36] text-white shadow-xs"
+                        : "bg-white/10 text-amber-300 hover:bg-white/20"
+                    }`}
+                  >
+                    <Crown className="h-3.5 w-3.5" />
+                    <span>👑 VIP Super Ask (25 🔥)</span>
+                  </button>
+                </div>
 
                 <span className="font-mono text-[11px] text-slate-400">
                   {300 - questionText.length} chars left
@@ -798,6 +832,12 @@ export default function PublicProfileAskPage() {
         isOpen={qrOpen}
         onClose={() => setQrOpen(false)}
         user={profile}
+      />
+
+      <CreatorInsightsModal
+        isOpen={insightsOpen}
+        onClose={() => setInsightsOpen(false)}
+        username={profile.username}
       />
 
       {/* Interactive Followers List Modal */}

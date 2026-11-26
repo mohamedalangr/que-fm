@@ -11,10 +11,13 @@ import {
   VibeFilterLevel,
 } from "@voxa/shared";
 import {
+  BarChart3,
   CheckCircle2,
+  Crown,
   Dices,
   Eye,
   Flame,
+  Gift,
   Image as ImageIcon,
   Inbox,
   LogIn,
@@ -31,9 +34,11 @@ import {
   voxaApi,
 } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { playVoxaSfx } from "@/lib/sfx";
 import { VoiceRecorderStudio } from "@/components/VoiceRecorderStudio";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { StoryLinkStickerModal } from "@/components/StoryLinkStickerModal";
+import { CreatorInsightsModal } from "@/components/CreatorInsightsModal";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
 
 export default function CreatorInboxPage() {
@@ -42,7 +47,7 @@ export default function CreatorInboxPage() {
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
   const [statusTab, setStatusTab] = useState<QuestionStatus>("pending");
   const [modePill, setModePill] = useState<
-    "all" | "friend" | "shoutout" | "personal"
+    "all" | "vip" | "friend" | "shoutout" | "personal"
   >("all");
   const [questions, setQuestions] = useState<QuestionInboxItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +73,7 @@ export default function CreatorInboxPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showCoinsModal, setShowCoinsModal] = useState(false);
   const [showStickerModal, setShowStickerModal] = useState(false);
+  const [showInsightsModal, setShowInsightsModal] = useState(false);
   const [expandedClueId, setExpandedClueId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -224,7 +230,12 @@ export default function CreatorInboxPage() {
       setVoicePayload(null);
       setReplyingToId(null);
       setPublishedStoryCard(createdCard);
-      showToast("Answer posted! (+25 🔥 Coins earned)");
+      playVoxaSfx("coin");
+      showToast(
+        question.is_super_ask
+          ? "👑 VIP Super Ask answered! (+45 🔥 Coins earned!)"
+          : "Answer posted! (+25 🔥 Coins earned)"
+      );
       await loadInbox(statusTab, modePill);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : "Could not post answer");
@@ -308,7 +319,16 @@ export default function CreatorInboxPage() {
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowInsightsModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-[#FF5A36]" />
+            <span>📊 Insights</span>
+          </button>
+
           <button
             type="button"
             disabled={rollingRandom}
@@ -338,6 +358,7 @@ export default function CreatorInboxPage() {
         {(
           [
             { id: "all", label: t.all },
+            { id: "vip", label: "👑 VIP Super Asks" },
             { id: "friend", label: t.questionsTab },
             { id: "shoutout", label: t.shoutoutsTab },
             { id: "personal", label: t.personalTab },
@@ -428,7 +449,9 @@ export default function CreatorInboxPage() {
               <div
                 key={q.id}
                 className={`p-4 sm:p-5 transition ${
-                  idx === 0 && statusTab === "pending"
+                  q.is_super_ask
+                    ? "border-l-4 border-l-amber-400 bg-gradient-to-r from-amber-50/50 via-white to-white"
+                    : idx === 0 && statusTab === "pending"
                     ? "border-l-4 border-l-[#A3C940]"
                     : ""
                 }`}
@@ -481,6 +504,13 @@ export default function CreatorInboxPage() {
                           minute: "2-digit",
                         })}
                       </span>
+
+                      {q.is_super_ask && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-[#FF5A36] px-2.5 py-0.5 text-[10px] font-black text-white shadow-2xs">
+                          <Crown className="h-3 w-3" />
+                          <span>👑 VIP Super Ask (+45 🔥 on reply)</span>
+                        </span>
+                      )}
 
                       {q.question_mode === "shoutout" && (
                         <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FF5A36]">
@@ -677,6 +707,29 @@ export default function CreatorInboxPage() {
                 type="button"
                 onClick={async () => {
                   try {
+                    const res = await voxaApi.claimDailyFlameReward();
+                    playVoxaSfx("coin");
+                    const me = await voxaApi.getMe();
+                    setCurrentUser(me);
+                    showToast(res.message);
+                  } catch (err: unknown) {
+                    showToast(
+                      err instanceof Error
+                        ? err.message
+                        : "Could not claim daily reward"
+                    );
+                  }
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-400/50 bg-amber-500/20 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-amber-500/30 transition"
+              >
+                <Gift className="h-3.5 w-3.5" />
+                <span>🎁 Claim Daily Flame Streak Bonus (+15–50 🔥)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
                     const updated = await voxaApi.boostProfileWithCoins();
                     setCurrentUser(updated);
                     setShowCoinsModal(false);
@@ -717,6 +770,12 @@ export default function CreatorInboxPage() {
         isOpen={showStickerModal}
         onClose={() => setShowStickerModal(false)}
         user={currentUser}
+      />
+
+      <CreatorInsightsModal
+        isOpen={showInsightsModal}
+        onClose={() => setShowInsightsModal(false)}
+        username={currentUser?.username}
       />
     </div>
   );

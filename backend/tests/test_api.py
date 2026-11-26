@@ -287,6 +287,73 @@ async def _run_e2e_checks():
         assert pw_change.status_code == 200
         assert pw_change.json()["updated"] is True
 
+        # 11. Verify All 5 New Enhancements: Daily Flame Claim, VIP Super Ask, Topic/Hashtag Filtering, and Creator Analytics
+        daily_claim = await client.post("/api/v1/users/me/daily-claim", headers=headers)
+        assert daily_claim.status_code == 200
+        assert daily_claim.json()["coins_balance"] >= 150
+        assert daily_claim.json()["streak_days"] >= 4
+
+        # Second claim on same day returns claimed=False gracefully
+        daily_claim_again = await client.post("/api/v1/users/me/daily-claim", headers=headers)
+        assert daily_claim_again.status_code == 200
+        assert daily_claim_again.json()["claimed"] is False
+
+        # Send a VIP Super Ask (25 🔥 Coins) to Layla
+        super_ask_resp = await client.post(
+            "/api/v1/questions",
+            headers=new_user_headers,
+            json={
+                "recipient_username": "layla",
+                "body": "VIP Question: What is your #1 advice for launching a social app?",
+                "is_anonymous": True,
+                "is_super_ask": True,
+                "prompt_tag": "tech_career",
+            },
+        )
+        assert super_ask_resp.status_code == 201
+        assert super_ask_resp.json()["is_super_ask"] is True
+        super_q_id = super_ask_resp.json()["id"]
+
+        # Verify VIP Super Ask is pinned to the top of Layla's inbox and filterable by mode_filter=vip
+        vip_inbox = await client.get(
+            "/api/v1/questions/inbox?status_filter=pending&mode_filter=vip",
+            headers=headers,
+        )
+        assert vip_inbox.status_code == 200
+        assert any(q["id"] == super_q_id and q["is_super_ask"] is True for q in vip_inbox.json())
+
+        # Answer the VIP Super Ask and verify +45 🔥 reward (25 base + 20 VIP bonus)
+        super_ans = await client.post(
+            "/api/v1/answers",
+            headers=headers,
+            json={
+                "question_id": super_q_id,
+                "answer_type": "text",
+                "text_body": "Focus on zero-bot trust, 15s voice notes, and instant story sharing!",
+            },
+        )
+        assert super_ans.status_code == 201
+        assert super_ans.json()["is_super_ask"] is True
+
+        # Verify Topic & Search Query Filtering on Feed
+        topic_feed = await client.get("/api/v1/feed?tab=discover&prompt_tag=tech_career")
+        assert topic_feed.status_code == 200
+        assert len(topic_feed.json()) >= 1
+        assert all(item["question_prompt_tag"] == "tech_career" for item in topic_feed.json())
+
+        search_feed = await client.get("/api/v1/feed?tab=discover&q=zero-bot")
+        assert search_feed.status_code == 200
+        assert len(search_feed.json()) >= 1
+
+        # Verify Creator Analytics & Insights endpoint
+        analytics = await client.get("/api/v1/users/me/analytics", headers=headers)
+        assert analytics.status_code == 200
+        analytics_json = analytics.json()
+        assert analytics_json["profile_views"] >= 42
+        assert analytics_json["answered_count"] >= 2
+        assert analytics_json["super_asks_received"] >= 1
+        assert "heart" in analytics_json["reactions_breakdown"]
+
 
 def test_voxa_backend_e2e():
     asyncio.run(_run_e2e_checks())

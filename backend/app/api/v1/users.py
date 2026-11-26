@@ -1,9 +1,10 @@
 import json
 import re
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.v1.deps import (
@@ -14,7 +15,13 @@ from app.api.v1.deps import (
 )
 from app.core.database import get_db
 from app.models import Answer, Follow, Question, User
-from app.schemas import QACardItem, UserPublicProfile, UserUpdateProfileRequest
+from app.schemas import (
+    CreatorAnalyticsResponse,
+    DailyClaimResponse,
+    QACardItem,
+    UserPublicProfile,
+    UserUpdateProfileRequest,
+)
 
 router = APIRouter(prefix="/users", tags=["Users & Profiles"])
 
@@ -57,6 +64,137 @@ async def boost_my_profile_with_coins(
     return build_user_public_profile(db, current_user, viewer_id=current_user.id)
 
 
+@router.post("/me/daily-claim", response_model=DailyClaimResponse)
+async def claim_daily_flame_reward(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DailyClaimResponse:
+    """
+    Daily Check-In Reward: Claim +15 to +50 🔥 Flame Coins once per day, scaling with the user's streak.
+    """
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    last_claim = getattr(current_user, "last_daily_claim", None)
+    streak = int(getattr(current_user, "streak_days", 3) or 3)
+    balance = int(getattr(current_user, "coins_balance", 150) or 150)
+
+    if last_claim == today_str:
+        return DailyClaimResponse(
+            claimed=False,
+            reward_coins=0,
+            coins_balance=balance,
+            streak_days=streak,
+            message="You already claimed your Daily Flame Reward today! Come back tomorrow 🔥",
+        )
+
+    new_streak = streak + 1
+    reward = min(50, 15 + (new_streak * 5))
+    current_user.streak_days = new_streak
+    current_user.coins_balance = balance + reward
+    current_user.last_daily_claim = today_str
+    db.commit()
+    db.refresh(current_user)
+
+    return DailyClaimResponse(
+        claimed=True,
+        reward_coins=reward,
+        coins_balance=int(current_user.coins_balance),
+        streak_days=new_streak,
+        message=f"🎁 Daily Flame Claimed! +{reward} 🔥 Coins ({new_streak}-day streak!)",
+    )
+
+
+@router.get("/me/analytics", response_model=CreatorAnalyticsResponse)
+async def get_my_creator_analytics(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CreatorAnalyticsResponse:
+    """
+    Returns Creator Insights & Wall Performance analytics for the signed-in user.
+    """
+    total_q = (
+        db.execute(select(func.count(Question.id)).where(Question.recipient_id == current_user.id)).scalar() or 0
+    )
+    pending_q = (
+        db.execute(
+            select(func.count(Question.id)).where(
+                Question.recipient_id == current_user.id, Question.status == "pending"
+            )
+        ).scalar()
+        or 0
+    )
+    blocked_q = (
+        db.execute(
+            select(func.count(Question.id)).where(
+                Question.recipient_id == current_user.id, Question.status == "blocked"
+            )
+        ).scalar()
+        or 0
+    )
+    super_asks = (
+        db.execute(
+            select(func.count(Question.id)).where(
+                Question.recipient_id == current_user.id, Question.is_super_ask.is_(True)
+            )
+        ).scalar()
+        or 0
+    )
+
+    my_answers = (
+        db.execute(
+            select(Answer).options(joinedload(Answer.question)).where(Answer.author_id == current_user.id)
+        )
+        .scalars()
+        .all()
+    )
+    answered_count = len(my_answers)
+    total_likes = sum(int(a.likes_count or 0) for a in my_answers)
+    voice_count = sum(1 for a in my_answers if a.audio_url is not None)
+    secret_count = sum(1 for a in my_answers if bool(getattr(a, "is_secret", False)))
+
+    reactions_breakdown = {"heart": 0, "laugh": 0, "fire": 0, "wow": 0}
+    top_q_body: Optional[str] = None
+    top_likes = -1
+
+    for a in my_answers:
+        if int(a.likes_count or 0) > top_likes and a.question:
+            top_likes = int(a.likes_count or 0)
+            top_q_body = a.question.body
+
+        raw_r = getattr(a, "reactions_json", None)
+        if raw_r:
+            try:
+                parsed = json.loads(raw_r)
+                if isinstance(parsed, dict):
+                    for k in ("heart", "laugh", "fire", "wow"):
+                        reactions_breakdown[k] += int(parsed.get(k, 0))
+            except Exception:
+                pass
+        else:
+            reactions_breakdown["heart"] += int(a.likes_count or 0)
+            reactions_breakdown["fire"] += 2
+
+    non_spam_total = max(1, int(total_q) - int(blocked_q))
+    response_rate = min(100, round((answered_count / non_spam_total) * 100)) if total_q > 0 else 100
+
+    return CreatorAnalyticsResponse(
+        profile_views=int(getattr(current_user, "profile_views", 42) or 42),
+        total_questions_received=int(total_q),
+        answered_count=answered_count,
+        pending_count=int(pending_q),
+        blocked_spam_count=int(blocked_q),
+        response_rate_percent=response_rate,
+        total_likes_count=total_likes,
+        voice_answers_count=voice_count,
+        secret_answers_count=secret_count,
+        super_asks_received=int(super_asks),
+        coins_balance=int(getattr(current_user, "coins_balance", 150) or 150),
+        streak_days=int(getattr(current_user, "streak_days", 3) or 3),
+        reactions_breakdown=reactions_breakdown,
+        top_answer_question=top_q_body,
+        top_answer_likes=max(0, top_likes),
+    )
+
+
 @router.get("/check-username/{username}")
 async def check_username_availability(
     username: str,
@@ -91,6 +229,9 @@ async def get_public_profile(
     user = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Creator @{clean_username} not found.")
+    if not viewer or viewer.id != user.id:
+        user.profile_views = int(getattr(user, "profile_views", 42) or 42) + 1
+        db.commit()
     return build_user_public_profile(db, user, viewer_id=viewer.id if viewer else None)
 
 

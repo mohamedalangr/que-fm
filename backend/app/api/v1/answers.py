@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.v1.deps import build_qa_card_item, get_current_user, get_optional_current_user
@@ -240,8 +240,9 @@ async def create_answer(
     )
     question.status = "answered"
 
-    # Reward +25 flame coins and increment Daily Answer Streak
-    current_user.coins_balance = (getattr(current_user, "coins_balance", 150) or 150) + 25
+    # Reward +25 flame coins (+20 extra VIP bonus if answering a Super Ask!) and increment Daily Answer Streak
+    super_bonus = 20 if bool(getattr(question, "is_super_ask", False)) else 0
+    current_user.coins_balance = (getattr(current_user, "coins_balance", 150) or 150) + 25 + super_bonus
     current_user.streak_days = (getattr(current_user, "streak_days", 3) or 3) + 1
 
     db.add(answer)
@@ -537,6 +538,7 @@ async def delete_my_answer(
 async def get_public_feed(
     tab: str = Query(default="discover", description="discover, voice, or following"),
     prompt_tag: Optional[str] = Query(default=None),
+    q: Optional[str] = Query(default=None, description="Optional search or hashtag filter"),
     limit: int = Query(default=30, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
@@ -566,6 +568,16 @@ async def get_public_feed(
 
     if prompt_tag and prompt_tag != "all":
         stmt = stmt.where(Question.prompt_tag == prompt_tag)
+
+    if q and q.strip():
+        clean_q = f"%{q.strip().lstrip('#').lower()}%"
+        stmt = stmt.where(
+            or_(
+                Question.body.ilike(clean_q),
+                Answer.text_body.ilike(clean_q),
+                Question.prompt_tag.ilike(clean_q),
+            )
+        )
 
     stmt = stmt.order_by(Answer.created_at.desc()).limit(limit)
     answers = db.execute(stmt).unique().scalars().all()

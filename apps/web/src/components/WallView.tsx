@@ -7,9 +7,23 @@ import {
   TopQuestionCard,
   UserPublicProfile,
 } from "@voxa/shared";
-import { Dices, Flame, Image as ImageIcon, Send, Sparkles, Users, Volume2, X, Zap } from "lucide-react";
+import {
+  Dices,
+  Flame,
+  Gift,
+  Hash,
+  Image as ImageIcon,
+  Send,
+  Sparkles,
+  Trophy,
+  Users,
+  Volume2,
+  X,
+  Zap,
+} from "lucide-react";
 import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { playVoxaSfx } from "@/lib/sfx";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { VoiceRecorderStudio } from "@/components/VoiceRecorderStudio";
@@ -43,6 +57,9 @@ export function WallView() {
   const [topQuestions, setTopQuestions] = useState<TopQuestionCard[]>([]);
   const [feed, setFeed] = useState<QACardItem[]>([]);
   const [activeTab, setActiveTab] = useState<"discover" | "voice" | "following">("discover");
+  const [selectedTopic, setSelectedTopic] = useState<string>("all");
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [claimingDaily, setClaimingDaily] = useState(false);
   const [loading, setLoading] = useState(true);
   const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
 
@@ -67,13 +84,16 @@ export function WallView() {
   } | null>(null);
   const [postingTop, setPostingTop] = useState(false);
 
-  const loadWallData = async (tab: "discover" | "voice" | "following") => {
+  const loadWallData = async (
+    tab: "discover" | "voice" | "following",
+    topic = selectedTopic
+  ) => {
     setLoading(true);
     try {
       const [usersData, topQData, feedData] = await Promise.all([
         voxaApi.listCreators(),
         voxaApi.getTopQuestions(),
-        voxaApi.getFeed(tab),
+        voxaApi.getFeed(tab, topic !== "all" ? topic : undefined),
       ]);
       setCreators(usersData);
       setTopQuestions(topQData);
@@ -86,8 +106,8 @@ export function WallView() {
   };
 
   useEffect(() => {
-    loadWallData(activeTab);
-  }, [activeTab]);
+    loadWallData(activeTab, selectedTopic);
+  }, [activeTab, selectedTopic]);
 
   const handlePublishTopQuestionAnswer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +155,7 @@ export function WallView() {
   };
 
   const handleSpinWheel = () => {
+    playVoxaSfx("spin");
     setSpinningWheel(true);
     let ticks = 0;
     const interval = setInterval(() => {
@@ -145,8 +166,31 @@ export function WallView() {
       if (ticks >= 8) {
         clearInterval(interval);
         setSpinningWheel(false);
+        playVoxaSfx("success");
       }
     }, 90);
+  };
+
+  const handleDailyClaim = async () => {
+    setClaimingDaily(true);
+    try {
+      if (!getStoredToken()) {
+        const auth = await voxaApi.login("layla", "voxa2026");
+        setStoredAuth(auth.access_token, auth.user);
+      }
+      const res = await voxaApi.claimDailyFlameReward();
+      playVoxaSfx("coin");
+      setBoostMsg(res.message);
+      loadWallData(activeTab, selectedTopic);
+      setTimeout(() => setBoostMsg(null), 4000);
+    } catch (err: unknown) {
+      setBoostMsg(
+        err instanceof Error ? err.message : "Could not claim daily reward"
+      );
+      setTimeout(() => setBoostMsg(null), 3500);
+    } finally {
+      setClaimingDaily(false);
+    }
   };
 
   const handleBoostMyProfile = async () => {
@@ -186,7 +230,24 @@ export function WallView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={claimingDaily}
+            onClick={handleDailyClaim}
+            title="Claim your daily Flame Coin streak bonus!"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-800 hover:bg-amber-100 transition"
+          >
+            <Gift className="h-3.5 w-3.5 text-[#FF5A36]" />
+            <span>
+              {claimingDaily
+                ? "..."
+                : lang === "ar"
+                ? "🎁 مكافأة اليوم"
+                : "🎁 Daily Claim (+🔥)"}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={handleSpinWheel}
@@ -328,9 +389,14 @@ export function WallView() {
               <Flame className="h-4 w-4 text-[#FF5A36] fill-[#FF5A36]" />
               <span>Top Creators This Week • Streak Leaderboard</span>
             </span>
-            <span className="text-[11px] font-bold text-slate-400">
-              Tap to Ask
-            </span>
+            <button
+              type="button"
+              onClick={() => setLeaderboardOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-[11px] font-extrabold text-[#FF5A36] hover:bg-orange-100 transition"
+            >
+              <Trophy className="h-3 w-3" />
+              <span>🏆 Full Leaderboard</span>
+            </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {creators.slice(0, 3).map((c, index) => (
@@ -377,48 +443,77 @@ export function WallView() {
         </section>
       )}
 
-      {/* Feed Filter Switch (All | Voice | Following) */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-extrabold text-slate-900">
-          {t.latestAnswers}
-        </h2>
+      {/* Feed Filter Switch (All | Voice | Following) + Topic/Hashtag Pills */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-slate-900">
+            {t.latestAnswers}
+          </h2>
 
-        <div className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setActiveTab("discover")}
-            className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
-              activeTab === "discover"
-                ? "bg-[#FF5A36] text-white"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            {t.all}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("voice")}
-            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
-              activeTab === "voice"
-                ? "bg-[#FF5A36] text-white"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            <span>{t.voice}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("following")}
-            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
-              activeTab === "following"
-                ? "bg-[#FF5A36] text-white"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            <span>{t.following}</span>
-          </button>
+          <div className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setActiveTab("discover")}
+              className={`rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                activeTab === "discover"
+                  ? "bg-[#FF5A36] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {t.all}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("voice")}
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                activeTab === "voice"
+                  ? "bg-[#FF5A36] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>{t.voice}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("following")}
+              className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                activeTab === "following"
+                  ? "bg-[#FF5A36] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>{t.following}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Clickable Hashtag / Topic Filter Bar */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {(
+            [
+              { id: "all", label: "✨ All Topics" },
+              { id: "general", label: "#general" },
+              { id: "hot_takes", label: "🔥 #hot_takes" },
+              { id: "late_night", label: "🌙 #late_night" },
+              { id: "tech_career", label: "🚀 #tech_career" },
+            ] as const
+          ).map((topic) => (
+            <button
+              key={topic.id}
+              type="button"
+              onClick={() => setSelectedTopic(topic.id)}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap transition ${
+                selectedTopic === topic.id
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36]"
+              }`}
+            >
+              <Hash className="h-3 w-3 opacity-70" />
+              <span>{topic.label.replace(/^#/, "")}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -439,6 +534,7 @@ export function WallView() {
               key={item.answer_id}
               item={item}
               onOpenStoryModal={(card) => setStoryCardItem(card)}
+              onTopicSelect={(tag) => setSelectedTopic(tag)}
             />
           ))}
         </div>
@@ -528,6 +624,81 @@ export function WallView() {
         card={storyCardItem}
         onClose={() => setStoryCardItem(null)}
       />
+
+      {/* Full Explore & Streak Leaderboard Modal */}
+      {leaderboardOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-5 w-5 text-[#FF5A36]" />
+                <div>
+                  <h3 className="text-base font-black text-slate-900">
+                    🏆 Voxa Creator Leaderboard
+                  </h3>
+                  <p className="text-[11px] font-semibold text-slate-400">
+                    Ranked by VIP Boost, Daily Streak & Flame Coins
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLeaderboardOpen(false)}
+                className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="my-4 max-h-96 space-y-2.5 overflow-y-auto pr-1">
+              {creators.map((c, idx) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 hover:border-[#FF5A36] hover:bg-white transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-black text-white">
+                      {idx + 1}
+                    </span>
+                    <img
+                      src={
+                        voxaApi.resolveMediaUrl(c.avatar_url) ||
+                        `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`
+                      }
+                      alt={c.display_name}
+                      className="h-11 w-11 rounded-full border border-slate-200 object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="truncate text-xs font-extrabold text-slate-900">
+                          {c.display_name}
+                        </span>
+                        {c.is_boosted && (
+                          <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[9px] font-black text-[#FF5A36]">
+                            ⚡ VIP
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-bold text-[#FF5A36]">
+                        @{c.username} • 🔥 {c.streak_days || 3}d •{" "}
+                        {c.coins_balance || 150} Coins
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    href={`/u/${c.username}`}
+                    onClick={() => setLeaderboardOpen(false)}
+                    className="shrink-0 rounded-full bg-[#FF5A36] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-2xs hover:bg-[#e94d2b]"
+                  >
+                    Ask →
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

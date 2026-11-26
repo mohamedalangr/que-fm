@@ -27,6 +27,7 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 import {
+  CreatorAnalyticsResponse,
   createVoxaClient,
   QACardItem,
   QuestionInboxItem,
@@ -129,13 +130,17 @@ export default function VoxaMobileApp() {
   const [feedTab, setFeedTab] = useState<"discover" | "voice" | "following">(
     "discover"
   );
+  const [selectedTopic, setSelectedTopic] = useState<string>("all");
   const [inbox, setInbox] = useState<QuestionInboxItem[]>([]);
   const [inboxFilter, setInboxFilter] = useState<
-    "all" | "friend" | "shoutout" | "personal" | "blocked"
+    "all" | "vip" | "friend" | "shoutout" | "personal" | "blocked"
   >("all");
   const [myAnswers, setMyAnswers] = useState<QACardItem[]>([]);
   const [profileSort, setProfileSort] = useState<"latest" | "top">("latest");
   const [loading, setLoading] = useState(false);
+  const [analyticsData, setAnalyticsData] =
+    useState<CreatorAnalyticsResponse | null>(null);
+  const [insightsModalOpen, setInsightsModalOpen] = useState(false);
 
   // Inbox Reply & 15s Voice Recorder State
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -182,6 +187,7 @@ export default function VoxaMobileApp() {
   const [pollOptA, setPollOptA] = useState("Coffee ☕");
   const [pollOptB, setPollOptB] = useState("Matcha 🍵");
   const [askAnon, setAskAnon] = useState(true);
+  const [askSuperVip, setAskSuperVip] = useState(false);
 
   // Anonymous Thread Reply State
   const [openThreadAnswerId, setOpenThreadAnswerId] = useState<string | null>(
@@ -223,7 +229,10 @@ export default function VoxaMobileApp() {
       const [cList, tqList, fList, iList, uAnswers] = await Promise.all([
         authed.listCreators(),
         authed.getTopQuestions(),
-        authed.getFeed(currentFeedTab),
+        authed.getFeed(
+          currentFeedTab,
+          selectedTopic !== "all" ? selectedTopic : undefined
+        ),
         authed.getInbox(statusParam, modeParam),
         authed.getUserAnswers(userObj.username, currentProfileSort, "all"),
       ]);
@@ -244,7 +253,7 @@ export default function VoxaMobileApp() {
     if (token && currentUser && screenMode === "app") {
       loadAppContent(token, currentUser, feedTab, inboxFilter, profileSort);
     }
-  }, [feedTab, inboxFilter, profileSort]);
+  }, [feedTab, inboxFilter, profileSort, selectedTopic]);
 
   // 15s Voice Recorder Timer
   useEffect(() => {
@@ -391,10 +400,12 @@ export default function VoxaMobileApp() {
         body: bodyText,
         is_anonymous: askAnon,
         question_mode: askMode,
+        is_super_ask: askSuperVip,
         poll_option_a: askMode === "versus" ? pollOptA : undefined,
         poll_option_b: askMode === "versus" ? pollOptB : undefined,
       });
       setAskBody("");
+      setAskSuperVip(false);
       setAskModalOpen(false);
       Alert.alert("Sent!", res.message);
       if (token) await loadAppContent(token, currentUser);
@@ -848,12 +859,27 @@ export default function VoxaMobileApp() {
             </Text>
           </TouchableOpacity>
 
-          <View style={styles.streakPill}>
+          <TouchableOpacity
+            onPress={async () => {
+              try {
+                const res = await client.claimDailyFlameReward();
+                const me = await client.getMe();
+                setCurrentUser(me);
+                Alert.alert("Daily Flame Reward 🔥", res.message);
+              } catch (e: unknown) {
+                Alert.alert(
+                  "Daily Claim",
+                  e instanceof Error ? e.message : "Try again tomorrow!"
+                );
+              }
+            }}
+            style={styles.streakPill}
+          >
             <Text style={styles.streakText}>
-              🔥 {currentUser?.streak_days || 3}d •{" "}
+              🎁 🔥 {currentUser?.streak_days || 3}d •{" "}
               {currentUser?.coins_balance || 150}
             </Text>
-          </View>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -992,6 +1018,42 @@ export default function VoxaMobileApp() {
             ))}
           </View>
 
+          {/* Topic / Hashtag Filter Pills */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginBottom: 12 }}
+          >
+            {(
+              [
+                { id: "all", label: "✨ All Topics" },
+                { id: "general", label: "#general" },
+                { id: "hot_takes", label: "🔥 #hot_takes" },
+                { id: "late_night", label: "🌙 #late_night" },
+                { id: "tech_career", label: "🚀 #tech_career" },
+              ] as const
+            ).map((tp) => (
+              <TouchableOpacity
+                key={tp.id}
+                onPress={() => setSelectedTopic(tp.id)}
+                style={[
+                  styles.switchChip,
+                  { marginRight: 6 },
+                  selectedTopic === tp.id && styles.switchChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.switchChipText,
+                    selectedTopic === tp.id && styles.switchChipTextActive,
+                  ]}
+                >
+                  {tp.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
           {feed.map(renderQACard)}
         </Animated.ScrollView>
       ) : activeTab === "inbox" ? (
@@ -1027,6 +1089,7 @@ export default function VoxaMobileApp() {
             {(
               [
                 { id: "all", label: "All" },
+                { id: "vip", label: "👑 VIP Super" },
                 { id: "friend", label: "👋 Questions" },
                 { id: "shoutout", label: "💬 Shoutouts" },
                 { id: "personal", label: "❓ Personal" },
@@ -1182,12 +1245,28 @@ export default function VoxaMobileApp() {
                   @{currentUser?.username} • ● Online
                 </Text>
               </View>
-              <TouchableOpacity
-                onPress={() => setQrModalOpen(true)}
-                style={styles.switchChip}
-              >
-                <Text style={styles.switchChipText}>{t.qrCode}</Text>
-              </TouchableOpacity>
+              <View style={styles.rowGap}>
+                <TouchableOpacity
+                  onPress={async () => {
+                    try {
+                      const stats = await client.getCreatorAnalytics();
+                      setAnalyticsData(stats);
+                      setInsightsModalOpen(true);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  style={styles.switchChip}
+                >
+                  <Text style={styles.switchChipText}>📊 Insights</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setQrModalOpen(true)}
+                  style={styles.switchChip}
+                >
+                  <Text style={styles.switchChipText}>{t.qrCode}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
             <Text style={styles.answerText}>{currentUser?.bio}</Text>
 
@@ -1386,14 +1465,33 @@ export default function VoxaMobileApp() {
             )}
 
             <View style={styles.actionRow}>
-              <TouchableOpacity
-                onPress={() => setAskAnon(!askAnon)}
-                style={styles.switchChip}
-              >
-                <Text style={styles.switchChipText}>
-                  {askAnon ? "🕵️ Anonym" : "Public"}
-                </Text>
-              </TouchableOpacity>
+              <View style={styles.rowGap}>
+                <TouchableOpacity
+                  onPress={() => setAskAnon(!askAnon)}
+                  style={styles.switchChip}
+                >
+                  <Text style={styles.switchChipText}>
+                    {askAnon ? "🕵️ Anonym" : "Public"}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setAskSuperVip(!askSuperVip)}
+                  style={[
+                    styles.switchChip,
+                    askSuperVip && styles.switchChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.switchChipText,
+                      askSuperVip && styles.switchChipTextActive,
+                    ]}
+                  >
+                    👑 VIP (25 🔥)
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
               <TouchableOpacity
                 onPress={handleSendQuestionFromModal}
@@ -1421,6 +1519,47 @@ export default function VoxaMobileApp() {
               style={styles.coralPillBtn}
             >
               <Text style={styles.coralPillBtnText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Creator Analytics & Insights Modal */}
+      <Modal visible={insightsModalOpen} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.pageHeading}>
+              📊 Creator Insights (@{currentUser?.username})
+            </Text>
+            {analyticsData && (
+              <View style={{ marginVertical: 12, gap: 6 }}>
+                <Text style={styles.answerText}>
+                  👁️ Profile Views: {analyticsData.profile_views}
+                </Text>
+                <Text style={styles.answerText}>
+                  ✅ Response Rate: {analyticsData.response_rate_percent}% (
+                  {analyticsData.answered_count}/
+                  {analyticsData.total_questions_received})
+                </Text>
+                <Text style={styles.answerText}>
+                  ❤️ Total Likes & Reacts: {analyticsData.total_likes_count}
+                </Text>
+                <Text style={styles.answerText}>
+                  👑 VIP Super Asks: {analyticsData.super_asks_received}
+                </Text>
+                <Text style={styles.answerText}>
+                  🎙️ Voice Replies: {analyticsData.voice_answers_count} • 🛡️ Bots
+                  Blocked: {analyticsData.blocked_spam_count}
+                </Text>
+              </View>
+            )}
+            <TouchableOpacity
+              onPress={() => setInsightsModalOpen(false)}
+              style={styles.coralPillBtn}
+            >
+              <Text style={[styles.coralPillBtnText, { textAlign: "center" }]}>
+                Done
+              </Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import { QuestionMode } from "@voxa/shared";
-import { Send, Shuffle, Users, X } from "lucide-react";
+import { Crown, Send, Shuffle, Users, X } from "lucide-react";
 import { voxaApi } from "@/lib/api";
+import { playVoxaSfx } from "@/lib/sfx";
 import { IncognitoAvatar } from "./IncognitoAvatar";
 
 interface AskComposerModalProps {
@@ -39,6 +40,7 @@ export function AskComposerModal({
   const [pollOptionA, setPollOptionA] = useState("Coffee ☕");
   const [pollOptionB, setPollOptionB] = useState("Matcha 🍵");
   const [isAnonymous, setIsAnonymous] = useState(true);
+  const [isSuperAsk, setIsSuperAsk] = useState(false);
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -60,11 +62,14 @@ export function AskComposerModal({
         body: finalBody,
         is_anonymous: isAnonymous,
         question_mode: mode,
+        is_super_ask: isSuperAsk,
         poll_option_a: mode === "versus" ? pollOptionA.trim() : undefined,
         poll_option_b: mode === "versus" ? pollOptionB.trim() : undefined,
       });
+      playVoxaSfx(isSuperAsk ? "coin" : "success");
       setFeedback(res.message);
       setBody("");
+      setIsSuperAsk(false);
       if (onSentSuccess) onSentSuccess();
       setTimeout(() => {
         setFeedback(null);
@@ -242,6 +247,37 @@ export function AskComposerModal({
               </button>
             ))}
           </div>
+
+          {/* Enhancement 2: VIP Super Ask Toggle (25 🔥 Coins) */}
+          <button
+            type="button"
+            onClick={() => setIsSuperAsk(!isSuperAsk)}
+            className={`mb-3 flex w-full items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs font-extrabold transition ${
+              isSuperAsk
+                ? "border-amber-400 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 text-slate-900 shadow-xs"
+                : "border-slate-200 bg-slate-50/70 text-slate-600 hover:border-amber-300"
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Crown
+                className={`h-4 w-4 ${
+                  isSuperAsk
+                    ? "text-amber-500 fill-amber-400"
+                    : "text-slate-400"
+                }`}
+              />
+              <span>👑 VIP Super Ask (Pins to Top of Inbox)</span>
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                isSuperAsk
+                  ? "bg-[#FF5A36] text-white"
+                  : "bg-slate-200/80 text-slate-700"
+              }`}
+            >
+              25 🔥 Coins
+            </span>
+          </button>
 
           {feedback && (
             <div className="mb-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700">

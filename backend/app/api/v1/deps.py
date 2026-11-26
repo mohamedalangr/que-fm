@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import Depends, HTTPException, status
@@ -136,6 +137,10 @@ def build_user_public_profile(
         ama_topic = "🌙 Late Night Design & Music AMA — Ask anything!"
 
     is_boosted = bool(getattr(user, "is_boosted", False))
+    profile_views = int(getattr(user, "profile_views", 42) or 42)
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    last_claim = getattr(user, "last_daily_claim", None)
+    daily_claim_available = last_claim != today_str
 
     # Compute Collectible Achievement Badges based on real creator milestones
     badges: list[str] = ["🛡️ Zero-Bot Verified"]
@@ -172,6 +177,8 @@ def build_user_public_profile(
         streak_days=streak,
         ama_topic=ama_topic,
         is_boosted=is_boosted,
+        profile_views=profile_views,
+        daily_claim_available=daily_claim_available,
         badges=badges,
         followers_count=int(followers_count),
         following_count=int(following_count),
@@ -242,6 +249,7 @@ def build_qa_card_item(db: Session, answer: Answer) -> QACardItem:
         question_id=question.id,
         question_body=question.body,
         question_mode=q_mode,  # type: ignore[arg-type]
+        is_super_ask=bool(getattr(question, "is_super_ask", False)),
         poll_option_a=opt_a,
         poll_option_b=opt_b,
         poll_votes_a=votes_a if opt_a else 0,

@@ -156,6 +156,8 @@ export interface UserPublicProfile {
   streak_days?: number;
   ama_topic?: string | null;
   is_boosted?: boolean;
+  profile_views?: number;
+  daily_claim_available?: boolean;
   badges?: string[];
   followers_count: number;
   following_count: number;
@@ -183,6 +185,7 @@ export interface QuestionCreateRequest {
   body: string;
   is_anonymous?: boolean;
   question_mode?: QuestionMode;
+  is_super_ask?: boolean;
   poll_option_a?: string;
   poll_option_b?: string;
   prompt_tag?: string;
@@ -197,6 +200,7 @@ export interface QuestionSubmittedResponse {
   vibe_shield_passed: boolean;
   vibe_label: string;
   toxicity_score: number;
+  is_super_ask?: boolean;
   shoutout_recipients_count?: number;
   message: string;
   created_at: string;
@@ -207,6 +211,7 @@ export interface QuestionInboxItem {
   recipient_id: string;
   is_anonymous: boolean;
   question_mode?: QuestionMode;
+  is_super_ask?: boolean;
   poll_option_a?: string | null;
   poll_option_b?: string | null;
   sender?: SenderPreview | null;
@@ -260,6 +265,7 @@ export interface QACardItem {
   question_id: string;
   question_body: string;
   question_mode?: QuestionMode;
+  is_super_ask?: boolean;
   poll_option_a?: string | null;
   poll_option_b?: string | null;
   poll_votes_a?: number;
@@ -301,6 +307,32 @@ export interface NotificationActivityItem {
   subtitle: string;
   link: string;
   created_at: string;
+}
+
+export interface DailyClaimResponse {
+  claimed: boolean;
+  reward_coins: number;
+  coins_balance: number;
+  streak_days: number;
+  message: string;
+}
+
+export interface CreatorAnalyticsResponse {
+  profile_views: number;
+  total_questions_received: number;
+  answered_count: number;
+  pending_count: number;
+  blocked_spam_count: number;
+  response_rate_percent: number;
+  total_likes_count: number;
+  voice_answers_count: number;
+  secret_answers_count: number;
+  super_asks_received: number;
+  coins_balance: number;
+  streak_days: number;
+  reactions_breakdown: Record<string, number>;
+  top_answer_question?: string | null;
+  top_answer_likes: number;
 }
 
 export interface VoxaClientOptions {
@@ -376,9 +408,10 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     getTopQuestions(): Promise<TopQuestionCard[]> {
       return request<TopQuestionCard[]>('/top-questions');
     },
-    getFeed(tab: 'discover' | 'voice' | 'following' = 'discover', promptTag?: string): Promise<QACardItem[]> {
+    getFeed(tab: 'discover' | 'voice' | 'following' = 'discover', promptTag?: string, searchQuery?: string): Promise<QACardItem[]> {
       const params = new URLSearchParams({ tab });
       if (promptTag && promptTag !== 'all') params.set('prompt_tag', promptTag);
+      if (searchQuery && searchQuery.trim()) params.set('q', searchQuery.trim());
       return request<QACardItem[]>(`/feed?${params.toString()}`);
     },
     login(username_or_email: string, password: string): Promise<AuthTokenResponse> {
@@ -436,6 +469,14 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       return request<UserPublicProfile>('/users/me/boost', {
         method: 'POST',
       });
+    },
+    claimDailyFlameReward(): Promise<DailyClaimResponse> {
+      return request<DailyClaimResponse>('/users/me/daily-claim', {
+        method: 'POST',
+      });
+    },
+    getCreatorAnalytics(): Promise<CreatorAnalyticsResponse> {
+      return request<CreatorAnalyticsResponse>('/users/me/analytics');
     },
     toggleFollow(username: string): Promise<{ following: boolean; username: string }> {
       return request<{ following: boolean; username: string }>(

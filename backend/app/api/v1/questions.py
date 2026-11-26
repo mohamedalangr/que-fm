@@ -144,15 +144,28 @@ async def submit_question(
             opt_b = re.split(r"[\—\-\?\!]", parts[1])[0].strip(" ?\"'")[:45]
             q_mode = "versus"
 
+    is_super_ask = bool(getattr(payload, "is_super_ask", False))
+    if is_super_ask and vibe_eval.allowed:
+        super_cost = 25
+        if current_user is not None:
+            asker_bal = int(getattr(current_user, "coins_balance", 150) or 150)
+            if asker_bal < super_cost:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"You need {super_cost} 🔥 Flame Coins to send a VIP Super Ask.",
+                )
+            current_user.coins_balance = asker_bal - super_cost
+
     question = Question(
         recipient_id=recipient.id,
         sender_id=current_user.id if current_user else None,
         is_anonymous=is_anon,
         question_mode=q_mode,
+        is_super_ask=is_super_ask,
         poll_option_a=opt_a,
         poll_option_b=opt_b,
         sender_fingerprint=fingerprint,
-        sender_hint=hint,
+        sender_hint=f"👑 VIP Super Ask • {hint}" if is_super_ask else hint,
         prompt_tag=payload.prompt_tag or "general",
         body=payload.body,
         toxicity_score=vibe_eval.toxicity_score,
@@ -203,7 +216,9 @@ async def submit_question(
     db.refresh(question)
 
     msg = (
-        f"👋 Shoutout broadcasted to {shoutout_count} active people nearby!"
+        f"👑 VIP Super Ask pinned to the top of @{recipient.username}'s inbox!"
+        if (is_super_ask and vibe_eval.allowed)
+        else f"👋 Shoutout broadcasted to {shoutout_count} active people nearby!"
         if (q_mode == "shoutout" and vibe_eval.allowed and shoutout_count > 1)
         else f"Delivered to @{recipient.username}'s inbox!"
         if vibe_eval.allowed
@@ -217,6 +232,7 @@ async def submit_question(
         vibe_shield_passed=vibe_eval.allowed,
         vibe_label=vibe_eval.vibe_label,
         toxicity_score=vibe_eval.toxicity_score,
+        is_super_ask=is_super_ask,
         shoutout_recipients_count=shoutout_count,
         message=msg,
         created_at=question.created_at,
@@ -241,10 +257,12 @@ async def get_my_inbox(
     if mode_filter and mode_filter != "all":
         if mode_filter == "personal":
             stmt = stmt.where(Question.is_anonymous.is_(False))
+        elif mode_filter == "vip":
+            stmt = stmt.where(Question.is_super_ask.is_(True))
         else:
             stmt = stmt.where(Question.question_mode == mode_filter)
 
-    stmt = stmt.order_by(Question.created_at.desc())
+    stmt = stmt.order_by(Question.is_super_ask.desc(), Question.created_at.desc())
     questions = db.execute(stmt).scalars().all()
 
     items: list[QuestionInboxItem] = []
@@ -274,6 +292,7 @@ async def get_my_inbox(
                 recipient_id=q.recipient_id,
                 is_anonymous=q.is_anonymous,
                 question_mode=(getattr(q, "question_mode", "friend") or "friend"),  # type: ignore[arg-type]
+                is_super_ask=bool(getattr(q, "is_super_ask", False)),
                 poll_option_a=opt_a,
                 poll_option_b=opt_b,
                 sender=sender_preview,
