@@ -94,7 +94,7 @@ export default function StandaloneLandingPage() {
       </header>
 
       {/* Center Standalone Hero Section */}
-      <div className="my-auto py-12 sm:py-16 text-center max-w-2xl mx-auto space-y-6">
+      <div className="my-auto py-12 sm:py-16 text-center max-w-2xl mx-auto space-y-6 animate-voxa-fade-up">
         <div className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-4 py-1.5 text-xs font-extrabold text-[#FF5A36]">
           <Sparkles className="h-3.5 w-3.5" />
           <span>{t.landingBadge}</span>

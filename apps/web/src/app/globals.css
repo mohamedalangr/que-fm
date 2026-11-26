@@ -11,6 +11,115 @@ body {
   color: #0f172a;
   min-height: 100vh;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Professional Spring & Micro-Interaction Keyframes */
+@keyframes voxaFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes voxaPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.015) translateY(-1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes voxaSlideInStart {
+  0% {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes voxaFloatUp {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-22px) scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-42px) scale(0.95);
+  }
+}
+
+@keyframes voxaPulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 90, 54, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(255, 90, 54, 0);
+  }
+}
+
+.animate-voxa-fade-up {
+  animation: voxaFadeUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-voxa-pop {
+  animation: voxaPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-voxa-slide {
+  animation: voxaSlideInStart 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-voxa-float-emoji {
+  animation: voxaFloatUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-voxa-pulse-glow {
+  animation: voxaPulseGlow 2.4s infinite;
+}
+
+/* Tactile Card & Button Lift Utilities */
+.voxa-card-hover {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.22s ease;
+}
+.voxa-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.08),
+    0 4px 10px -4px rgba(15, 23, 42, 0.04);
+}
+
+.voxa-btn-spring {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.voxa-btn-spring:hover {
+  transform: translateY(-1px);
+}
+.voxa-btn-spring:active {
+  transform: scale(0.96);
 }
 
 /* Subtle clean scrollbars */

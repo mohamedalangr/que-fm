@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
+  LayoutAnimation,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   Share,
@@ -13,8 +16,16 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  UIManager,
   View,
 } from "react-native";
+
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 import {
   createVoxaClient,
   QACardItem,
@@ -130,10 +141,39 @@ export default function VoxaMobileApp() {
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [expandedClueId, setExpandedClueId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
+  const [isSecretReply, setIsSecretReply] = useState(false);
+  const [unlockedSecrets, setUnlockedSecrets] = useState<Record<string, boolean>>({});
+  const [wheelPrompt, setWheelPrompt] = useState<string | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [voiceDurationSec, setVoiceDurationSec] = useState(0);
   const [hasAttachedVoice, setHasAttachedVoice] = useState(false);
   const [publishing, setPublishing] = useState(false);
+
+  // Native Spring Entrance Animation Value
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(16)).current;
+
+  const triggerScreenSpring = () => {
+    fadeAnim.setValue(0);
+    slideAnim.setValue(16);
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 280,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        friction: 7,
+        tension: 65,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  useEffect(() => {
+    triggerScreenSpring();
+  }, [activeTab, screenMode]);
 
   // Floating '+' Ask Composer Modal State
   const [askModalOpen, setAskModalOpen] = useState(false);
@@ -319,8 +359,10 @@ export default function VoxaMobileApp() {
           ? Math.max(3, voiceDurationSec)
           : null,
         card_theme: "sunset-glow",
+        is_secret: isSecretReply,
       });
       setReplyText("");
+      setIsSecretReply(false);
       setHasAttachedVoice(false);
       setVoiceDurationSec(0);
       setReplyingToId(null);
@@ -666,15 +708,48 @@ export default function VoxaMobileApp() {
         )}
 
         <View style={styles.answerSection}>
-          {item.text_body && (
-            <Text style={styles.answerText}>{item.text_body}</Text>
-          )}
-          {item.audio_url && (
-            <View style={styles.voiceBadge}>
-              <Text style={styles.voiceBadgeText}>
-                ▶ 15s Voice Note ({item.audio_duration_sec || 7}s)
+          {item.is_secret && !unlockedSecrets[item.answer_id] ? (
+            <TouchableOpacity
+              onPress={async () => {
+                try {
+                  await client.unlockSecretAnswer(item.answer_id);
+                  LayoutAnimation.configureNext(
+                    LayoutAnimation.Presets.easeInEaseOut
+                  );
+                  setUnlockedSecrets((prev) => ({
+                    ...prev,
+                    [item.answer_id]: true,
+                  }));
+                } catch (e: unknown) {
+                  Alert.alert(
+                    "Flame Coins",
+                    e instanceof Error ? e.message : "Need 50 🔥 Coins"
+                  );
+                }
+              }}
+              style={styles.secretGateBox}
+            >
+              <Text style={styles.secretGateTitle}>
+                🙈 Secret Answer by @{item.author.username}
               </Text>
-            </View>
+              <Text style={styles.secretGateBtn}>
+                Tap to Unlock (50 🔥 Flame Coins)
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <>
+              {item.text_body && (
+                <Text style={styles.answerText}>{item.text_body}</Text>
+              )}
+              {item.audio_url && (
+                <View style={styles.voiceBadge}>
+                  <Text style={styles.voiceBadgeText}>
+                    ▶ 15s Voice Note ({item.audio_duration_sec || 7}s) • 🎙️
+                    Normal / 🕵️ Deep FX
+                  </Text>
+                </View>
+              )}
+            </>
           )}
         </View>
 
@@ -787,8 +862,70 @@ export default function VoxaMobileApp() {
           <ActivityIndicator size="large" color="#FF5A36" />
         </View>
       ) : activeTab === "wall" ? (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.pageHeading}>{t.topQuestions}</Text>
+        <Animated.ScrollView
+          style={{
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
+          }}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <View style={[styles.cardTop, { alignItems: "center", marginBottom: 10 }]}>
+            <Text style={styles.pageHeading}>{t.topQuestions}</Text>
+            <View style={styles.rowGap}>
+              <TouchableOpacity
+                onPress={() => {
+                  const list = [
+                    "🌶️ What is the biggest lie you ever told to get out of plans?",
+                    "🎙️ Record a 15s voice note doing your best movie trailer voice!",
+                    "🔥 What is something everyone pretends to like, but secretly hates?",
+                  ];
+                  LayoutAnimation.configureNext(
+                    LayoutAnimation.Presets.easeInEaseOut
+                  );
+                  setWheelPrompt(list[Math.floor(Math.random() * list.length)]);
+                }}
+                style={styles.coralPillBtn}
+              >
+                <Text style={styles.coralPillBtnText}>🎡 Spin Wheel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const up = await client.boostProfileWithCoins();
+                    setCurrentUser(up);
+                    Alert.alert(
+                      "Boosted!",
+                      `⚡ @${up.username} is now featured #1 on the Wall!`
+                    );
+                  } catch (e: unknown) {
+                    Alert.alert(
+                      "Flame Coins",
+                      e instanceof Error ? e.message : "Need 50 🔥"
+                    );
+                  }
+                }}
+                style={styles.switchChip}
+              >
+                <Text style={styles.switchChipText}>⚡ Boost (50 🔥)</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {wheelPrompt && (
+            <View style={[styles.card, { borderColor: "#FF5A36", borderWidth: 2 }]}>
+              <Text style={styles.coralTag}>🎡 Q&A WHEEL CHALLENGE (+25 🔥)</Text>
+              <Text style={styles.questionText}>{wheelPrompt}</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setAskBody(wheelPrompt);
+                  setAskModalOpen(true);
+                }}
+                style={styles.replyOpenBtn}
+              >
+                <Text style={styles.replyOpenBtnText}>Answer Challenge</Text>
+              </TouchableOpacity>
+            </View>
+          )}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -856,7 +993,7 @@ export default function VoxaMobileApp() {
           </View>
 
           {feed.map(renderQACard)}
-        </ScrollView>
+        </Animated.ScrollView>
       ) : activeTab === "inbox" ? (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={[styles.cardTop, { alignItems: "center", marginBottom: 10 }]}>
@@ -1620,6 +1757,23 @@ const styles = StyleSheet.create({
     borderLeftColor: "#FF5A36",
     paddingLeft: 12,
     marginBottom: 12,
+  },
+  secretGateBox: {
+    backgroundColor: "#0F172A",
+    padding: 14,
+    borderRadius: 16,
+    alignItems: "center",
+  },
+  secretGateTitle: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 6,
+  },
+  secretGateBtn: {
+    color: "#FF5A36",
+    fontSize: 12,
+    fontWeight: "900",
   },
   answerText: { color: "#334155", fontSize: 14, lineHeight: 20 },
   voiceBadge: {

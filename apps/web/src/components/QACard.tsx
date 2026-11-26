@@ -33,6 +33,7 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
     item.reactions || { heart: item.likes_count, laugh: 0, fire: 2, wow: 0 }
   );
   const [activeReaction, setActiveReaction] = useState<string | null>(null);
+  const [burstEmoji, setBurstEmoji] = useState<string | null>(null);
   const [isDeleted, setIsDeleted] = useState(false);
   const [reported, setReported] = useState(false);
 
@@ -58,9 +59,15 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
   const [replyAnon, setReplyAnon] = useState(true);
   const [sendingComment, setSendingComment] = useState(false);
 
+  const triggerBurst = (emojiChar: string) => {
+    setBurstEmoji(emojiChar);
+    setTimeout(() => setBurstEmoji(null), 750);
+  };
+
   const handleLike = async () => {
     setLikes((prev) => prev + 1);
     setHasLiked(true);
+    triggerBurst("❤️");
     try {
       const res = await voxaApi.likeAnswer(item.answer_id);
       setLikes(res.likes_count);
@@ -70,6 +77,8 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
   };
 
   const handleEmojiReact = async (reactionKey: "heart" | "laugh" | "fire" | "wow") => {
+    const emojiMap = { heart: "❤️", laugh: "😂", fire: "🔥", wow: "😮" };
+    triggerBurst(emojiMap[reactionKey]);
     setActiveReaction(reactionKey);
     setReactions((prev) => ({
       ...prev,
@@ -163,12 +172,19 @@ export function QACard({ item, onOpenStoryModal, onPinChange }: QACardProps) {
 
   return (
     <article
-      className={`rounded-2xl border bg-white p-5 shadow-sm transition hover:shadow-md ${
+      className={`relative animate-voxa-fade-up voxa-card-hover rounded-2xl border bg-white p-5 shadow-sm ${
         isPinned
           ? "border-[#FF5A36] ring-1 ring-[#FF5A36]/20"
           : "border-slate-200"
       }`}
     >
+      {/* Floating Emoji Burst Micro-Animation */}
+      {burstEmoji && (
+        <span className="pointer-events-none absolute bottom-12 left-8 z-30 text-2xl animate-voxa-float-emoji">
+          {burstEmoji}
+        </span>
+      )}
+
       {/* Feature 3: Pinned Answer Banner */}
       {isPinned && (
         <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-3 py-0.5 text-[11px] font-black text-[#FF5A36]">
