@@ -150,13 +150,13 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (drawerOpen) {
+    if (drawerOpen || navSearchOpen) {
       voxaApi
         .listCreators(searchQuery)
         .then(setCreators)
         .catch(() => {});
     }
-  }, [drawerOpen, searchQuery]);
+  }, [drawerOpen, navSearchOpen, searchQuery]);
 
   useEffect(() => {
     if (notifOpen && getStoredToken()) {
