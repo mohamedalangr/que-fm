@@ -16,6 +16,7 @@ _LOCAL_ANNOUNCEMENT: dict[str, Any] = {
 _LOCAL_AUDIT_LOGS: list[dict[str, Any]] = []
 _LOCAL_VERIFICATION_REQUESTS: dict[str, dict[str, Any]] = {}
 _LOCAL_SUPPORT_INQUIRIES: dict[str, dict[str, Any]] = {}
+_LOCAL_REPORTS: dict[str, dict[str, Any]] = {}
 
 
 def _rtdb_ref(path: str):
@@ -255,3 +256,49 @@ def reply_support_inquiry(
     else:
         _LOCAL_SUPPORT_INQUIRIES[code] = updated
     return updated
+
+
+def create_answer_report(
+    answer_id: str,
+    reporter_label: str,
+    reason: str = "Inappropriate content",
+) -> dict[str, Any]:
+    report_id = str(uuid.uuid4())
+    entry = {
+        "id": report_id,
+        "answer_id": answer_id,
+        "reporter": reporter_label[:60] or "anonymous",
+        "reason": reason.strip()[:240] or "Inappropriate content",
+        "status": "open",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref(f"content_reports/{report_id}").set(entry)
+    else:
+        _LOCAL_REPORTS[report_id] = entry
+    return entry
+
+
+def list_content_reports() -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref("content_reports").get()
+            if isinstance(raw, dict):
+                items = [v for v in raw.values() if isinstance(v, dict)]
+        except Exception:
+            items = []
+    else:
+        items = list(_LOCAL_REPORTS.values())
+    items.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+    return items
+
+
+def dismiss_content_report(report_id: str) -> bool:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            _rtdb_ref(f"content_reports/{report_id}").delete()
+            return True
+        except Exception:
+            return False
+    return _LOCAL_REPORTS.pop(report_id, None) is not None

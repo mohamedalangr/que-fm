@@ -79,7 +79,7 @@ export default function CtrlAdminPortalPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "users" | "verifications" | "inquiries" | "broadcast" | "moderation" | "audit"
+    "overview" | "users" | "verifications" | "inquiries" | "reports" | "broadcast" | "moderation" | "audit"
   >("overview");
   const [autoRefresh, setAutoRefresh] = useState(false);
 
@@ -123,6 +123,16 @@ export default function CtrlAdminPortalPage() {
     "all" | "open" | "replied" | "resolved"
   >("all");
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
+  const [contentReports, setContentReports] = useState<
+    Array<{
+      id: string;
+      answer_id: string;
+      reporter: string;
+      reason: string;
+      status: string;
+      created_at: string;
+    }>
+  >([]);
 
   // Broadcast & Announcement state
   const [bannerActive, setBannerActive] = useState(false);
@@ -147,7 +157,7 @@ export default function CtrlAdminPortalPage() {
   const loadControllerData = async (search = userSearch) => {
     const t0 = performance.now();
     try {
-      const [ov, an, us, mod, ann, logs, vReqs, inqList] = await Promise.all([
+      const [ov, an, us, mod, ann, logs, vReqs, inqList, repList] = await Promise.all([
         voxaApi.adminGetOverview(),
         voxaApi.adminGetAnalytics(),
         voxaApi.adminListUsers(search),
@@ -156,6 +166,7 @@ export default function CtrlAdminPortalPage() {
         voxaApi.adminGetAuditLogs(),
         voxaApi.getAdminVerificationRequests("all").catch(() => []),
         voxaApi.getAdminInquiries("all").catch(() => []),
+        voxaApi.getAdminReports().catch(() => []),
       ]);
       setApiLatencyMs(Math.round(performance.now() - t0));
       setOverview(ov);
@@ -168,6 +179,7 @@ export default function CtrlAdminPortalPage() {
       setAuditLogs(logs);
       setVerifRequests(vReqs);
       setInquiries(inqList);
+      setContentReports(repList);
     } catch {
       // ignore
     }
@@ -418,6 +430,31 @@ export default function CtrlAdminPortalPage() {
 
           <button
             type="button"
+            onClick={async () => {
+              try {
+                const data = await voxaApi.exportAdminBackup();
+                const blob = new Blob([JSON.stringify(data, null, 2)], {
+                  type: "application/json",
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `voxa-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast("Full Database JSON Backup downloaded ✓");
+              } catch {
+                showToast("Could not export backup");
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-200 hover:bg-emerald-500/30 transition"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>DB Backup</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportUsersCsv}
             className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20 transition"
           >
@@ -482,6 +519,10 @@ export default function CtrlAdminPortalPage() {
             {
               id: "inquiries",
               label: `📩 Inquiries (${inquiries.filter((i) => i.status === "open").length})`,
+            },
+            {
+              id: "reports",
+              label: `🚩 Reports (${contentReports.length})`,
             },
             { id: "broadcast", label: "📢 Broadcasts & Banner" },
             { id: "moderation", label: `🛡️ Moderation (${blockedQs.length})` },
@@ -1319,6 +1360,60 @@ export default function CtrlAdminPortalPage() {
                       className="rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#e94d2b] transition"
                     >
                       Send Reply ✓
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* REPORTED CONTENT TAB */}
+      {activeTab === "reports" && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+          <h2 className="text-sm font-black text-slate-900">
+            🚩 User-Reported Q&amp;A Content ({contentReports.length})
+          </h2>
+          {contentReports.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs font-bold text-slate-400">
+              Clean! No reported content in the queue.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {contentReports.map((rep) => (
+                <div
+                  key={rep.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="font-black text-slate-900">
+                      Answer ID: <span className="font-mono">{rep.answer_id}</span>
+                    </div>
+                    <div className="text-slate-600">
+                      Reason: <strong>{rep.reason}</strong> • Reported by{" "}
+                      <span className="text-[#FF5A36] font-bold">{rep.reporter}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`/q/${rep.answer_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-full border border-slate-200 bg-white px-3 py-1.5 font-extrabold text-slate-700 hover:border-[#FF5A36]"
+                    >
+                      View Q&amp;A ↗
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await voxaApi.dismissAdminReport(rep.id);
+                        showToast("Report dismissed");
+                        loadControllerData();
+                      }}
+                      className="rounded-full bg-slate-200 px-3 py-1.5 font-extrabold text-slate-700 hover:bg-slate-300"
+                    >
+                      Dismiss
                     </button>
                   </div>
                 </div>

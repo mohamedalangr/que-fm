@@ -857,5 +857,31 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify({ reply, status }),
       });
     },
+    reportAnswer(answerId: string, reason = 'Inappropriate content', reporter = 'user'): Promise<{ reported: boolean }> {
+      return request(`/admin/reports/answers/${encodeURIComponent(answerId)}`, {
+        method: 'POST',
+        body: JSON.stringify({ reason, reporter }),
+      });
+    },
+    getAdminReports(): Promise<
+      Array<{
+        id: string;
+        answer_id: string;
+        reporter: string;
+        reason: string;
+        status: string;
+        created_at: string;
+      }>
+    > {
+      return request('/admin/reports');
+    },
+    dismissAdminReport(reportId: string): Promise<{ dismissed: boolean }> {
+      return request(`/admin/reports/${encodeURIComponent(reportId)}`, {
+        method: 'DELETE',
+      });
+    },
+    exportAdminBackup(): Promise<Record<string, unknown>> {
+      return request('/admin/backup');
+    },
   };
 }

@@ -622,6 +622,9 @@ export function QACard({
                       onClick={() => {
                         setReported(true);
                         setMenuOpen(false);
+                        voxaApi
+                          .reportAnswer(item.answer_id, "Reported from Q&A card", "web_user")
+                          .catch(() => {});
                       }}
                       className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-amber-600 hover:bg-amber-50 transition"
                     >

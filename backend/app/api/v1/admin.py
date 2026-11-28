@@ -707,3 +707,92 @@ async def reply_admin_inquiry(
         payload.reply.strip()[:80],
     )
     return {"replied": True, "inquiry": updated}
+
+
+class ContentReportPayload(BaseModel):
+    reason: str = Field(default="Inappropriate content", max_length=240)
+    reporter: str = Field(default="user", max_length=60)
+
+
+@router.post("/reports/answers/{answer_id}")
+async def report_answer_content(
+    answer_id: str,
+    payload: ContentReportPayload,
+) -> dict:
+    report = admin_ops_store.create_answer_report(
+        answer_id=answer_id,
+        reporter_label=payload.reporter,
+        reason=payload.reason,
+    )
+    return {"reported": True, "report": report}
+
+
+@router.get("/reports")
+async def get_admin_reports(
+    admin: User = Depends(require_admin),
+) -> list[dict]:
+    return admin_ops_store.list_content_reports()
+
+
+@router.delete("/reports/{report_id}")
+async def dismiss_admin_report(
+    report_id: str,
+    admin: User = Depends(require_admin),
+) -> dict:
+    admin_ops_store.dismiss_content_report(report_id)
+    admin_ops_store.record_audit_log(admin.username, "dismiss_report", report_id, "Report dismissed")
+    return {"dismissed": True}
+
+
+@router.get("/backup")
+async def export_admin_backup(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    users_count = 0
+    users_dump: list[dict] = []
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        all_users = firebase_user_store.list_users()
+        users_count = len(all_users)
+        users_dump = [
+            {
+                "id": u.id,
+                "username": u.username,
+                "display_name": u.display_name,
+                "email": u.email,
+                "coins_balance": u.coins_balance,
+                "streak_days": u.streak_days,
+                "is_verified": u.is_verified,
+                "is_admin": u.is_admin,
+                "is_suspended": u.is_suspended,
+            }
+            for u in all_users
+        ]
+    else:
+        all_sql = db.execute(select(User)).scalars().all()
+        users_count = len(all_sql)
+        users_dump = [
+            {
+                "id": u.id,
+                "username": u.username,
+                "display_name": u.display_name,
+                "email": u.email,
+                "coins_balance": u.coins_balance,
+                "is_verified": getattr(u, "is_verified", False),
+                "is_admin": u.is_admin,
+                "is_suspended": u.is_suspended,
+            }
+            for u in all_sql
+        ]
+
+    admin_ops_store.record_audit_log(admin.username, "export_backup", f"{users_count} users", "Full JSON backup")
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "exported_by": admin.username,
+        "users_count": users_count,
+        "users": users_dump,
+        "verification_requests": admin_ops_store.list_verification_requests("all"),
+        "support_inquiries": admin_ops_store.list_support_inquiries("all"),
+        "content_reports": admin_ops_store.list_content_reports(),
+        "audit_logs": admin_ops_store.list_audit_logs(limit=100),
+    }

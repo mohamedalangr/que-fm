@@ -1340,8 +1340,19 @@ export default function VoxaMobileApp() {
                   buttons.push({
                     text: "🚩 Report Answer",
                     style: "destructive",
-                    onPress: () =>
-                      Alert.alert("Reported", "Thank you — our moderation team will review this."),
+                    onPress: () => {
+                      client
+                        .reportAnswer(
+                          item.answer_id,
+                          "Reported from Mobile app",
+                          currentUser?.username || "mobile_user"
+                        )
+                        .catch(() => {});
+                      Alert.alert(
+                        "Reported",
+                        "Thank you — our moderation team will review this."
+                      );
+                    },
                   });
                 }
                 buttons.push({ text: "Cancel", style: "cancel" });
