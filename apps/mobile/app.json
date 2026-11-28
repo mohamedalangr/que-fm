@@ -13,12 +13,18 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.voxa.mobile",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Voxa needs microphone access so you can record 15-second voice replies."
+        "NSMicrophoneUsageDescription": "Voxa needs microphone access so you can record 15-second voice replies.",
+        "NSCameraUsageDescription": "Voxa needs camera access so you can take profile and cover photos.",
+        "NSPhotoLibraryUsageDescription": "Voxa needs photo library access so you can upload profile and cover photos."
       }
     },
     "android": {
       "package": "app.voxa.mobile",
-      "permissions": ["RECORD_AUDIO"]
+      "permissions": [
+        "RECORD_AUDIO",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
     }
   }
 }
