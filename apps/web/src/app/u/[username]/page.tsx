@@ -386,9 +386,14 @@ export default function PublicProfileAskPage() {
 
               <div className="text-white">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[9px] font-black text-white">
-                    ✓
-                  </span>
+                  {profile.is_verified && (
+                    <span
+                      title="Verified Creator"
+                      className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[9px] font-black text-white shadow-xs"
+                    >
+                      ✓
+                    </span>
+                  )}
                   <span>@{profile.username}</span>
                 </div>
 

@@ -563,9 +563,11 @@ export function Navbar() {
                           alt={c.display_name}
                           className="h-14 w-14 rounded-full border border-slate-200 object-cover group-hover:border-[#FF5A36] transition"
                         />
-                        <span className="absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[8px] font-bold text-white ring-2 ring-white">
-                          ✓
-                        </span>
+                        {c.is_verified && (
+                          <span className="absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[8px] font-bold text-white ring-2 ring-white">
+                            ✓
+                          </span>
+                        )}
                       </div>
                       <span className="mt-1.5 truncate w-full text-[11px] font-bold text-slate-700 group-hover:text-[#FF5A36]">
                         {c.display_name.split(" ")[0]}

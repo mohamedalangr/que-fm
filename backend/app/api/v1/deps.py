@@ -241,7 +241,9 @@ def build_firebase_user_public_profile(
     streak = int(getattr(user, "streak_days", 3) or 3)
     is_boosted = bool(getattr(user, "is_boosted", False))
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    badges = ["🛡️ Zero-Bot Verified"]
+    badges = ["🛡️ Zero-Bot Protected"]
+    if bool(getattr(user, "is_verified", False)):
+        badges.insert(0, "✓ Verified Creator")
     if int(user.voice_answers_count) >= 1:
         badges.append("🎙️ Voice Pioneer")
     if streak >= 3:
