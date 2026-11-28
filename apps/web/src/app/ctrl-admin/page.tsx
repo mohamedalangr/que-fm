@@ -79,7 +79,7 @@ export default function CtrlAdminPortalPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "users" | "broadcast" | "moderation" | "audit"
+    "overview" | "users" | "verifications" | "broadcast" | "moderation" | "audit"
   >("overview");
   const [autoRefresh, setAutoRefresh] = useState(false);
 
@@ -90,6 +90,20 @@ export default function CtrlAdminPortalPage() {
   const [blockedQs, setBlockedQs] = useState<AdminModerationQuestionItem[]>([]);
   const [recentAnswers, setRecentAnswers] = useState<QACardItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [verifRequests, setVerifRequests] = useState<
+    Array<{
+      user_id: string;
+      username: string;
+      display_name: string;
+      avatar_url?: string;
+      reason: string;
+      social_link?: string;
+      status: "pending" | "approved" | "rejected";
+      admin_note?: string;
+      reviewed_by?: string;
+      created_at: string;
+    }>
+  >([]);
 
   // Broadcast & Announcement state
   const [bannerActive, setBannerActive] = useState(false);
@@ -113,13 +127,14 @@ export default function CtrlAdminPortalPage() {
 
   const loadControllerData = async (search = userSearch) => {
     try {
-      const [ov, an, us, mod, ann, logs] = await Promise.all([
+      const [ov, an, us, mod, ann, logs, vReqs] = await Promise.all([
         voxaApi.adminGetOverview(),
         voxaApi.adminGetAnalytics(),
         voxaApi.adminListUsers(search),
         voxaApi.adminGetModeration(),
         voxaApi.getGlobalAnnouncement(),
         voxaApi.adminGetAuditLogs(),
+        voxaApi.getAdminVerificationRequests("all").catch(() => []),
       ]);
       setOverview(ov);
       setAnalytics(an);
@@ -129,6 +144,7 @@ export default function CtrlAdminPortalPage() {
       setBannerActive(ann.active);
       setBannerMessage(ann.message || "");
       setAuditLogs(logs);
+      setVerifRequests(vReqs);
     } catch {
       // ignore
     }
@@ -416,6 +432,10 @@ export default function CtrlAdminPortalPage() {
           [
             { id: "overview", label: "📊 Overview & Charts" },
             { id: "users", label: `👥 Users (${usersList.length})` },
+            {
+              id: "verifications",
+              label: `✓ Verify (${verifRequests.filter((r) => r.status === "pending").length})`,
+            },
             { id: "broadcast", label: "📢 Broadcasts & Banner" },
             { id: "moderation", label: `🛡️ Moderation (${blockedQs.length})` },
             { id: "audit", label: `🧾 Audit Log (${auditLogs.length})` },
@@ -1018,6 +1038,103 @@ export default function CtrlAdminPortalPage() {
                   <span className="font-mono text-[10px] text-slate-400">
                     {new Date(log.created_at).toLocaleString()}
                   </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VERIFICATION REQUESTS TAB */}
+      {activeTab === "verifications" && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900">
+              ✓ Verified Badge Requests ({verifRequests.length})
+            </h2>
+          </div>
+
+          {verifRequests.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs font-bold text-slate-400">
+              No verification requests yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {verifRequests.map((req) => (
+                <div
+                  key={req.user_id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-black text-slate-900">
+                        {req.display_name}
+                      </span>
+                      <span className="text-xs font-bold text-[#FF5A36]">
+                        @{req.username}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                          req.status === "approved"
+                            ? "bg-sky-100 text-sky-700"
+                            : req.status === "rejected"
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {req.status}
+                      </span>
+                    </div>
+                    <p className="text-xs font-medium text-slate-700">
+                      &ldquo;{req.reason}&rdquo;
+                    </p>
+                    {req.social_link && (
+                      <p className="text-[11px] font-semibold text-sky-600 truncate">
+                        🔗 {req.social_link}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await voxaApi.reviewAdminVerificationRequest(
+                            req.user_id,
+                            "approve",
+                            "Approved by Platform Controller"
+                          );
+                          showToast(`Approved verified badge for @${req.username} ✓`);
+                          loadControllerData();
+                        } catch {
+                          showToast("Could not approve request");
+                        }
+                      }}
+                      className="rounded-full bg-sky-500 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-sky-600 transition"
+                    >
+                      Approve ✓
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await voxaApi.reviewAdminVerificationRequest(
+                            req.user_id,
+                            "reject",
+                            "Does not meet criteria yet"
+                          );
+                          showToast(`Declined request for @${req.username}`);
+                          loadControllerData();
+                        } catch {
+                          showToast("Could not decline request");
+                        }
+                      }}
+                      className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition"
+                    >
+                      Reject ✕
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

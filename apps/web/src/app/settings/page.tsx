@@ -73,6 +73,17 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [changingPass, setChangingPass] = useState(false);
 
+  // Verified Badge Request State
+  const [verifRequest, setVerifRequest] = useState<{
+    status: "pending" | "approved" | "rejected";
+    reason: string;
+    social_link?: string;
+    admin_note?: string;
+  } | null>(null);
+  const [verifReason, setVerifReason] = useState("");
+  const [verifSocialLink, setVerifSocialLink] = useState("");
+  const [submittingVerif, setSubmittingVerif] = useState(false);
+
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -104,6 +115,10 @@ export default function SettingsPage() {
       setIsOnline(me.is_online !== false);
       setVibeLevel(me.vibe_filter_level);
       setNotifPrefs(me.notification_prefs || {});
+      voxaApi
+        .getMyVerificationRequest()
+        .then((res) => setVerifRequest(res.request))
+        .catch(() => {});
     } catch {
       setIsUnauthenticated(true);
     }
@@ -657,6 +672,99 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+      {/* Verified Profile Badge Request Card */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+              <span>Verified Profile Badge</span>
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[10px] font-black text-white">
+                ✓
+              </span>
+            </h2>
+            <p className="text-xs text-slate-500">
+              Request an official blue checkmark on your Voxa profile & Q&A cards.
+            </p>
+          </div>
+          {user?.is_verified && (
+            <span className="rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-extrabold text-sky-700">
+              ✓ Verified
+            </span>
+          )}
+        </div>
+
+        {user?.is_verified ? (
+          <div className="rounded-xl bg-sky-50/70 border border-sky-100 p-3 text-xs font-bold text-sky-800">
+            🎉 Your profile is officially verified! Your blue badge appears across Wall, Profile, and Story Cards.
+          </div>
+        ) : verifRequest?.status === "pending" ? (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-bold text-amber-800">
+            ⏳ Your verification request is pending admin review. Reason: &ldquo;{verifRequest.reason}&rdquo;
+          </div>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (verifReason.trim().length < 5) {
+                showToast("Please enter at least 5 characters for your reason.");
+                return;
+              }
+              setSubmittingVerif(true);
+              try {
+                await voxaApi.submitVerificationRequest({
+                  reason: verifReason.trim(),
+                  social_link: verifSocialLink.trim() || undefined,
+                });
+                const fresh = await voxaApi.getMyVerificationRequest();
+                setVerifRequest(fresh.request);
+                setVerifReason("");
+                setVerifSocialLink("");
+                showToast("Verification request sent to Admin!");
+              } catch (err: unknown) {
+                showToast(
+                  err instanceof Error ? err.message : "Could not submit request"
+                );
+              } finally {
+                setSubmittingVerif(false);
+              }
+            }}
+            className="space-y-2.5"
+          >
+            {verifRequest?.status === "rejected" && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs font-semibold text-rose-700">
+                Previous request was declined
+                {verifRequest.admin_note ? `: ${verifRequest.admin_note}` : ""}. You can submit a new request below.
+              </div>
+            )}
+            <input
+              type="text"
+              required
+              minLength={5}
+              maxLength={300}
+              placeholder="Why should your account be verified? (e.g. Creator, Public Figure)"
+              value={verifReason}
+              onChange={(e) => setVerifReason(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+            />
+            <input
+              type="text"
+              maxLength={200}
+              placeholder="Optional social link (Instagram, TikTok, X...)"
+              value={verifSocialLink}
+              onChange={(e) => setVerifSocialLink(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={submittingVerif}
+              className="rounded-full bg-sky-500 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-sky-600 transition disabled:opacity-60"
+            >
+              {submittingVerif ? "Submitting..." : "Request Verified Badge ✓"}
+            </button>
+          </form>
+        )}
+      </section>
+
       <ProfileMediaModal
         isOpen={mediaModalTarget !== null}
         target={mediaModalTarget || "avatar"}

@@ -588,3 +588,53 @@ async def admin_reset_user_password(
     db.commit()
     admin_ops_store.record_audit_log(admin.username, "reset_password", f"@{target_sql.username}", "Admin password reset")
     return {"reset": True, "username": target_sql.username}
+
+
+class AdminVerificationReviewPayload(BaseModel):
+    decision: str = Field(..., pattern="^(approve|reject)$")
+    admin_note: str = Field(default="", max_length=200)
+
+
+@router.get("/verification-requests")
+async def get_admin_verification_requests(
+    status_filter: str = Query(default="all", alias="status"),
+    admin: User = Depends(require_admin),
+) -> list[dict]:
+    return admin_ops_store.list_verification_requests(status_filter=status_filter)
+
+
+@router.post("/verification-requests/{user_id}/review")
+async def review_admin_verification_request(
+    user_id: str,
+    payload: AdminVerificationReviewPayload,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    approved = payload.decision == "approve"
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        target = firebase_user_store.get_user_by_id(user_id)
+        if target is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+        firebase_user_store.update_admin_user_fields(user_id, {"is_verified": approved})
+        target_username = target.username
+    else:
+        target_sql = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+        if not target_sql:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+        target_sql.is_verified = approved
+        db.commit()
+        target_username = target_sql.username
+
+    updated_req = admin_ops_store.review_verification_request(
+        user_id=user_id,
+        decision=payload.decision,
+        admin_username=admin.username,
+        admin_note=payload.admin_note,
+    )
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "approve_verification" if approved else "reject_verification",
+        f"@{target_username}",
+        payload.admin_note or ("Verified badge granted" if approved else "Verification request declined"),
+    )
+    return {"reviewed": True, "is_verified": approved, "request": updated_req}

@@ -853,3 +853,46 @@ async def toggle_follow_user(
     db.add(new_follow)
     db.commit()
     return {"following": True, "username": target.username}
+
+
+@router.get("/me/verification-request")
+async def get_my_verification_request(
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    from app.services import admin_ops_store
+
+    req = admin_ops_store.get_verification_request(current_user.id)
+    return {
+        "is_verified": bool(getattr(current_user, "is_verified", False)),
+        "request": req,
+    }
+
+
+@router.post("/me/verification-request")
+async def submit_my_verification_request(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    from app.services import admin_ops_store
+
+    if bool(getattr(current_user, "is_verified", False)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your account is already verified!",
+        )
+    reason = str(payload.get("reason") or "").strip()
+    social_link = str(payload.get("social_link") or "").strip()
+    if len(reason) < 5:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Please provide a short reason (at least 5 characters).",
+        )
+    req = admin_ops_store.submit_verification_request(
+        user_id=current_user.id,
+        username=current_user.username,
+        display_name=current_user.display_name,
+        avatar_url=getattr(current_user, "avatar_url", None),
+        reason=reason,
+        social_link=social_link or None,
+    )
+    return {"submitted": True, "request": req}

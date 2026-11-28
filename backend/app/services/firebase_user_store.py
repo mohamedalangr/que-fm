@@ -45,6 +45,7 @@ _PROFILE_DEFAULTS: dict[str, Any] = {
     "muted_words": None,
     "is_admin": False,
     "is_suspended": False,
+    "is_verified": False,
     "notification_prefs": DEFAULT_NOTIFICATION_PREFS,
 }
 
@@ -97,6 +98,7 @@ class FirebaseUser:
     muted_words: Optional[str] = None
     is_admin: bool = False
     is_suspended: bool = False
+    is_verified: bool = False
     notification_prefs: dict[str, bool] = field(
         default_factory=lambda: dict(DEFAULT_NOTIFICATION_PREFS)
     )
@@ -155,6 +157,7 @@ def _decode_user(user_id: str, record: Any) -> Optional[FirebaseUser]:
             muted_words=record.get("muted_words"),
             is_admin=bool(record.get("is_admin", False)),
             is_suspended=bool(record.get("is_suspended", False)),
+            is_verified=bool(record.get("is_verified", False)),
             notification_prefs=dict(
                 record.get("notification_prefs") or DEFAULT_NOTIFICATION_PREFS
             ),
@@ -357,7 +360,7 @@ def update_admin_user_fields(
     user_id: str,
     fields: dict[str, Any],
 ) -> FirebaseUser:
-    allowed_fields = {"coins_balance", "is_boosted", "is_admin", "is_suspended"}
+    allowed_fields = {"coins_balance", "is_boosted", "is_admin", "is_suspended", "is_verified"}
     if not fields or not set(fields).issubset(allowed_fields):
         raise ValueError("Invalid administrator user fields.")
     reference = db.reference(f"/users/{user_id}", app=_app())

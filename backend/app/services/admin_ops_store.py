@@ -14,6 +14,7 @@ _LOCAL_ANNOUNCEMENT: dict[str, Any] = {
     "updated_at": "",
 }
 _LOCAL_AUDIT_LOGS: list[dict[str, Any]] = []
+_LOCAL_VERIFICATION_REQUESTS: dict[str, dict[str, Any]] = {}
 
 
 def _rtdb_ref(path: str):
@@ -84,3 +85,86 @@ def list_audit_logs(limit: int = 50) -> list[dict[str, Any]]:
             pass
         return []
     return _LOCAL_AUDIT_LOGS[:limit]
+
+
+def submit_verification_request(
+    user_id: str,
+    username: str,
+    display_name: str,
+    avatar_url: str | None,
+    reason: str,
+    social_link: str | None = None,
+) -> dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    entry = {
+        "user_id": user_id,
+        "username": username,
+        "display_name": display_name,
+        "avatar_url": avatar_url or "",
+        "reason": reason.strip()[:300],
+        "social_link": (social_link or "").strip()[:200],
+        "status": "pending",
+        "admin_note": "",
+        "reviewed_by": "",
+        "created_at": now_iso,
+        "reviewed_at": "",
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref(f"verification_requests/{user_id}").set(entry)
+    else:
+        _LOCAL_VERIFICATION_REQUESTS[user_id] = entry
+    return entry
+
+
+def get_verification_request(user_id: str) -> dict[str, Any] | None:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref(f"verification_requests/{user_id}").get()
+            if isinstance(raw, dict):
+                return raw
+        except Exception:
+            pass
+        return None
+    return _LOCAL_VERIFICATION_REQUESTS.get(user_id)
+
+
+def list_verification_requests(status_filter: str = "all") -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref("verification_requests").get()
+            if isinstance(raw, dict):
+                items = [v for v in raw.values() if isinstance(v, dict)]
+        except Exception:
+            items = []
+    else:
+        items = list(_LOCAL_VERIFICATION_REQUESTS.values())
+
+    if status_filter and status_filter != "all":
+        items = [x for x in items if str(x.get("status", "")) == status_filter]
+    items.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+    return items
+
+
+def review_verification_request(
+    user_id: str,
+    decision: str,
+    admin_username: str,
+    admin_note: str = "",
+) -> dict[str, Any] | None:
+    existing = get_verification_request(user_id)
+    if not existing:
+        return None
+    next_status = "approved" if decision == "approve" else "rejected"
+    updated = {
+        **existing,
+        "status": next_status,
+        "admin_note": admin_note.strip()[:200],
+        "reviewed_by": admin_username,
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref(f"verification_requests/{user_id}").set(updated)
+    else:
+        _LOCAL_VERIFICATION_REQUESTS[user_id] = updated
+    return updated

@@ -218,6 +218,9 @@ export default function VoxaMobileApp() {
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [verifReason, setVerifReason] = useState("");
+  const [verifSocialLink, setVerifSocialLink] = useState("");
+  const [submittingVerif, setSubmittingVerif] = useState(false);
 
   const client = createVoxaClient({
     baseUrl: API_URL,
@@ -1714,6 +1717,70 @@ export default function VoxaMobileApp() {
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          {/* Verified Profile Badge Request Card */}
+          <View style={styles.card}>
+            <Text style={styles.pageHeading}>Verified Profile Badge ✓</Text>
+            {currentUser?.is_verified ? (
+              <Text style={{ color: "#0284C7", fontSize: 13, fontWeight: "800" }}>
+                ✓ Your profile is officially verified on Voxa.fm!
+              </Text>
+            ) : (
+              <>
+                <Text style={[styles.anonLabel, { marginBottom: 8 }]}>
+                  Request an official blue checkmark reviewed by the Voxa Admin team.
+                </Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Why should your account be verified?"
+                  placeholderTextColor="#94A3B8"
+                  value={verifReason}
+                  onChangeText={setVerifReason}
+                />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Optional social link (Instagram, TikTok, X)"
+                  placeholderTextColor="#94A3B8"
+                  value={verifSocialLink}
+                  onChangeText={setVerifSocialLink}
+                />
+                <TouchableOpacity
+                  disabled={submittingVerif}
+                  onPress={async () => {
+                    if (verifReason.trim().length < 5) {
+                      Alert.alert("Verified Badge", "Please enter at least 5 characters.");
+                      return;
+                    }
+                    setSubmittingVerif(true);
+                    try {
+                      await client.submitVerificationRequest({
+                        reason: verifReason.trim(),
+                        social_link: verifSocialLink.trim() || undefined,
+                      });
+                      setVerifReason("");
+                      setVerifSocialLink("");
+                      Alert.alert(
+                        "Request Sent ✓",
+                        "Your verification request has been sent to the Admin Controller!"
+                      );
+                    } catch (err: unknown) {
+                      Alert.alert(
+                        "Request Error",
+                        err instanceof Error ? err.message : "Could not submit request"
+                      );
+                    } finally {
+                      setSubmittingVerif(false);
+                    }
+                  }}
+                  style={[styles.primaryFullBtn, { backgroundColor: "#0EA5E9" }]}
+                >
+                  <Text style={styles.primaryFullBtnText}>
+                    {submittingVerif ? "Submitting..." : "Request Verified Badge ✓"}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+
           <View style={styles.card}>
             <Text style={styles.pageHeading}>{t.settings}</Text>
             <Text style={styles.anonLabel}>

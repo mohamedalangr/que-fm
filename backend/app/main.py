@@ -40,6 +40,7 @@ def _ensure_new_columns() -> None:
         "ALTER TABLE users ADD COLUMN muted_words TEXT",
         "ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN is_suspended BOOLEAN NOT NULL DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN is_verified BOOLEAN NOT NULL DEFAULT 0",
         "ALTER TABLE questions ADD COLUMN question_mode VARCHAR(20) NOT NULL DEFAULT 'friend'",
         "ALTER TABLE questions ADD COLUMN poll_option_a VARCHAR(120)",
         "ALTER TABLE questions ADD COLUMN poll_option_b VARCHAR(120)",

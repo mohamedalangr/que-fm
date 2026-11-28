@@ -161,6 +161,7 @@ export interface UserPublicProfile {
   muted_words?: string | null;
   is_admin?: boolean;
   is_suspended?: boolean;
+  is_verified?: boolean;
   badges?: string[];
   followers_count: number;
   following_count: number;
@@ -729,6 +730,60 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       return request<VibeCheckResponse>('/moderation/vibe-check', {
         method: 'POST',
         body: JSON.stringify({ body, vibe_filter_level }),
+      });
+    },
+    getMyVerificationRequest(): Promise<{
+      is_verified: boolean;
+      request: {
+        user_id: string;
+        username: string;
+        display_name: string;
+        avatar_url?: string;
+        reason: string;
+        social_link?: string;
+        status: 'pending' | 'approved' | 'rejected';
+        admin_note?: string;
+        reviewed_by?: string;
+        created_at: string;
+        reviewed_at?: string;
+      } | null;
+    }> {
+      return request('/users/me/verification-request');
+    },
+    submitVerificationRequest(payload: {
+      reason: string;
+      social_link?: string;
+    }): Promise<{ submitted: boolean; request: Record<string, unknown> }> {
+      return request('/users/me/verification-request', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+    getAdminVerificationRequests(statusFilter = 'all'): Promise<
+      Array<{
+        user_id: string;
+        username: string;
+        display_name: string;
+        avatar_url?: string;
+        reason: string;
+        social_link?: string;
+        status: 'pending' | 'approved' | 'rejected';
+        admin_note?: string;
+        reviewed_by?: string;
+        created_at: string;
+        reviewed_at?: string;
+      }>
+    > {
+      return request(`/admin/verification-requests?status=${encodeURIComponent(statusFilter)}`);
+    },
+    reviewAdminVerificationRequest(
+      userId: string,
+      decision: 'approve' | 'reject',
+      adminNote = ''
+    ): Promise<{ reviewed: boolean; is_verified: boolean }> {
+      return request(`/admin/verification-requests/${encodeURIComponent(userId)}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, admin_note: adminNote }),
       });
     },
   };

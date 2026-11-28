@@ -353,9 +353,14 @@ export function QACard({
             className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-900 hover:text-[#FF5A36]"
           >
             <span>{item.author.display_name}</span>
-            <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] text-white">
-              ✓
-            </span>
+            {item.author.is_verified && (
+              <span
+                title="Verified Creator"
+                className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] font-black text-white shadow-xs"
+              >
+                ✓
+              </span>
+            )}
           </Link>
           <div className="text-[11px] text-slate-400">
             {new Date(item.answered_at).toLocaleDateString([], {

@@ -127,6 +127,7 @@ class UserPublicProfile(BaseModel):
     muted_words: Optional[str] = None
     is_admin: bool = False
     is_suspended: bool = False
+    is_verified: bool = False
     badges: list[str] = []
     followers_count: int = 0
     following_count: int = 0
