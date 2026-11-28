@@ -6,10 +6,12 @@ import { AnswerCommentItem, QACardItem } from "@voxa/shared";
 import {
   Bookmark,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Flag,
   Heart,
   MessageCircle,
+  MoreHorizontal,
   Pin,
   Send,
   Share2,
@@ -48,6 +50,8 @@ export function QACard({
   const [burstEmoji, setBurstEmoji] = useState<string | null>(null);
   const [isDeleted, setIsDeleted] = useState(false);
   const [reported, setReported] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   // Feature 1: Secret Answer Blur & 50 🔥 Flame Coin Unlock State (Reference Image 6)
   const [secretUnlocked, setSecretUnlocked] = useState<boolean>(
@@ -509,23 +513,7 @@ export function QACard({
           </button>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          {isAuthor && (
-            <button
-              type="button"
-              onClick={handleTogglePin}
-              title={isPinned ? t.unpin : t.pinToProfile}
-              className={`inline-flex items-center gap-1 text-xs font-bold transition ${
-                isPinned
-                  ? "text-[#FF5A36]"
-                  : "text-slate-400 hover:text-[#FF5A36]"
-              }`}
-            >
-              <Pin className="h-3.5 w-3.5" />
-              <span>{isPinned ? t.unpin : t.pinToProfile}</span>
-            </button>
-          )}
-
+        <div className="relative flex items-center gap-2.5">
           <button
             type="button"
             onClick={handleToggleBookmark}
@@ -543,14 +531,6 @@ export function QACard({
             />
           </button>
 
-          <Link
-            href={`/q/${item.answer_id}`}
-            title="Open Q&A Permalink"
-            className="text-slate-400 hover:text-[#FF5A36] transition"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-
           {onOpenStoryModal && (
             <button
               type="button"
@@ -558,33 +538,97 @@ export function QACard({
               className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-[#FF5A36] transition"
             >
               <Share2 className="h-4 w-4" />
-              <span>{t.share}</span>
+              <span className="hidden sm:inline">{t.share}</span>
             </button>
           )}
 
-          {isAuthor ? (
+          {/* Clean ⋯ Overflow Menu */}
+          <div className="relative">
             <button
               type="button"
-              onClick={handleDeleteAnswer}
-              title="Delete my answer"
-              className="text-slate-300 hover:text-rose-500 transition"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              title="More options"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
             >
-              <Trash2 className="h-4 w-4" />
+              <MoreHorizontal className="h-4 w-4" />
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setReported(true)}
-              title="Report answer"
-              className={`text-xs font-bold transition ${
-                reported
-                  ? "text-amber-500"
-                  : "text-slate-300 hover:text-amber-500"
-              }`}
-            >
-              {reported ? "Reported" : <Flag className="h-3.5 w-3.5" />}
-            </button>
-          )}
+
+            {menuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div className="absolute end-0 bottom-9 z-40 w-44 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl animate-voxa-pop">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${window.location.origin}/q/${item.answer_id}`;
+                      navigator.clipboard?.writeText(url).catch(() => {});
+                      setCopiedLink(true);
+                      setTimeout(() => setCopiedLink(false), 1800);
+                      setMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    <Copy className="h-3.5 w-3.5 text-slate-400" />
+                    <span>{copiedLink ? "Link Copied!" : "Copy Link"}</span>
+                  </button>
+
+                  <Link
+                    href={`/q/${item.answer_id}`}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Open Permalink</span>
+                  </Link>
+
+                  {isAuthor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleTogglePin();
+                        setMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                    >
+                      <Pin className="h-3.5 w-3.5 text-[#FF5A36]" />
+                      <span>{isPinned ? t.unpin : t.pinToProfile}</span>
+                    </button>
+                  )}
+
+                  <div className="my-1 border-t border-slate-100" />
+
+                  {isAuthor ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        handleDeleteAnswer();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Delete Answer</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReported(true);
+                        setMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-amber-600 hover:bg-amber-50 transition"
+                    >
+                      <Flag className="h-3.5 w-3.5" />
+                      <span>{reported ? "Reported ✓" : "Report Answer"}</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 

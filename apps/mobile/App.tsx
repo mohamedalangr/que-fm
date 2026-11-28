@@ -1305,7 +1305,35 @@ export default function VoxaMobileApp() {
             onChangeText={setWallSearchQuery}
           />
 
-          {feed.map(renderQACard)}
+          {feed.length === 0 ? (
+            <View style={[styles.card, { alignItems: "center", paddingVertical: 28 }]}>
+              <Text style={{ fontSize: 28, marginBottom: 8 }}>✨</Text>
+              <Text style={[styles.pageHeading, { marginBottom: 4 }]}>
+                {lang === "ar" ? "لا توجد إجابات هنا بعد" : "No Q&A cards here yet"}
+              </Text>
+              <Text style={[styles.heroSub, { textAlign: "center", marginBottom: 14 }]}>
+                {lang === "ar"
+                  ? "جرّب مسح البحث أو اختيار موضوع آخر."
+                  : "Try clearing your search or switching to another topic."}
+              </Text>
+              {(wallSearchQuery || selectedTopic !== "all" || feedTab !== "discover") && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setWallSearchQuery("");
+                    setSelectedTopic("all");
+                    setFeedTab("discover");
+                  }}
+                  style={styles.coralPillBtn}
+                >
+                  <Text style={styles.coralPillBtnText}>
+                    {lang === "ar" ? "عرض كل الإجابات" : "Show All Answers"}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : (
+            feed.map(renderQACard)
+          )}
         </Animated.ScrollView>
       ) : activeTab === "inbox" ? (
         <ScrollView
@@ -1656,7 +1684,33 @@ export default function VoxaMobileApp() {
             </View>
           </View>
 
-          {myAnswers.map(renderQACard)}
+          {myAnswers.length === 0 ? (
+            <View style={[styles.card, { alignItems: "center", paddingVertical: 26 }]}>
+              <Text style={{ fontSize: 26, marginBottom: 8 }}>🎙️</Text>
+              <Text style={[styles.pageHeading, { marginBottom: 4 }]}>
+                {lang === "ar" ? "لا توجد إجابات منشورة بعد" : "No answers published yet"}
+              </Text>
+              <Text style={[styles.heroSub, { textAlign: "center", marginBottom: 14 }]}>
+                {lang === "ar"
+                  ? "شارك رابطك الشخصي لتبدأ في استقبال الأسئلة المجهولة!"
+                  : "Share your personal Voxa link to start receiving anonymous questions!"}
+              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  Share.share({
+                    message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                  })
+                }
+                style={styles.coralPillBtn}
+              >
+                <Text style={styles.coralPillBtnText}>
+                  {lang === "ar" ? "🔗 مشاركة رابطي" : "🔗 Share My Voxa Link"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            myAnswers.map(renderQACard)
+          )}
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>

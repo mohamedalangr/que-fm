@@ -570,13 +570,61 @@ export function WallView() {
 
       {/* Main Wall Feed */}
       {loading ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white"
-            />
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <div className="h-10 w-10 rounded-full bg-slate-200/80 animate-pulse" />
+                <div className="space-y-2 flex-1">
+                  <div className="h-3 w-32 rounded-full bg-slate-200/80 animate-pulse" />
+                  <div className="h-2.5 w-20 rounded-full bg-slate-100 animate-pulse" />
+                </div>
+              </div>
+              <div className="space-y-2.5 mb-4">
+                <div className="h-3.5 w-3/4 rounded-full bg-slate-200/80 animate-pulse" />
+                <div className="h-3 w-full rounded-full bg-slate-100 animate-pulse" />
+                <div className="h-3 w-5/6 rounded-full bg-slate-100 animate-pulse" />
+              </div>
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                <div className="h-5 w-28 rounded-full bg-slate-100 animate-pulse" />
+                <div className="h-5 w-16 rounded-full bg-slate-100 animate-pulse" />
+              </div>
+            </div>
           ))}
+        </div>
+      ) : feed.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-xs">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-2xl">
+            ✨
+          </div>
+          <h3 className="text-base font-black text-slate-900">
+            {lang === "ar" ? "لا توجد إجابات هنا بعد" : "No Q&A cards here yet"}
+          </h3>
+          <p className="mx-auto mt-1 max-w-xs text-xs font-medium text-slate-500">
+            {wallSearchQuery || selectedTopic !== "all"
+              ? lang === "ar"
+                ? "جرّب مسح البحث أو اختيار موضوع آخر."
+                : "Try clearing your search or switching to another topic."
+              : lang === "ar"
+              ? "تابع صناع المحتوى أو شارك رابطك لتبدأ التفاعل!"
+              : "Follow creators or share your Voxa link to get the conversation started!"}
+          </p>
+          {(wallSearchQuery || selectedTopic !== "all" || activeTab !== "discover") && (
+            <button
+              type="button"
+              onClick={() => {
+                setWallSearchQuery("");
+                setSelectedTopic("all");
+                setActiveTab("discover");
+              }}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#e94d2b] transition"
+            >
+              {lang === "ar" ? "عرض كل الإجابات" : "Show All Answers"}
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
