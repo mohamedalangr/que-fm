@@ -261,8 +261,8 @@ export function WallView() {
               {claimingDaily
                 ? "..."
                 : lang === "ar"
-                ? "🎁 مكافأة اليوم"
-                : "🎁 Daily Claim (+🔥)"}
+                ? "مكافأة اليوم"
+                : "Daily Claim (+🔥)"}
             </span>
           </button>
 
@@ -271,9 +271,9 @@ export function WallView() {
             onClick={handleSpinWheel}
             className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF7A36] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm hover:brightness-105 transition"
           >
-            <Dices className={`h-4 w-4 ${spinningWheel ? "animate-spin" : ""}`} />
+            <Dices className={`h-3.5 w-3.5 ${spinningWheel ? "animate-spin" : ""}`} />
             <span>
-              {lang === "ar" ? "🎡 عجلة التحديات" : "🎡 Spin Q&A Wheel"}
+              {lang === "ar" ? "عجلة التحديات" : "Spin Q&A Wheel"}
             </span>
           </button>
 
@@ -314,12 +314,18 @@ export function WallView() {
               ✕
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <Link
               href="/settings"
-              className="rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
-              1. 📸 Set Avatar &amp; Cover →
+              <span className="inline-flex items-center gap-2 truncate">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-black text-[#FF5A36]">
+                  1
+                </span>
+                <span className="truncate">Set Avatar &amp; Cover</span>
+              </span>
+              <span className="shrink-0 text-slate-400">→</span>
             </Link>
             <button
               type="button"
@@ -331,15 +337,29 @@ export function WallView() {
                 setCopiedMyLink(true);
                 setTimeout(() => setCopiedMyLink(false), 2000);
               }}
-              className="rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-start text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-start text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
-              {copiedMyLink ? "2. ✓ Link Copied!" : "2. 🔗 Copy My Voxa Link"}
+              <span className="inline-flex items-center gap-2 truncate">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-black text-[#FF5A36]">
+                  2
+                </span>
+                <span className="truncate">
+                  {copiedMyLink ? "Link Copied ✓" : "Copy My Voxa Link"}
+                </span>
+              </span>
+              <span className="shrink-0 text-slate-400">🔗</span>
             </button>
             <Link
               href="/inbox"
-              className="rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
-              3. 🎙️ Answer 1st Question →
+              <span className="inline-flex items-center gap-2 truncate">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-black text-[#FF5A36]">
+                  3
+                </span>
+                <span className="truncate">Answer 1st Question</span>
+              </span>
+              <span className="shrink-0 text-slate-400">→</span>
             </Link>
           </div>
         </div>
@@ -469,25 +489,28 @@ export function WallView() {
               className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-[11px] font-extrabold text-[#FF5A36] hover:bg-orange-100 transition"
             >
               <Trophy className="h-3 w-3" />
-              <span>🏆 Full Leaderboard</span>
+              <span>Full Leaderboard</span>
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {creators.slice(0, 3).map((c, index) => (
               <Link
                 key={c.id}
                 href={`/u/${c.username}`}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 hover:border-[#FF5A36] hover:bg-white transition"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 hover:border-[#FF5A36] hover:bg-white transition"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="relative shrink-0">
                     <img
                       src={
                         voxaApi.resolveMediaUrl(c.avatar_url) ||
                         `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`
                       }
+                      onError={(e) => {
+                        e.currentTarget.src = `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`;
+                      }}
                       alt={c.display_name}
-                      className="h-10 w-10 rounded-full border border-slate-200 object-cover"
+                      className="h-10 w-10 rounded-full border border-slate-200 bg-slate-100 object-cover"
                     />
                     <span className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[9px] font-black text-white">
                       {index + 1}
