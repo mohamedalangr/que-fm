@@ -386,14 +386,6 @@ export default function PublicProfileAskPage() {
 
               <div className="text-white">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
-                  {profile.is_verified && (
-                    <span
-                      title="Verified Creator"
-                      className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[9px] font-black text-white shadow-xs"
-                    >
-                      ✓
-                    </span>
-                  )}
                   <span>@{profile.username}</span>
                 </div>
 
@@ -401,6 +393,14 @@ export default function PublicProfileAskPage() {
                   <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                     {profile.display_name}
                   </h1>
+                  {profile.is_verified && (
+                    <span
+                      title="Verified Creator"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-500 text-[11px] font-black text-white shadow-sm ring-2 ring-white/20"
+                    >
+                      ✓
+                    </span>
+                  )}
                   {profile.is_online !== false && (
                     <span
                       title="Online now"
