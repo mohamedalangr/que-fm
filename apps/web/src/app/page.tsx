@@ -16,6 +16,7 @@ import {
 import { voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { SupportFaqSection } from "@/components/SupportFaqSection";
+import { MobileAppDownloadCard } from "@/components/MobileAppDownloadCard";
 
 export default function StandaloneLandingPage() {
   const router = useRouter();
@@ -214,6 +215,9 @@ export default function StandaloneLandingPage() {
           </div>
         </div>
       </div>
+
+      {/* Android App Download & Auto-Updating Latest QR Code */}
+      <MobileAppDownloadCard />
 
       {/* FAQ & Guest/User Support Inquiry Section */}
       <SupportFaqSection />
