@@ -883,5 +883,24 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     exportAdminBackup(): Promise<Record<string, unknown>> {
       return request('/admin/backup');
     },
+    getWeeklyChallenge(): Promise<{
+      active: boolean;
+      title: string;
+      prompt: string;
+      reward_coins: number;
+    }> {
+      return request('/admin/weekly-challenge');
+    },
+    updateWeeklyChallenge(payload: {
+      active: boolean;
+      title: string;
+      prompt: string;
+      reward_coins: number;
+    }): Promise<{ active: boolean; title: string; prompt: string; reward_coins: number }> {
+      return request('/admin/weekly-challenge', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
   };
 }

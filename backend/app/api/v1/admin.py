@@ -796,3 +796,33 @@ async def export_admin_backup(
         "content_reports": admin_ops_store.list_content_reports(),
         "audit_logs": admin_ops_store.list_audit_logs(limit=100),
     }
+
+
+class WeeklyChallengePayload(BaseModel):
+    active: bool = True
+    title: str = Field(default="Weekly Hot Take 🔥", max_length=80)
+    prompt: str = Field(..., min_length=5, max_length=240)
+    reward_coins: int = Field(default=25, ge=0, le=500)
+
+
+@router.get("/weekly-challenge")
+async def get_public_weekly_challenge() -> dict:
+    return admin_ops_store.get_weekly_challenge()
+
+
+@router.post("/weekly-challenge")
+async def update_admin_weekly_challenge(
+    payload: WeeklyChallengePayload,
+    admin: User = Depends(require_admin),
+) -> dict:
+    updated = admin_ops_store.set_weekly_challenge(
+        active=payload.active,
+        title=payload.title,
+        prompt=payload.prompt,
+        reward_coins=payload.reward_coins,
+        updated_by=admin.username,
+    )
+    admin_ops_store.record_audit_log(
+        admin.username, "update_weekly_challenge", updated["title"], updated["prompt"][:80]
+    )
+    return updated

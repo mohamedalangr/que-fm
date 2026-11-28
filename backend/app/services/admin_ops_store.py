@@ -17,6 +17,14 @@ _LOCAL_AUDIT_LOGS: list[dict[str, Any]] = []
 _LOCAL_VERIFICATION_REQUESTS: dict[str, dict[str, Any]] = {}
 _LOCAL_SUPPORT_INQUIRIES: dict[str, dict[str, Any]] = {}
 _LOCAL_REPORTS: dict[str, dict[str, Any]] = {}
+_LOCAL_WEEKLY_CHALLENGE: dict[str, Any] = {
+    "active": True,
+    "title": "Weekly Hot Take 🔥",
+    "prompt": "What is one unpopular opinion you will defend forever?",
+    "reward_coins": 25,
+    "updated_by": "voxa_admin",
+    "updated_at": "",
+}
 
 
 def _rtdb_ref(path: str):
@@ -302,3 +310,43 @@ def dismiss_content_report(report_id: str) -> bool:
         except Exception:
             return False
     return _LOCAL_REPORTS.pop(report_id, None) is not None
+
+
+def get_weekly_challenge() -> dict[str, Any]:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref("admin_config/weekly_challenge").get()
+            if isinstance(raw, dict):
+                return {
+                    "active": bool(raw.get("active", True)),
+                    "title": str(raw.get("title") or "Weekly Hot Take 🔥"),
+                    "prompt": str(raw.get("prompt") or _LOCAL_WEEKLY_CHALLENGE["prompt"]),
+                    "reward_coins": int(raw.get("reward_coins", 25) or 25),
+                    "updated_by": str(raw.get("updated_by") or ""),
+                    "updated_at": str(raw.get("updated_at") or ""),
+                }
+        except Exception:
+            pass
+    return dict(_LOCAL_WEEKLY_CHALLENGE)
+
+
+def set_weekly_challenge(
+    active: bool,
+    title: str,
+    prompt: str,
+    reward_coins: int,
+    updated_by: str,
+) -> dict[str, Any]:
+    payload = {
+        "active": bool(active),
+        "title": title.strip()[:80] or "Weekly Hot Take 🔥",
+        "prompt": prompt.strip()[:240],
+        "reward_coins": max(0, min(500, int(reward_coins))),
+        "updated_by": updated_by,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref("admin_config/weekly_challenge").set(payload)
+    else:
+        _LOCAL_WEEKLY_CHALLENGE.update(payload)
+    return payload

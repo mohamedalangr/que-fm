@@ -2209,6 +2209,66 @@ export default function VoxaMobileApp() {
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          {/* Custom Profile Accent & Share My Voxa Stats */}
+          <View style={styles.card}>
+            <Text style={styles.pageHeading}>🎨 Profile Accent &amp; Vibe Stats</Text>
+            <View style={[styles.rowGap, { flexWrap: "wrap", marginBottom: 12 }]}>
+              {(
+                [
+                  { id: "sunset-coral", label: "Coral", hex: "#FF5A36" },
+                  { id: "neon-pulse", label: "Violet", hex: "#7C3AED" },
+                  { id: "mint-aura", label: "Emerald", hex: "#059669" },
+                  { id: "midnight", label: "Ocean", hex: "#0284C7" },
+                ] as const
+              ).map((sw) => (
+                <TouchableOpacity
+                  key={sw.id}
+                  onPress={async () => {
+                    triggerHaptic("light");
+                    try {
+                      const updated = await client.updateProfile({
+                        theme_preference: sw.id,
+                      });
+                      setCurrentUser(updated);
+                      Alert.alert("Theme Saved 🎨", `Accent set to ${sw.label}!`);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  style={[
+                    styles.switchChip,
+                    {
+                      backgroundColor:
+                        currentUser?.theme_preference === sw.id ? sw.hex : "#F1F5F9",
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "800",
+                      color:
+                        currentUser?.theme_preference === sw.id ? "#FFFFFF" : "#334155",
+                    }}
+                  >
+                    {sw.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic("success");
+                Share.share({
+                  message: `My Voxa.fm Vibe Stats 🔥\n• ${currentUser?.answered_count || 0} Q&As Answered\n• ${currentUser?.streak_days || 3}d Flame Streak\nAsk me anything: ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                });
+              }}
+              style={[styles.primaryFullBtn, { backgroundColor: "#0F172A" }]}
+            >
+              <Text style={styles.primaryFullBtnText}>📊 Share My Voxa Stats</Text>
+            </TouchableOpacity>
+          </View>
+
           {/* Verified Profile Badge Request Card */}
           <View style={styles.card}>
             <Text style={styles.pageHeading}>Verified Profile Badge ✓</Text>

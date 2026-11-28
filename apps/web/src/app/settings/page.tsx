@@ -672,6 +672,72 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+      {/* Custom Profile Accent Color & Share My Voxa Stats */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-slate-900">
+              🎨 Profile Accent Theme &amp; Shareable Stats
+            </h2>
+            <p className="text-xs text-slate-500">
+              Personalize your profile accent and share your Voxa Wrapped stats card.
+            </p>
+          </div>
+          {user && (
+            <button
+              type="button"
+              onClick={() => {
+                const text = `My Voxa.fm Vibe Stats 🔥\n• ${user.answered_count} Q&As Answered\n• ${user.voice_answers_count} Voice Notes\n• ${user.streak_days}d Flame Streak\nAsk me anything: ${window.location.origin}/u/${user.username}`;
+                navigator.clipboard?.writeText(text).catch(() => {});
+                showToast("Voxa Stats copied — paste on Stories or WhatsApp! 📊");
+              }}
+              className="rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800 transition"
+            >
+              📊 Share My Voxa Stats
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "sunset-coral", label: "Coral", hex: "#FF5A36" },
+              { id: "neon-pulse", label: "Electric Violet", hex: "#7C3AED" },
+              { id: "mint-aura", label: "Emerald", hex: "#059669" },
+              { id: "midnight", label: "Ocean Blue", hex: "#0284C7" },
+              { id: "gold-rush", label: "Midnight Gold", hex: "#D97706" },
+            ] as const
+          ).map((swatch) => (
+            <button
+              key={swatch.id}
+              type="button"
+              onClick={async () => {
+                try {
+                  const updated = await voxaApi.updateProfile({
+                    theme_preference: swatch.id,
+                  });
+                  setUser(updated);
+                  showToast(`Profile accent set to ${swatch.label} 🎨`);
+                } catch {
+                  showToast("Could not update theme");
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition ${
+                user?.theme_preference === swatch.id
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400"
+              }`}
+            >
+              <span
+                className="h-3 w-3 rounded-full"
+                style={{ backgroundColor: swatch.hex }}
+              />
+              <span>{swatch.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* Verified Profile Badge Request Card */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">

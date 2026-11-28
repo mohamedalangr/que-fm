@@ -74,6 +74,12 @@ export function WallView() {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("voxa_hide_top_q") === "1";
   });
+  const [weeklyChallenge, setWeeklyChallenge] = useState<{
+    active: boolean;
+    title: string;
+    prompt: string;
+    reward_coins: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
 
@@ -123,6 +129,15 @@ export function WallView() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    voxaApi
+      .getWeeklyChallenge()
+      .then((res) => {
+        if (res.active && res.prompt) setWeeklyChallenge(res);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -292,6 +307,40 @@ export function WallView() {
           </button>
         </div>
       </div>
+
+      {/* Weekly Hot Take Challenge Banner */}
+      {weeklyChallenge && (
+        <div className="rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-950 via-slate-900 to-[#3a1220] p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#FF5A36]">
+              <span>🏆 {weeklyChallenge.title}</span>
+              <span>• +{weeklyChallenge.reward_coins} 🔥</span>
+            </div>
+            <p className="text-sm sm:text-base font-black text-white leading-snug">
+              &ldquo;{weeklyChallenge.prompt}&rdquo;
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTopPrompt({
+                id: "weekly-challenge",
+                prompt_body: weeklyChallenge.prompt,
+                category: weeklyChallenge.title,
+                author_name: "Voxa Official",
+                author_avatar: "",
+                bg_image: "",
+                answers_count: 1,
+              });
+              setTopAnswerText("");
+              setTopPhotoUrl("");
+            }}
+            className="shrink-0 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white shadow-md hover:bg-[#e94d2b] transition"
+          >
+            {lang === "ar" ? "شارك في التحدي →" : "Answer Challenge →"}
+          </button>
+        </div>
+      )}
 
       {/* First-Time Onboarding Quickstart Card */}
       {showOnboarding && (
