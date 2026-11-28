@@ -79,7 +79,7 @@ export default function CtrlAdminPortalPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "users" | "verifications" | "broadcast" | "moderation" | "audit"
+    "overview" | "users" | "verifications" | "inquiries" | "broadcast" | "moderation" | "audit"
   >("overview");
   const [autoRefresh, setAutoRefresh] = useState(false);
 
@@ -104,6 +104,21 @@ export default function CtrlAdminPortalPage() {
       created_at: string;
     }>
   >([]);
+  const [inquiries, setInquiries] = useState<
+    Array<{
+      tracking_code: string;
+      name: string;
+      email: string;
+      username: string;
+      topic: string;
+      message: string;
+      status: string;
+      admin_reply: string;
+      replied_by: string;
+      created_at: string;
+    }>
+  >([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   // Broadcast & Announcement state
   const [bannerActive, setBannerActive] = useState(false);
@@ -127,7 +142,7 @@ export default function CtrlAdminPortalPage() {
 
   const loadControllerData = async (search = userSearch) => {
     try {
-      const [ov, an, us, mod, ann, logs, vReqs] = await Promise.all([
+      const [ov, an, us, mod, ann, logs, vReqs, inqList] = await Promise.all([
         voxaApi.adminGetOverview(),
         voxaApi.adminGetAnalytics(),
         voxaApi.adminListUsers(search),
@@ -135,6 +150,7 @@ export default function CtrlAdminPortalPage() {
         voxaApi.getGlobalAnnouncement(),
         voxaApi.adminGetAuditLogs(),
         voxaApi.getAdminVerificationRequests("all").catch(() => []),
+        voxaApi.getAdminInquiries("all").catch(() => []),
       ]);
       setOverview(ov);
       setAnalytics(an);
@@ -145,6 +161,7 @@ export default function CtrlAdminPortalPage() {
       setBannerMessage(ann.message || "");
       setAuditLogs(logs);
       setVerifRequests(vReqs);
+      setInquiries(inqList);
     } catch {
       // ignore
     }
@@ -435,6 +452,10 @@ export default function CtrlAdminPortalPage() {
             {
               id: "verifications",
               label: `✓ Verify (${verifRequests.filter((r) => r.status === "pending").length})`,
+            },
+            {
+              id: "inquiries",
+              label: `📩 Inquiries (${inquiries.filter((i) => i.status === "open").length})`,
             },
             { id: "broadcast", label: "📢 Broadcasts & Banner" },
             { id: "moderation", label: `🛡️ Moderation (${blockedQs.length})` },
@@ -1133,6 +1154,121 @@ export default function CtrlAdminPortalPage() {
                       className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition"
                     >
                       Reject ✕
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUPPORT INQUIRIES TAB */}
+      {activeTab === "inquiries" && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+          <h2 className="text-sm font-black text-slate-900">
+            📩 Guest & User Inquiries ({inquiries.length})
+          </h2>
+
+          {inquiries.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs font-bold text-slate-400">
+              No inquiries received yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {inquiries.map((inq) => (
+                <div
+                  key={inq.tracking_code}
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-mono font-black text-slate-900">
+                        {inq.tracking_code}
+                      </span>
+                      <span className="font-extrabold text-slate-800">
+                        {inq.name}
+                      </span>
+                      {inq.username ? (
+                        <span className="font-bold text-[#FF5A36]">
+                          @{inq.username}
+                        </span>
+                      ) : (
+                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                          Guest
+                        </span>
+                      )}
+                      <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-extrabold text-[#FF5A36]">
+                        {inq.topic}
+                      </span>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                        inq.status === "open"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-emerald-100 text-emerald-700"
+                      }`}
+                    >
+                      {inq.status}
+                    </span>
+                  </div>
+
+                  <p className="text-xs font-medium text-slate-700">
+                    {inq.message}
+                  </p>
+                  {inq.email && (
+                    <a
+                      href={`mailto:${inq.email}?subject=Re: Voxa.fm Inquiry ${inq.tracking_code}`}
+                      className="inline-block text-[11px] font-bold text-sky-600 hover:underline"
+                    >
+                      ✉️ {inq.email}
+                    </a>
+                  )}
+
+                  {inq.admin_reply && (
+                    <div className="rounded-xl border border-emerald-200 bg-white p-2.5 text-xs text-emerald-800">
+                      <span className="font-black">Admin Reply: </span>
+                      {inq.admin_reply}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Write official reply..."
+                      value={replyDrafts[inq.tracking_code] || ""}
+                      onChange={(e) =>
+                        setReplyDrafts((prev) => ({
+                          ...prev,
+                          [inq.tracking_code]: e.target.value,
+                        }))
+                      }
+                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-[#FF5A36] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const text = (replyDrafts[inq.tracking_code] || "").trim();
+                        if (text.length < 2) return;
+                        try {
+                          await voxaApi.replyAdminInquiry(
+                            inq.tracking_code,
+                            text,
+                            "replied"
+                          );
+                          setReplyDrafts((prev) => ({
+                            ...prev,
+                            [inq.tracking_code]: "",
+                          }));
+                          showToast(`Replied to ${inq.tracking_code} ✓`);
+                          loadControllerData();
+                        } catch {
+                          showToast("Could not send reply");
+                        }
+                      }}
+                      className="rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#e94d2b] transition"
+                    >
+                      Send Reply ✓
                     </button>
                   </div>
                 </div>

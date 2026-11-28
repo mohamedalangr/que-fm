@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { SupportFaqSection } from "@/components/SupportFaqSection";
 
 export default function StandaloneLandingPage() {
   const router = useRouter();
@@ -213,6 +214,9 @@ export default function StandaloneLandingPage() {
           </div>
         </div>
       </div>
+
+      {/* FAQ & Guest/User Support Inquiry Section */}
+      <SupportFaqSection />
 
       {/* Minimal Landing Footer */}
       <footer className="border-t border-slate-200/80 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">

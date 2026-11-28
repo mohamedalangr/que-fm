@@ -295,6 +295,13 @@ export default function VoxaMobileApp() {
   const [verifSocialLink, setVerifSocialLink] = useState("");
   const [submittingVerif, setSubmittingVerif] = useState(false);
 
+  // Mobile Guest/User Support Inquiry State
+  const [inqName, setInqName] = useState("");
+  const [inqMessage, setInqMessage] = useState("");
+  const [inqTrackCode, setInqTrackCode] = useState("");
+  const [inqTrackResult, setInqTrackResult] = useState<string | null>(null);
+  const [sendingInq, setSendingInq] = useState(false);
+
   const client = createVoxaClient({
     baseUrl: API_URL,
     getToken: () => token,
@@ -863,6 +870,99 @@ export default function VoxaMobileApp() {
                   Already have an account? {t.login}
                 </Text>
               </TouchableOpacity>
+            </View>
+          )}
+
+          {screenMode === "landing" && (
+            <View style={[styles.card, { marginTop: 14 }]}>
+              <Text style={styles.pageHeading}>📩 Contact Admin & FAQ</Text>
+              <Text style={[styles.anonLabel, { marginBottom: 8 }]}>
+                Questions about Voxa.fm? Send an inquiry (even without an account) or track an Admin reply.
+              </Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Your Name"
+                placeholderTextColor="#94A3B8"
+                value={inqName}
+                onChangeText={setInqName}
+              />
+              <TextInput
+                style={styles.textInput}
+                placeholder="Write your question or inquiry..."
+                placeholderTextColor="#94A3B8"
+                multiline
+                value={inqMessage}
+                onChangeText={setInqMessage}
+              />
+              <TouchableOpacity
+                disabled={sendingInq}
+                onPress={async () => {
+                  if (inqName.trim().length < 2 || inqMessage.trim().length < 5) {
+                    Alert.alert("Inquiry", "Please enter your name and a short message.");
+                    return;
+                  }
+                  setSendingInq(true);
+                  try {
+                    const res = await client.submitSupportInquiry({
+                      name: inqName.trim(),
+                      topic: "Mobile Inquiry",
+                      message: inqMessage.trim(),
+                    });
+                    setInqTrackCode(res.tracking_code);
+                    setInqMessage("");
+                    Alert.alert(
+                      "Inquiry Sent ✓",
+                      `Your tracking code is ${res.tracking_code}. Save it to check Admin's reply anytime!`
+                    );
+                  } catch (err: unknown) {
+                    Alert.alert(
+                      "Error",
+                      err instanceof Error ? err.message : "Could not send inquiry"
+                    );
+                  } finally {
+                    setSendingInq(false);
+                  }
+                }}
+                style={styles.primaryFullBtn}
+              >
+                <Text style={styles.primaryFullBtnText}>
+                  {sendingInq ? "Sending..." : "Send to Admin"}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={[styles.rowGap, { marginTop: 14 }]}>
+                <TextInput
+                  style={[styles.textInput, { flex: 1, marginBottom: 0, minHeight: 40 }]}
+                  placeholder="Track code (e.g. VOXA-4829)"
+                  placeholderTextColor="#94A3B8"
+                  autoCapitalize="characters"
+                  value={inqTrackCode}
+                  onChangeText={setInqTrackCode}
+                />
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (!inqTrackCode.trim()) return;
+                    try {
+                      const res = await client.trackSupportInquiry(inqTrackCode.trim());
+                      setInqTrackResult(
+                        res.admin_reply
+                          ? `✓ Admin Reply: ${res.admin_reply}`
+                          : "⏳ Open — Admin will reply soon!"
+                      );
+                    } catch {
+                      setInqTrackResult("❌ Code not found.");
+                    }
+                  }}
+                  style={styles.coralPillBtn}
+                >
+                  <Text style={styles.coralPillBtnText}>Check</Text>
+                </TouchableOpacity>
+              </View>
+              {inqTrackResult && (
+                <Text style={{ marginTop: 8, fontSize: 12, fontWeight: "700", color: "#0F172A" }}>
+                  {inqTrackResult}
+                </Text>
+              )}
             </View>
           )}
 

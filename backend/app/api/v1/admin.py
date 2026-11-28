@@ -638,3 +638,72 @@ async def review_admin_verification_request(
         payload.admin_note or ("Verified badge granted" if approved else "Verification request declined"),
     )
     return {"reviewed": True, "is_verified": approved, "request": updated_req}
+
+
+class PublicSupportInquiryPayload(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    email: str = Field(default="", max_length=120)
+    topic: str = Field(default="General Question", max_length=60)
+    message: str = Field(..., min_length=5, max_length=1000)
+    username: str = Field(default="", max_length=50)
+
+
+class AdminInquiryReplyPayload(BaseModel):
+    reply: str = Field(..., min_length=2, max_length=1000)
+    status: str = Field(default="replied", pattern="^(replied|resolved)$")
+
+
+@router.post("/support/inquiries")
+async def create_public_support_inquiry(
+    payload: PublicSupportInquiryPayload,
+) -> dict:
+    inquiry = admin_ops_store.create_support_inquiry(
+        name=payload.name,
+        email=payload.email,
+        topic=payload.topic,
+        message=payload.message,
+        username=payload.username,
+    )
+    return {"submitted": True, "tracking_code": inquiry["tracking_code"], "inquiry": inquiry}
+
+
+@router.get("/support/inquiries/track/{tracking_code}")
+async def track_public_support_inquiry(tracking_code: str) -> dict:
+    inquiry = admin_ops_store.get_support_inquiry(tracking_code)
+    if not inquiry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Inquiry not found. Double-check your tracking code (e.g. VOXA-1234).",
+        )
+    return inquiry
+
+
+@router.get("/inquiries")
+async def list_admin_inquiries(
+    status_filter: str = Query(default="all", alias="status"),
+    admin: User = Depends(require_admin),
+) -> list[dict]:
+    return admin_ops_store.list_support_inquiries(status_filter=status_filter)
+
+
+@router.post("/inquiries/{tracking_code}/reply")
+async def reply_admin_inquiry(
+    tracking_code: str,
+    payload: AdminInquiryReplyPayload,
+    admin: User = Depends(require_admin),
+) -> dict:
+    updated = admin_ops_store.reply_support_inquiry(
+        tracking_code=tracking_code,
+        admin_username=admin.username,
+        reply_text=payload.reply,
+        next_status=payload.status,
+    )
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Inquiry not found.")
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "reply_inquiry",
+        updated["tracking_code"],
+        payload.reply.strip()[:80],
+    )
+    return {"replied": True, "inquiry": updated}

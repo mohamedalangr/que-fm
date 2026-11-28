@@ -786,5 +786,75 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify({ decision, admin_note: adminNote }),
       });
     },
+    submitSupportInquiry(payload: {
+      name: string;
+      email?: string;
+      topic: string;
+      message: string;
+      username?: string;
+    }): Promise<{
+      submitted: boolean;
+      tracking_code: string;
+      inquiry: {
+        tracking_code: string;
+        name: string;
+        email: string;
+        username: string;
+        topic: string;
+        message: string;
+        status: string;
+        admin_reply: string;
+        replied_by: string;
+        created_at: string;
+        replied_at: string;
+      };
+    }> {
+      return request('/admin/support/inquiries', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+    trackSupportInquiry(trackingCode: string): Promise<{
+      tracking_code: string;
+      name: string;
+      email: string;
+      username: string;
+      topic: string;
+      message: string;
+      status: string;
+      admin_reply: string;
+      replied_by: string;
+      created_at: string;
+      replied_at: string;
+    }> {
+      return request(`/admin/support/inquiries/track/${encodeURIComponent(trackingCode)}`);
+    },
+    getAdminInquiries(statusFilter = 'all'): Promise<
+      Array<{
+        tracking_code: string;
+        name: string;
+        email: string;
+        username: string;
+        topic: string;
+        message: string;
+        status: string;
+        admin_reply: string;
+        replied_by: string;
+        created_at: string;
+        replied_at: string;
+      }>
+    > {
+      return request(`/admin/inquiries?status=${encodeURIComponent(statusFilter)}`);
+    },
+    replyAdminInquiry(
+      trackingCode: string,
+      reply: string,
+      status: 'replied' | 'resolved' = 'replied'
+    ): Promise<{ replied: boolean }> {
+      return request(`/admin/inquiries/${encodeURIComponent(trackingCode)}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ reply, status }),
+      });
+    },
   };
 }

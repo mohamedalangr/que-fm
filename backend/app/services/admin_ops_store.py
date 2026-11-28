@@ -15,6 +15,7 @@ _LOCAL_ANNOUNCEMENT: dict[str, Any] = {
 }
 _LOCAL_AUDIT_LOGS: list[dict[str, Any]] = []
 _LOCAL_VERIFICATION_REQUESTS: dict[str, dict[str, Any]] = {}
+_LOCAL_SUPPORT_INQUIRIES: dict[str, dict[str, Any]] = {}
 
 
 def _rtdb_ref(path: str):
@@ -167,4 +168,90 @@ def review_verification_request(
         _rtdb_ref(f"verification_requests/{user_id}").set(updated)
     else:
         _LOCAL_VERIFICATION_REQUESTS[user_id] = updated
+    return updated
+
+
+def create_support_inquiry(
+    name: str,
+    email: str,
+    topic: str,
+    message: str,
+    username: str = "",
+) -> dict[str, Any]:
+    import random
+
+    code = f"VOXA-{random.randint(1000, 9999)}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    entry = {
+        "tracking_code": code,
+        "name": name.strip()[:80] or "Guest",
+        "email": email.strip()[:120],
+        "username": username.strip()[:50],
+        "topic": topic.strip()[:60] or "General",
+        "message": message.strip()[:1000],
+        "status": "open",
+        "admin_reply": "",
+        "replied_by": "",
+        "created_at": now_iso,
+        "replied_at": "",
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref(f"support_inquiries/{code}").set(entry)
+    else:
+        _LOCAL_SUPPORT_INQUIRIES[code] = entry
+    return entry
+
+
+def get_support_inquiry(tracking_code: str) -> dict[str, Any] | None:
+    code = tracking_code.strip().upper()
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref(f"support_inquiries/{code}").get()
+            if isinstance(raw, dict):
+                return raw
+        except Exception:
+            pass
+        return None
+    return _LOCAL_SUPPORT_INQUIRIES.get(code)
+
+
+def list_support_inquiries(status_filter: str = "all") -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref("support_inquiries").get()
+            if isinstance(raw, dict):
+                items = [v for v in raw.values() if isinstance(v, dict)]
+        except Exception:
+            items = []
+    else:
+        items = list(_LOCAL_SUPPORT_INQUIRIES.values())
+
+    if status_filter and status_filter != "all":
+        items = [x for x in items if str(x.get("status", "")) == status_filter]
+    items.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+    return items
+
+
+def reply_support_inquiry(
+    tracking_code: str,
+    admin_username: str,
+    reply_text: str,
+    next_status: str = "replied",
+) -> dict[str, Any] | None:
+    existing = get_support_inquiry(tracking_code)
+    if not existing:
+        return None
+    code = str(existing["tracking_code"])
+    updated = {
+        **existing,
+        "status": next_status,
+        "admin_reply": reply_text.strip()[:1000],
+        "replied_by": admin_username,
+        "replied_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref(f"support_inquiries/{code}").set(updated)
+    else:
+        _LOCAL_SUPPORT_INQUIRIES[code] = updated
     return updated
