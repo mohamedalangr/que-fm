@@ -735,6 +735,12 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     },
     getMyVerificationRequest(): Promise<{
       is_verified: boolean;
+      eligibility?: {
+        eligible: boolean;
+        completed: number;
+        total: number;
+        checks: Array<{ id: string; label: string; met: boolean }>;
+      };
       request: {
         user_id: string;
         username: string;

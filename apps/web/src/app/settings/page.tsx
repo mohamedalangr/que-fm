@@ -80,6 +80,12 @@ export default function SettingsPage() {
     social_link?: string;
     admin_note?: string;
   } | null>(null);
+  const [verifEligibility, setVerifEligibility] = useState<{
+    eligible: boolean;
+    completed: number;
+    total: number;
+    checks: Array<{ id: string; label: string; met: boolean }>;
+  } | null>(null);
   const [verifReason, setVerifReason] = useState("");
   const [verifSocialLink, setVerifSocialLink] = useState("");
   const [submittingVerif, setSubmittingVerif] = useState(false);
@@ -117,7 +123,10 @@ export default function SettingsPage() {
       setNotifPrefs(me.notification_prefs || {});
       voxaApi
         .getMyVerificationRequest()
-        .then((res) => setVerifRequest(res.request))
+        .then((res) => {
+          setVerifRequest(res.request);
+          if (res.eligibility) setVerifEligibility(res.eligibility);
+        })
         .catch(() => {});
     } catch {
       setIsUnauthenticated(true);
@@ -749,7 +758,10 @@ export default function SettingsPage() {
               </span>
             </h2>
             <p className="text-xs text-slate-500">
-              Request an official blue checkmark on your Voxa profile & Q&A cards.
+              Complete all 4 milestones to unlock your official blue checkmark request.{" "}
+              <Link href="/policies" className="font-bold text-sky-600 hover:underline">
+                View Policies →
+              </Link>
             </p>
           </div>
           {user?.is_verified && (
@@ -758,6 +770,43 @@ export default function SettingsPage() {
             </span>
           )}
         </div>
+
+        {/* 4-Milestone Verification Progress Checklist */}
+        {!user?.is_verified && verifEligibility && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-extrabold text-slate-800">
+              <span>Verification Milestones</span>
+              <span className="text-sky-600">
+                {verifEligibility.completed} / {verifEligibility.total} Completed
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#FF5A36] to-sky-500 transition-all duration-500"
+                style={{
+                  width: `${Math.round(
+                    (verifEligibility.completed / Math.max(1, verifEligibility.total)) * 100
+                  )}%`,
+                }}
+              />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-1.5">
+              {verifEligibility.checks.map((chk) => (
+                <div
+                  key={chk.id}
+                  className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
+                    chk.met
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : "bg-white text-slate-500 border border-slate-200"
+                  }`}
+                >
+                  <span>{chk.met ? "✅" : "⬜"}</span>
+                  <span className="truncate">{chk.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {user?.is_verified ? (
           <div className="rounded-xl bg-sky-50/70 border border-sky-100 p-3 text-xs font-bold text-sky-800">
@@ -822,10 +871,14 @@ export default function SettingsPage() {
             />
             <button
               type="submit"
-              disabled={submittingVerif}
-              className="rounded-full bg-sky-500 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-sky-600 transition disabled:opacity-60"
+              disabled={submittingVerif || (verifEligibility !== null && !verifEligibility.eligible)}
+              className="rounded-full bg-sky-500 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-sky-600 transition disabled:opacity-50"
             >
-              {submittingVerif ? "Submitting..." : "Request Verified Badge ✓"}
+              {verifEligibility && !verifEligibility.eligible
+                ? `🔒 Complete ${verifEligibility.total - verifEligibility.completed} More Milestone(s) to Unlock`
+                : submittingVerif
+                ? "Submitting..."
+                : "Request Verified Badge ✓"}
             </button>
           </form>
         )}

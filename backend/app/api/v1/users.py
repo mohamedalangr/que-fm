@@ -855,15 +855,45 @@ async def toggle_follow_user(
     return {"following": True, "username": target.username}
 
 
+def _compute_verification_eligibility(user: User, db: Session) -> dict:
+    bio_ok = len(str(getattr(user, "bio", "") or "").strip()) >= 10
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        answered = int(getattr(user, "answered_count", 0) or 0)
+        likes = int(getattr(user, "total_likes_count", 0) or 0)
+        followers = int(getattr(user, "followers_count", 0) or 0)
+    else:
+        answered = int(getattr(user, "answered_count", 0) or 0)
+        likes = int(getattr(user, "total_likes_count", 0) or 0)
+        followers = 0
+    streak = int(getattr(user, "streak_days", 0) or 0)
+    coins = int(getattr(user, "coins_balance", 0) or 0)
+
+    checks = [
+        {"id": "profile", "label": "Complete Profile (Bio 10+ chars)", "met": bio_ok},
+        {"id": "answers", "label": f"Active Creator ({answered}/10 Published Answers)", "met": answered >= 10},
+        {"id": "love", "label": f"Community Love ({likes}/25 Likes or {followers}/5 Followers)", "met": likes >= 25 or followers >= 5},
+        {"id": "streak", "label": f"Consistent Streak ({streak}/3d Streak & {coins}/200 Coins)", "met": streak >= 3 and coins >= 200},
+    ]
+    completed = sum(1 for c in checks if c["met"])
+    return {
+        "eligible": completed == len(checks),
+        "completed": completed,
+        "total": len(checks),
+        "checks": checks,
+    }
+
+
 @router.get("/me/verification-request")
 async def get_my_verification_request(
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     from app.services import admin_ops_store
 
     req = admin_ops_store.get_verification_request(current_user.id)
     return {
         "is_verified": bool(getattr(current_user, "is_verified", False)),
+        "eligibility": _compute_verification_eligibility(current_user, db),
         "request": req,
     }
 
@@ -872,6 +902,7 @@ async def get_my_verification_request(
 async def submit_my_verification_request(
     payload: dict,
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     from app.services import admin_ops_store
 
@@ -879,6 +910,12 @@ async def submit_my_verification_request(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Your account is already verified!",
+        )
+    elig = _compute_verification_eligibility(current_user, db)
+    if not elig["eligible"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Complete all 4 verification milestones first ({elig['completed']}/4 completed).",
         )
     reason = str(payload.get("reason") or "").strip()
     social_link = str(payload.get("social_link") or "").strip()

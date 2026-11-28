@@ -312,6 +312,9 @@ export default function StandaloneLandingPage() {
           © 2026 • {t.landingBadge}
         </div>
         <div className="flex items-center gap-5 font-bold text-slate-500">
+          <Link href="/policies" className="hover:text-[#FF5A36]">
+            {lang === "ar" ? "السياسات والشروط" : "Policies & Rules"}
+          </Link>
           <Link href="/login" className="hover:text-[#FF5A36]">
             {t.login}
           </Link>
