@@ -346,6 +346,7 @@ class AdminUserUpdateRequest(BaseModel):
     is_boosted: Optional[bool] = None
     is_admin: Optional[bool] = None
     is_suspended: Optional[bool] = None
+    is_verified: Optional[bool] = None
 
 
 class AdminOverviewResponse(BaseModel):

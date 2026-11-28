@@ -552,6 +552,7 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         is_boosted: boolean;
         is_admin: boolean;
         is_suspended: boolean;
+        is_verified: boolean;
       }>
     ): Promise<UserPublicProfile> {
       return request<UserPublicProfile>(`/admin/users/${encodeURIComponent(userId)}`, {

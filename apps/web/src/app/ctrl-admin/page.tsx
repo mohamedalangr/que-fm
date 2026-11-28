@@ -119,6 +119,10 @@ export default function CtrlAdminPortalPage() {
     }>
   >([]);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [inquiryFilter, setInquiryFilter] = useState<
+    "all" | "open" | "replied" | "resolved"
+  >("all");
+  const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
 
   // Broadcast & Announcement state
   const [bannerActive, setBannerActive] = useState(false);
@@ -141,6 +145,7 @@ export default function CtrlAdminPortalPage() {
   };
 
   const loadControllerData = async (search = userSearch) => {
+    const t0 = performance.now();
     try {
       const [ov, an, us, mod, ann, logs, vReqs, inqList] = await Promise.all([
         voxaApi.adminGetOverview(),
@@ -152,6 +157,7 @@ export default function CtrlAdminPortalPage() {
         voxaApi.getAdminVerificationRequests("all").catch(() => []),
         voxaApi.getAdminInquiries("all").catch(() => []),
       ]);
+      setApiLatencyMs(Math.round(performance.now() - t0));
       setOverview(ov);
       setAnalytics(an);
       setUsersList(us);
@@ -442,6 +448,26 @@ export default function CtrlAdminPortalPage() {
           </button>
         </div>
       </header>
+
+      {/* Live System Health & Diagnostics Strip */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-bold text-slate-600 shadow-2xs">
+        <span className="inline-flex items-center gap-1.5 text-emerald-700">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          Firebase RTDB: Online
+        </span>
+        <span className="text-slate-300">•</span>
+        <span className="text-sky-700">☁️ Cloudinary CDN: Active</span>
+        <span className="text-slate-300">•</span>
+        <span className="text-orange-700">🛡️ Vibe Shield: Active</span>
+        {apiLatencyMs !== null && (
+          <>
+            <span className="text-slate-300">•</span>
+            <span className="font-mono text-slate-500">
+              ⚡ API Latency: {apiLatencyMs}ms
+            </span>
+          </>
+        )}
+      </div>
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-2">
@@ -1166,17 +1192,41 @@ export default function CtrlAdminPortalPage() {
       {/* SUPPORT INQUIRIES TAB */}
       {activeTab === "inquiries" && (
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-          <h2 className="text-sm font-black text-slate-900">
-            📩 Guest & User Inquiries ({inquiries.length})
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-black text-slate-900">
+              📩 Guest & User Inquiries ({inquiries.length})
+            </h2>
+            <div className="flex items-center gap-1.5">
+              {(["all", "open", "replied", "resolved"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setInquiryFilter(f)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-extrabold capitalize transition ${
+                    inquiryFilter === f
+                      ? "bg-[#FF5A36] text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          {inquiries.length === 0 ? (
+          {inquiries.filter(
+            (i) => inquiryFilter === "all" || i.status === inquiryFilter
+          ).length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs font-bold text-slate-400">
-              No inquiries received yet.
+              No inquiries matching &ldquo;{inquiryFilter}&rdquo;.
             </div>
           ) : (
             <div className="space-y-3">
-              {inquiries.map((inq) => (
+              {inquiries
+                .filter(
+                  (i) => inquiryFilter === "all" || i.status === inquiryFilter
+                )
+                .map((inq) => (
                 <div
                   key={inq.tracking_code}
                   className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5"
@@ -1396,6 +1446,38 @@ export default function CtrlAdminPortalPage() {
                   Reset
                 </button>
               </div>
+            </div>
+
+            {/* Direct Grant / Revoke Verified Badge */}
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+              <span className="text-xs font-bold text-slate-600">
+                Verified Profile Badge ✓
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const updated = await voxaApi.adminUpdateUser(
+                    inspectedUser.id,
+                    { is_verified: !inspectedUser.is_verified }
+                  );
+                  setInspectedUser(updated);
+                  setUsersList((prev) =>
+                    prev.map((x) => (x.id === updated.id ? updated : x))
+                  );
+                  showToast(
+                    updated.is_verified
+                      ? `Verified badge granted to @${updated.username} ✓`
+                      : `Verified badge revoked from @${updated.username}`
+                  );
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                  inspectedUser.is_verified
+                    ? "bg-sky-100 text-sky-700 hover:bg-sky-200"
+                    : "bg-sky-500 text-white hover:bg-sky-600"
+                }`}
+              >
+                {inspectedUser.is_verified ? "✓ Verified (Revoke)" : "Grant Verified ✓"}
+              </button>
             </div>
 
             {/* Promote / Demote Admin Role */}

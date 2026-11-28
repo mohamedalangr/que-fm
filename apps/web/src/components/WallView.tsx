@@ -65,6 +65,11 @@ export function WallView() {
   const [wallSearchQuery, setWallSearchQuery] = useState<string>("");
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [claimingDaily, setClaimingDaily] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("voxa_onboarding_dismissed") !== "1";
+  });
+  const [copiedMyLink, setCopiedMyLink] = useState(false);
   const [loading, setLoading] = useState(true);
   const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
 
@@ -283,6 +288,62 @@ export function WallView() {
           </button>
         </div>
       </div>
+
+      {/* First-Time Onboarding Quickstart Card */}
+      {showOnboarding && (
+        <div className="rounded-3xl border border-orange-200/80 bg-gradient-to-r from-orange-50 via-white to-rose-50 p-4 shadow-xs">
+          <div className="flex items-start justify-between gap-2 mb-2.5">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">
+                {lang === "ar" ? "✨ مرحباً بك في Voxa.fm!" : "✨ Welcome to Voxa.fm — Quick Start"}
+              </h3>
+              <p className="text-[11px] font-medium text-slate-500">
+                {lang === "ar"
+                  ? "3 خطوات سريعة لتبدأ في استقبال الأسئلة المجهولة:"
+                  : "3 quick steps to start receiving anonymous questions:"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowOnboarding(false);
+                window.localStorage.setItem("voxa_onboarding_dismissed", "1");
+              }}
+              className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-bold text-slate-400 hover:text-slate-700"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Link
+              href="/settings"
+              className="rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            >
+              1. 📸 Set Avatar &amp; Cover →
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                const raw = window.localStorage.getItem("voxa_user");
+                const u = raw ? (JSON.parse(raw) as { username?: string }) : null;
+                const url = `${window.location.origin}/u/${u?.username || ""}`;
+                navigator.clipboard?.writeText(url).catch(() => {});
+                setCopiedMyLink(true);
+                setTimeout(() => setCopiedMyLink(false), 2000);
+              }}
+              className="rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-start text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            >
+              {copiedMyLink ? "2. ✓ Link Copied!" : "2. 🔗 Copy My Voxa Link"}
+            </button>
+            <Link
+              href="/inbox"
+              className="rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            >
+              3. 🎙️ Answer 1st Question →
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Interactive Spin the Q&A Wheel Result Card */}
       {wheelChallenge && (

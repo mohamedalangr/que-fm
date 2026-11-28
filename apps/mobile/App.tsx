@@ -301,6 +301,7 @@ export default function VoxaMobileApp() {
   const [inqTrackCode, setInqTrackCode] = useState("");
   const [inqTrackResult, setInqTrackResult] = useState<string | null>(null);
   const [sendingInq, setSendingInq] = useState(false);
+  const [showMobileOnboarding, setShowMobileOnboarding] = useState(true);
 
   const client = createVoxaClient({
     baseUrl: API_URL,
@@ -1506,6 +1507,53 @@ export default function VoxaMobileApp() {
             />
           }
         >
+          {showMobileOnboarding && (
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: "#FFF7ED",
+                  borderColor: "#FED7AA",
+                  marginBottom: 12,
+                },
+              ]}
+            >
+              <View style={styles.cardTop}>
+                <Text style={[styles.pageHeading, { marginBottom: 4, fontSize: 15 }]}>
+                  ✨ Quick Start on Voxa.fm
+                </Text>
+                <TouchableOpacity onPress={() => setShowMobileOnboarding(false)}>
+                  <Text style={styles.deleteText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={[styles.anonLabel, { marginBottom: 10 }]}>
+                Share your personal link to receive anonymous questions!
+              </Text>
+              <View style={styles.rowGap}>
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerHaptic("light");
+                    Share.share({
+                      message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                    });
+                  }}
+                  style={styles.coralPillBtn}
+                >
+                  <Text style={styles.coralPillBtnText}>🔗 Share My Link</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerHaptic("light");
+                    setActiveTab("inbox");
+                  }}
+                  style={styles.switchChip}
+                >
+                  <Text style={styles.switchChipText}>🎙️ Open Inbox</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           <View style={[styles.cardTop, { alignItems: "center", marginBottom: 10 }]}>
             <Text style={styles.pageHeading}>{t.topQuestions}</Text>
             <View style={styles.rowGap}>
@@ -1717,6 +1765,53 @@ export default function VoxaMobileApp() {
             />
           }
         >
+          {showMobileOnboarding && (
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: "#FFF7ED",
+                  borderColor: "#FED7AA",
+                  marginBottom: 12,
+                },
+              ]}
+            >
+              <View style={styles.cardTop}>
+                <Text style={[styles.pageHeading, { marginBottom: 4, fontSize: 15 }]}>
+                  ✨ Quick Start on Voxa.fm
+                </Text>
+                <TouchableOpacity onPress={() => setShowMobileOnboarding(false)}>
+                  <Text style={styles.deleteText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={[styles.anonLabel, { marginBottom: 10 }]}>
+                Share your personal link to receive anonymous questions!
+              </Text>
+              <View style={styles.rowGap}>
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerHaptic("light");
+                    Share.share({
+                      message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                    });
+                  }}
+                  style={styles.coralPillBtn}
+                >
+                  <Text style={styles.coralPillBtnText}>🔗 Share My Link</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerHaptic("light");
+                    setActiveTab("inbox");
+                  }}
+                  style={styles.switchChip}
+                >
+                  <Text style={styles.switchChipText}>🎙️ Open Inbox</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           <View style={[styles.cardTop, { alignItems: "center", marginBottom: 10 }]}>
             <Text style={styles.pageHeading}>{t.inbox}</Text>
             <View style={styles.rowGap}>

@@ -119,6 +119,19 @@ body {
   transform: translateY(-1px);
 }
 
+/* Polished Dark Mode Input & Border Contrast */
+html.voxa-dark input,
+html.voxa-dark textarea,
+html.voxa-dark select {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+html.voxa-dark input::placeholder,
+html.voxa-dark textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
 /* Midnight Late-Night Dark Mode Overrides (☀️ ↔ 🌙) */
 html.voxa-dark {
   color-scheme: dark;
