@@ -82,6 +82,9 @@ export function BottomNavBar() {
           >
             <Eye className="h-5 w-5" />
             <span>{t.wall}</span>
+            {pathname === "/wall" && (
+              <span className="h-1 w-4 rounded-full bg-[#FF5A36]" />
+            )}
           </Link>
 
           {/* Inbox with Real Live Pending Count Badge */}
@@ -102,6 +105,9 @@ export function BottomNavBar() {
               )}
             </div>
             <span>{t.inbox}</span>
+            {pathname?.startsWith("/inbox") && (
+              <span className="h-1 w-4 rounded-full bg-[#FF5A36]" />
+            )}
           </Link>
 
           {/* Center Floating Coral '+' Button */}

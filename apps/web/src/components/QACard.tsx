@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { VoiceWaveformPlayer } from "./VoiceWaveformPlayer";
 import { IncognitoAvatar } from "./IncognitoAvatar";
+import { UserAvatar } from "./UserAvatar";
 import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { playVoxaSfx } from "@/lib/sfx";
@@ -338,13 +339,11 @@ export function QACard({
       {/* Creator Author Row */}
       <div className="flex items-center gap-2.5 my-3">
         <Link href={`/u/${item.author.username}`}>
-          <img
-            src={
-              voxaApi.resolveMediaUrl(item.author.avatar_url) ||
-              `https://api.dicebear.com/9.x/glass/svg?seed=${item.author.username}`
-            }
+          <UserAvatar
+            src={item.author.avatar_url}
+            username={item.author.username}
             alt={item.author.display_name}
-            className="h-8 w-8 rounded-full border border-slate-200 object-cover"
+            className="h-8 w-8 rounded-full border border-slate-200 bg-slate-100 object-cover"
           />
         </Link>
         <div className="leading-tight">

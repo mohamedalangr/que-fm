@@ -70,6 +70,10 @@ export function WallView() {
     return window.localStorage.getItem("voxa_onboarding_dismissed") !== "1";
   });
   const [copiedMyLink, setCopiedMyLink] = useState(false);
+  const [hideTopQuestions, setHideTopQuestions] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("voxa_hide_top_q") === "1";
+  });
   const [loading, setLoading] = useState(true);
   const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
 
@@ -424,14 +428,34 @@ export function WallView() {
           <h2 className="text-sm font-extrabold text-slate-900">
             Top questions
           </h2>
-          <Link
-            href="/inbox"
-            className="text-xs font-bold text-slate-400 hover:text-[#FF5A36]"
-          >
-            Browse all
-          </Link>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !hideTopQuestions;
+                setHideTopQuestions(next);
+                window.localStorage.setItem("voxa_hide_top_q", next ? "1" : "0");
+              }}
+              className="text-xs font-bold text-slate-400 hover:text-[#FF5A36] transition"
+            >
+              {hideTopQuestions
+                ? lang === "ar"
+                  ? "إظهار"
+                  : "Show"
+                : lang === "ar"
+                ? "إخفاء"
+                : "Hide"}
+            </button>
+            <Link
+              href="/inbox"
+              className="text-xs font-bold text-slate-400 hover:text-[#FF5A36]"
+            >
+              Browse all
+            </Link>
+          </div>
         </div>
 
+        {!hideTopQuestions && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {topQuestions.map((tq) => (
             <div
@@ -473,6 +497,7 @@ export function WallView() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* Feature 4: Top Creators Streak & Flame Leaderboard Strip */}
