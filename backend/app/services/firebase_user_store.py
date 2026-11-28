@@ -1,4 +1,5 @@
 import hashlib
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -344,7 +345,21 @@ def username_available(username: str) -> bool:
     )
 
 
+_USERS_CACHE: tuple[float, list[FirebaseUser]] | None = None
+_USERS_CACHE_TTL_SEC = 10.0
+
+
+def _invalidate_users_cache() -> None:
+    global _USERS_CACHE
+    _USERS_CACHE = None
+
+
 def list_users() -> list[FirebaseUser]:
+    global _USERS_CACHE
+    now = time.monotonic()
+    if _USERS_CACHE is not None and (now - _USERS_CACHE[0]) < _USERS_CACHE_TTL_SEC:
+        return list(_USERS_CACHE[1])
+
     records = db.reference("/users", app=_app()).get() or {}
     if not isinstance(records, dict):
         raise ValueError("Firebase users collection has an invalid shape.")
@@ -353,7 +368,8 @@ def list_users() -> list[FirebaseUser]:
         for user_id, record in records.items()
         if (user := _decode_user(str(user_id), record)) is not None
     ]
-    return users
+    _USERS_CACHE = (now, users)
+    return list(users)
 
 
 def update_admin_user_fields(
@@ -361,6 +377,7 @@ def update_admin_user_fields(
     fields: dict[str, Any],
 ) -> FirebaseUser:
     allowed_fields = {"coins_balance", "is_boosted", "is_admin", "is_suspended", "is_verified"}
+    _invalidate_users_cache()
     if not fields or not set(fields).issubset(allowed_fields):
         raise ValueError("Invalid administrator user fields.")
     reference = db.reference(f"/users/{user_id}", app=_app())
