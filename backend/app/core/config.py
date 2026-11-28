@@ -167,4 +167,8 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-os.makedirs(settings.UPLOADS_DIR, exist_ok=True)
+try:
+    os.makedirs(settings.UPLOADS_DIR, exist_ok=True)
+except OSError:
+    settings.UPLOADS_DIR = Path("/tmp/voxa_uploads")
+    os.makedirs(settings.UPLOADS_DIR, exist_ok=True)
