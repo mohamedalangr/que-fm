@@ -153,10 +153,10 @@ class Settings(BaseSettings):
                 _DEVELOPMENT_ADMIN_PASSWORD,
                 "change-me-to-a-strong-password",
             }
-            or len(self.ADMIN_INITIAL_PASSWORD) < 16
+            or len(self.ADMIN_INITIAL_PASSWORD) < 8
         ):
             raise ValueError(
-                "Production requires ADMIN_INITIAL_PASSWORD of at least 16 characters"
+                "Production requires ADMIN_INITIAL_PASSWORD of at least 8 characters"
             )
         if not self.cors_origins_list or "*" in self.cors_origins_list:
             raise ValueError(
