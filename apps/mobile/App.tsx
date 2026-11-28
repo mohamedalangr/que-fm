@@ -2215,9 +2215,9 @@ export default function VoxaMobileApp() {
             <View style={[styles.rowGap, { flexWrap: "wrap", marginBottom: 12 }]}>
               {(
                 [
-                  { id: "sunset-coral", label: "Coral", hex: "#FF5A36" },
+                  { id: "sunset-glow", label: "Coral", hex: "#FF5A36" },
                   { id: "neon-pulse", label: "Violet", hex: "#7C3AED" },
-                  { id: "mint-aura", label: "Emerald", hex: "#059669" },
+                  { id: "cyber-mint", label: "Emerald", hex: "#059669" },
                   { id: "midnight", label: "Ocean", hex: "#0284C7" },
                 ] as const
               ).map((sw) => (

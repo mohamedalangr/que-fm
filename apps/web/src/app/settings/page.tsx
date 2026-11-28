@@ -701,11 +701,11 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              { id: "sunset-coral", label: "Coral", hex: "#FF5A36" },
+              { id: "sunset-glow", label: "Coral", hex: "#FF5A36" },
               { id: "neon-pulse", label: "Electric Violet", hex: "#7C3AED" },
-              { id: "mint-aura", label: "Emerald", hex: "#059669" },
+              { id: "cyber-mint", label: "Emerald", hex: "#059669" },
               { id: "midnight", label: "Ocean Blue", hex: "#0284C7" },
-              { id: "gold-rush", label: "Midnight Gold", hex: "#D97706" },
+              { id: "minimal-mono", label: "Minimal Mono", hex: "#334155" },
             ] as const
           ).map((swatch) => (
             <button
