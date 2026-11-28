@@ -8,6 +8,7 @@ import {
   LayoutAnimation,
   Modal,
   Platform,
+  RefreshControl,
   SafeAreaView,
   ScrollView,
   Share,
@@ -28,6 +29,7 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 import * as ImagePicker from "expo-image-picker";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   CreatorAnalyticsResponse,
   createVoxaClient,
@@ -43,6 +45,7 @@ const API_URL =
   process.env.EXPO_PUBLIC_API_URL || "https://voxa-platform-five.vercel.app/api/v1";
 const PUBLIC_WEB_ORIGIN =
   process.env.EXPO_PUBLIC_WEB_ORIGIN || "https://voxa-platform-sfit.vercel.app";
+const AUTH_STORAGE_KEY = "@voxa/auth_session_v1";
 
 type MobileLang = "en" | "ar";
 
@@ -145,6 +148,9 @@ export default function VoxaMobileApp() {
   const [myAnswers, setMyAnswers] = useState<QACardItem[]>([]);
   const [profileSort, setProfileSort] = useState<"latest" | "top">("latest");
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true);
+  const [networkError, setNetworkError] = useState<string | null>(null);
   const [analyticsData, setAnalyticsData] =
     useState<CreatorAnalyticsResponse | null>(null);
   const [insightsModalOpen, setInsightsModalOpen] = useState(false);
@@ -218,14 +224,30 @@ export default function VoxaMobileApp() {
     getToken: () => token,
   });
 
+  const persistSession = async (
+    nextToken: string,
+    nextUser: UserPublicProfile
+  ) => {
+    try {
+      await AsyncStorage.setItem(
+        AUTH_STORAGE_KEY,
+        JSON.stringify({ token: nextToken, user: nextUser })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const loadAppContent = async (
     activeToken: string,
     userObj: UserPublicProfile,
     currentFeedTab = feedTab,
     currentInboxFilter = inboxFilter,
-    currentProfileSort = profileSort
+    currentProfileSort = profileSort,
+    silent = false
   ) => {
-    setLoading(true);
+    if (!silent) setLoading(true);
+    setNetworkError(null);
     try {
       const authed = createVoxaClient({
         baseUrl: API_URL,
@@ -256,10 +278,77 @@ export default function VoxaMobileApp() {
       setFeed(fList);
       setInbox(iList);
       setMyAnswers(uAnswers);
-    } catch {
-      // handle gracefully
+    } catch (err: unknown) {
+      setNetworkError(
+        err instanceof Error && err.message
+          ? err.message
+          : "No internet connection. Tap to retry."
+      );
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+    }
+  };
+
+  // Restore saved session on app launch
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+        if (raw && active) {
+          const parsed = JSON.parse(raw) as {
+            token?: string;
+            user?: UserPublicProfile;
+          };
+          if (parsed?.token && parsed?.user) {
+            setToken(parsed.token);
+            setCurrentUser(parsed.user);
+            setMutedWordsInput(parsed.user.muted_words || "");
+            setScreenMode("app");
+            setActiveTab("wall");
+            loadAppContent(parsed.token, parsed.user);
+            // Refresh profile silently in background
+            const authed = createVoxaClient({
+              baseUrl: API_URL,
+              getToken: () => parsed.token || null,
+            });
+            authed
+              .getMe()
+              .then((freshUser) => {
+                if (!active) return;
+                setCurrentUser(freshUser);
+                persistSession(parsed.token!, freshUser);
+              })
+              .catch(() => {
+                // Keep cached session if offline
+              });
+          }
+        }
+      } catch {
+        // ignore corrupt cache
+      } finally {
+        if (active) setRestoringSession(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRefresh = async () => {
+    if (!token || !currentUser) return;
+    setRefreshing(true);
+    try {
+      await loadAppContent(
+        token,
+        currentUser,
+        feedTab,
+        inboxFilter,
+        profileSort,
+        true
+      );
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -294,6 +383,7 @@ export default function VoxaMobileApp() {
       setToken(res.access_token);
       setCurrentUser(res.user);
       setMutedWordsInput(res.user.muted_words || "");
+      await persistSession(res.access_token, res.user);
       setScreenMode("app");
       setActiveTab("wall");
       await loadAppContent(res.access_token, res.user);
@@ -330,6 +420,7 @@ export default function VoxaMobileApp() {
       setToken(res.access_token);
       setCurrentUser(res.user);
       setMutedWordsInput(res.user.muted_words || "");
+      await persistSession(res.access_token, res.user);
       setScreenMode("app");
       setActiveTab("inbox");
       await loadAppContent(res.access_token, res.user);
@@ -344,8 +435,10 @@ export default function VoxaMobileApp() {
   };
 
   const handleLogout = () => {
+    AsyncStorage.removeItem(AUTH_STORAGE_KEY).catch(() => {});
     setToken(null);
     setCurrentUser(null);
+    setNetworkError(null);
     setAuthUsername("");
     setAuthPassword("");
     setScreenMode("landing");
@@ -551,6 +644,18 @@ export default function VoxaMobileApp() {
       setUploadingMedia(false);
     }
   };
+
+  if (restoringSession) {
+    return (
+      <SafeAreaView style={[styles.container, styles.centerBox]}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+        <Text style={[styles.brandTitle, { fontSize: 30, marginBottom: 14 }]}>
+          voxa<Text style={styles.brandCoral}>.fm</Text>
+        </Text>
+        <ActivityIndicator size="large" color="#FF5A36" />
+      </SafeAreaView>
+    );
+  }
 
   // ============================================================================
   // 1. STANDALONE PUBLIC SCREENS (LANDING, LOGIN, SIGNUP — NO APP BARS)
@@ -988,6 +1093,29 @@ export default function VoxaMobileApp() {
         </View>
       </View>
 
+      {networkError && (
+        <TouchableOpacity
+          onPress={handleRefresh}
+          style={{
+            backgroundColor: "#FEF2F2",
+            borderBottomWidth: 1,
+            borderBottomColor: "#FECACA",
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Text style={{ color: "#B91C1C", fontSize: 12, fontWeight: "700", flex: 1 }}>
+            ⚠️ {networkError}
+          </Text>
+          <Text style={{ color: "#FF5A36", fontSize: 12, fontWeight: "900", marginLeft: 10 }}>
+            Retry ↻
+          </Text>
+        </TouchableOpacity>
+      )}
+
       {loading ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color="#FF5A36" />
@@ -999,6 +1127,14 @@ export default function VoxaMobileApp() {
             transform: [{ translateY: slideAnim }],
           }}
           contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#FF5A36"
+              colors={["#FF5A36"]}
+            />
+          }
         >
           <View style={[styles.cardTop, { alignItems: "center", marginBottom: 10 }]}>
             <Text style={styles.pageHeading}>{t.topQuestions}</Text>
@@ -1172,7 +1308,17 @@ export default function VoxaMobileApp() {
           {feed.map(renderQACard)}
         </Animated.ScrollView>
       ) : activeTab === "inbox" ? (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#FF5A36"
+              colors={["#FF5A36"]}
+            />
+          }
+        >
           <View style={[styles.cardTop, { alignItems: "center", marginBottom: 10 }]}>
             <Text style={styles.pageHeading}>{t.inbox}</Text>
             <View style={styles.rowGap}>
@@ -1349,7 +1495,17 @@ export default function VoxaMobileApp() {
           })}
         </ScrollView>
       ) : activeTab === "profile" ? (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#FF5A36"
+              colors={["#FF5A36"]}
+            />
+          }
+        >
           <View style={[styles.card, { padding: 0, overflow: "hidden" }]}>
             {/* Full-Width Cover Banner + Avatar Photo */}
             <View style={{ height: 140, backgroundColor: "#0F172A", position: "relative" }}>

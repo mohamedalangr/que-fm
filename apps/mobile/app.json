@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
+    "icon": "./assets/icon.png",
     "scheme": "voxa",
     "plugins": [
       [
@@ -17,7 +18,9 @@
       ]
     ],
     "splash": {
-      "backgroundColor": "#F8FAFC"
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FF454C"
     },
     "ios": {
       "supportsTablet": true,
@@ -30,6 +33,10 @@
     },
     "android": {
       "package": "app.voxa.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FF454C"
+      },
       "permissions": [
         "RECORD_AUDIO",
         "CAMERA",
