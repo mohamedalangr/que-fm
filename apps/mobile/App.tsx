@@ -29,6 +29,7 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 import * as ImagePicker from "expo-image-picker";
+import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   CreatorAnalyticsResponse,
@@ -176,6 +177,72 @@ export default function VoxaMobileApp() {
   // Native Spring Entrance Animation Value
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(16)).current;
+  const streakPulseAnim = useRef(new Animated.Value(1)).current;
+
+  // Floating Emoji Burst Micro-Animation
+  const [burstEmoji, setBurstEmoji] = useState<string | null>(null);
+  const burstOpacity = useRef(new Animated.Value(0)).current;
+  const burstTranslateY = useRef(new Animated.Value(0)).current;
+  const burstScale = useRef(new Animated.Value(0.5)).current;
+
+  const triggerHaptic = (kind: "light" | "medium" | "success" = "light") => {
+    try {
+      if (kind === "success") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else if (kind === "medium") {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      } else {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    } catch {
+      // Haptics unavailable on simulator/web
+    }
+  };
+
+  const triggerEmojiBurst = (emoji: string) => {
+    setBurstEmoji(emoji);
+    burstOpacity.setValue(1);
+    burstTranslateY.setValue(0);
+    burstScale.setValue(0.6);
+    Animated.parallel([
+      Animated.spring(burstScale, {
+        toValue: 1.45,
+        friction: 4,
+        tension: 90,
+        useNativeDriver: true,
+      }),
+      Animated.timing(burstTranslateY, {
+        toValue: -120,
+        duration: 680,
+        useNativeDriver: true,
+      }),
+      Animated.timing(burstOpacity, {
+        toValue: 0,
+        duration: 680,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setBurstEmoji(null));
+  };
+
+  // Continuous subtle breathing pulse on Daily Flame Streak pill
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(streakPulseAnim, {
+          toValue: 1.05,
+          duration: 1100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(streakPulseAnim, {
+          toValue: 1,
+          duration: 1100,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
 
   const triggerScreenSpring = () => {
     fadeAnim.setValue(0);
@@ -550,6 +617,9 @@ export default function VoxaMobileApp() {
     answerId: string,
     rx: "heart" | "laugh" | "fire" | "wow"
   ) => {
+    const emojiMap = { heart: "❤️", laugh: "😂", fire: "🔥", wow: "😮" };
+    triggerHaptic("light");
+    triggerEmojiBurst(emojiMap[rx]);
     try {
       const res = await client.reactToAnswer(answerId, rx);
       const updateList = (list: QACardItem[]) =>
@@ -1072,27 +1142,31 @@ export default function VoxaMobileApp() {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={async () => {
-              try {
-                const res = await client.claimDailyFlameReward();
-                const me = await client.getMe();
-                setCurrentUser(me);
-                Alert.alert("Daily Flame Reward 🔥", res.message);
-              } catch (e: unknown) {
-                Alert.alert(
-                  "Daily Claim",
-                  e instanceof Error ? e.message : "Try again tomorrow!"
-                );
-              }
-            }}
-            style={styles.streakPill}
-          >
-            <Text style={styles.streakText}>
-              🎁 🔥 {currentUser?.streak_days || 3}d •{" "}
-              {currentUser?.coins_balance || 150}
-            </Text>
-          </TouchableOpacity>
+          <Animated.View style={{ transform: [{ scale: streakPulseAnim }] }}>
+            <TouchableOpacity
+              onPress={async () => {
+                triggerHaptic("success");
+                triggerEmojiBurst("🔥");
+                try {
+                  const res = await client.claimDailyFlameReward();
+                  const me = await client.getMe();
+                  setCurrentUser(me);
+                  Alert.alert("Daily Flame Reward 🔥", res.message);
+                } catch (e: unknown) {
+                  Alert.alert(
+                    "Daily Claim",
+                    e instanceof Error ? e.message : "Try again tomorrow!"
+                  );
+                }
+              }}
+              style={styles.streakPill}
+            >
+              <Text style={styles.streakText}>
+                🎁 🔥 {currentUser?.streak_days || 3}d •{" "}
+                {currentUser?.coins_balance || 150}
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
         </View>
       </View>
 
@@ -1930,6 +2004,26 @@ export default function VoxaMobileApp() {
             </TouchableOpacity>
           </View>
         </ScrollView>
+      )}
+
+      {/* Floating Emoji Burst Overlay */}
+      {burstEmoji && (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            bottom: 110,
+            alignSelf: "center",
+            zIndex: 99,
+            opacity: burstOpacity,
+            transform: [
+              { translateY: burstTranslateY },
+              { scale: burstScale },
+            ],
+          }}
+        >
+          <Text style={{ fontSize: 44 }}>{burstEmoji}</Text>
+        </Animated.View>
       )}
 
       {/* Ask Composer Modal ('+' Floating Button) */}
