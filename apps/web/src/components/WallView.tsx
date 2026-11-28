@@ -130,8 +130,8 @@ export function WallView() {
     setPostingTop(true);
     try {
       if (!getStoredToken()) {
-        const auth = await voxaApi.login("layla", "voxa2026");
-        setStoredAuth(auth.access_token, auth.user);
+        window.location.href = "/login";
+        return;
       }
 
       let audioUrl: string | null = null;
@@ -188,8 +188,8 @@ export function WallView() {
     setClaimingDaily(true);
     try {
       if (!getStoredToken()) {
-        const auth = await voxaApi.login("layla", "voxa2026");
-        setStoredAuth(auth.access_token, auth.user);
+        window.location.href = "/login";
+        return;
       }
       const res = await voxaApi.claimDailyFlameReward();
       playVoxaSfx("coin");

@@ -129,13 +129,6 @@ export function VoiceRecorderStudio({ onVoiceReady }: VoiceRecorderStudioProps) 
               <Mic className="h-3.5 w-3.5 text-[#FF5A36]" />
               <span>Add 15s Voice Note</span>
             </button>
-            <button
-              type="button"
-              onClick={() => attachSynthesizedVoice(6)}
-              className="text-xs font-medium text-slate-500 hover:text-[#FF5A36] underline"
-            >
-              or attach 6s demo voice
-            </button>
           </>
         )}
 

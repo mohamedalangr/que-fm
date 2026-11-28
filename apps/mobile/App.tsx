@@ -376,8 +376,8 @@ export default function VoxaMobileApp() {
           hasAttachedVoice && replyText.trim()
             ? "hybrid"
             : hasAttachedVoice
-            ? "voice"
-            : "text",
+              ? "voice"
+              : "text",
         text_body: replyText.trim() || null,
         audio_url: hasAttachedVoice ? "/uploads/demo_layla_voice.wav" : null,
         audio_duration_sec: hasAttachedVoice
@@ -437,10 +437,10 @@ export default function VoxaMobileApp() {
         list.map((c) =>
           c.answer_id === answerId
             ? {
-                ...c,
-                poll_votes_a: res.poll_votes_a,
-                poll_votes_b: res.poll_votes_b,
-              }
+              ...c,
+              poll_votes_a: res.poll_votes_a,
+              poll_votes_b: res.poll_votes_b,
+            }
             : c
         );
       setFeed(updateList);
@@ -460,10 +460,10 @@ export default function VoxaMobileApp() {
         list.map((c) =>
           c.answer_id === answerId
             ? {
-                ...c,
-                likes_count: res.likes_count,
-                reactions: res.reactions,
-              }
+              ...c,
+              likes_count: res.likes_count,
+              reactions: res.reactions,
+            }
             : c
         );
       setFeed(updateList);
@@ -514,19 +514,19 @@ export default function VoxaMobileApp() {
       const result =
         source === "camera"
           ? await ImagePicker.launchCameraAsync({
-              mediaTypes: ["images"],
-              allowsEditing: true,
-              aspect: mediaTarget === "avatar" ? [1, 1] : [16, 9],
-              quality: 0.75,
-              base64: true,
-            })
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: mediaTarget === "avatar" ? [1, 1] : [16, 9],
+            quality: 0.75,
+            base64: true,
+          })
           : await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: ["images"],
-              allowsEditing: true,
-              aspect: mediaTarget === "avatar" ? [1, 1] : [16, 9],
-              quality: 0.75,
-              base64: true,
-            });
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: mediaTarget === "avatar" ? [1, 1] : [16, 9],
+            quality: 0.75,
+            base64: true,
+          });
 
       if (result.canceled || !result.assets?.[0]?.base64) return;
       setUploadingMedia(true);
@@ -660,21 +660,6 @@ export default function VoxaMobileApp() {
                   {authLoading ? "..." : t.login}
                 </Text>
               </TouchableOpacity>
-
-              <View style={styles.demoStrip}>
-                <Text style={styles.anonLabel}>Quick 1-Tap Demo Accounts:</Text>
-                <View style={[styles.rowGap, { marginTop: 8 }]}>
-                  {(["layla", "zaid", "noor"] as const).map((u) => (
-                    <TouchableOpacity
-                      key={u}
-                      onPress={() => handleLogin(u, "voxa2026")}
-                      style={styles.switchChip}
-                    >
-                      <Text style={styles.switchChipText}>@{u}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
             </View>
           )}
 
@@ -764,8 +749,8 @@ export default function VoxaMobileApp() {
           {item.question_mode === "shoutout"
             ? "• 👋 Shoutout"
             : hasPoll
-            ? "• ❤️❤️ Versus Poll"
-            : ""}
+              ? "• ❤️❤️ Versus Poll"
+              : ""}
         </Text>
 
         <Text style={styles.questionText}>{item.question_body}</Text>
@@ -1267,8 +1252,8 @@ export default function VoxaMobileApp() {
                     {item.question_mode === "shoutout"
                       ? "• 👋 Shoutout"
                       : item.question_mode === "versus"
-                      ? "• ❤️❤️ Versus"
-                      : ""}
+                        ? "• ❤️❤️ Versus"
+                        : ""}
                   </Text>
                   {item.is_anonymous && (
                     <TouchableOpacity
@@ -1342,8 +1327,8 @@ export default function VoxaMobileApp() {
                           {isRecordingVoice
                             ? `⏹ Stop (${15 - voiceDurationSec}s)`
                             : hasAttachedVoice
-                            ? `✅ ${Math.max(3, voiceDurationSec)}s Voice`
-                            : "🎙️ Add 15s Voice"}
+                              ? `✅ ${Math.max(3, voiceDurationSec)}s Voice`
+                              : "🎙️ Add 15s Voice"}
                         </Text>
                       </TouchableOpacity>
 
@@ -1467,51 +1452,51 @@ export default function VoxaMobileApp() {
               </View>
               <Text style={styles.answerText}>{currentUser?.bio}</Text>
 
-            <View style={[styles.rowGap, { marginTop: 10 }]}>
-              <View style={styles.switchChip}>
-                <Text style={styles.switchChipText}>
-                  🔒 {currentUser?.followers_count || 0} Followers
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={async () => {
-                  try {
-                    const list = await client.getMyFollowing();
-                    setFollowingList(list);
-                    setFollowingModalOpen(true);
-                  } catch {
-                    // ignore
-                  }
-                }}
-                style={styles.switchChip}
-              >
-                <Text style={[styles.switchChipText, { color: "#FF5A36" }]}>
-                  Following ({currentUser?.following_count || 0}) ↗
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.rowGap, { marginTop: 12 }]}>
-              {(["latest", "top"] as const).map((st) => (
+              <View style={[styles.rowGap, { marginTop: 10 }]}>
+                <View style={styles.switchChip}>
+                  <Text style={styles.switchChipText}>
+                    🔒 {currentUser?.followers_count || 0} Followers
+                  </Text>
+                </View>
                 <TouchableOpacity
-                  key={st}
-                  onPress={() => setProfileSort(st)}
-                  style={[
-                    styles.switchChip,
-                    profileSort === st && styles.switchChipActive,
-                  ]}
+                  onPress={async () => {
+                    try {
+                      const list = await client.getMyFollowing();
+                      setFollowingList(list);
+                      setFollowingModalOpen(true);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  style={styles.switchChip}
                 >
-                  <Text
-                    style={[
-                      styles.switchChipText,
-                      profileSort === st && styles.switchChipTextActive,
-                    ]}
-                  >
-                    {st.toUpperCase()}
+                  <Text style={[styles.switchChipText, { color: "#FF5A36" }]}>
+                    Following ({currentUser?.following_count || 0}) ↗
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </View>
+              </View>
+
+              <View style={[styles.rowGap, { marginTop: 12 }]}>
+                {(["latest", "top"] as const).map((st) => (
+                  <TouchableOpacity
+                    key={st}
+                    onPress={() => setProfileSort(st)}
+                    style={[
+                      styles.switchChip,
+                      profileSort === st && styles.switchChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.switchChipText,
+                        profileSort === st && styles.switchChipTextActive,
+                      ]}
+                    >
+                      {st.toUpperCase()}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           </View>
 
@@ -1538,14 +1523,14 @@ export default function VoxaMobileApp() {
                     style={[
                       styles.filterBtn,
                       currentUser?.vibe_filter_level === lvl &&
-                        styles.filterBtnActive,
+                      styles.filterBtnActive,
                     ]}
                   >
                     <Text
                       style={[
                         styles.filterBtnText,
                         currentUser?.vibe_filter_level === lvl &&
-                          styles.filterBtnTextActive,
+                        styles.filterBtnTextActive,
                       ]}
                     >
                       {lvl.toUpperCase()}

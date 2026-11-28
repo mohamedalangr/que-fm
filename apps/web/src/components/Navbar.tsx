@@ -166,15 +166,6 @@ export function Navbar() {
     }
   }, [notifOpen]);
 
-  const handleQuickDemoLogin = async (username: string) => {
-    try {
-      const res = await voxaApi.login(username, "voxa2026");
-      setStoredAuth(res.access_token, res.user);
-    } catch {
-      // ignore
-    }
-  };
-
   const profileHref = currentUser ? `/u/${currentUser.username}` : "/login";
 
   if (isStandalonePublicPage) {
@@ -582,31 +573,6 @@ export function Navbar() {
                     </Link>
                   ))}
                 </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-100">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
-                Quick Demo Account Switch
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(["layla", "zaid", "noor"] as const).map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    onClick={() => {
-                      handleQuickDemoLogin(u);
-                      setDrawerOpen(false);
-                    }}
-                    className={`rounded-lg py-1.5 text-xs font-bold transition ${
-                      currentUser?.username === u
-                        ? "bg-[#FF5A36] text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    @{u}
-                  </button>
-                ))}
               </div>
             </div>
           </div>
