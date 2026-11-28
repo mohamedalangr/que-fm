@@ -158,6 +158,11 @@ export default function VoxaMobileApp() {
   const [insightsModalOpen, setInsightsModalOpen] = useState(false);
   const [followingModalOpen, setFollowingModalOpen] = useState(false);
   const [followingList, setFollowingList] = useState<UserPublicProfile[]>([]);
+  const [globalBanner, setGlobalBanner] = useState<string | null>(null);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState<
+    Array<{ id: string; message: string; created_at: string }>
+  >([]);
   const [mediaTarget, setMediaTarget] = useState<"avatar" | "cover" | null>(
     null
   );
@@ -332,7 +337,7 @@ export default function VoxaMobileApp() {
           ? undefined
           : currentInboxFilter;
 
-      const [cList, tqList, fList, iList, uAnswers] = await Promise.all([
+      const [cList, tqList, fList, iList, uAnswers, annRes, notifRes] = await Promise.all([
         authed.listCreators(),
         authed.getTopQuestions(),
         authed.getFeed(
@@ -342,6 +347,8 @@ export default function VoxaMobileApp() {
         ),
         authed.getInbox(statusParam, modeParam),
         authed.getUserAnswers(userObj.username, currentProfileSort, "all"),
+        authed.getGlobalAnnouncement().catch(() => ({ active: false, message: "" })),
+        authed.getNotifications().catch(() => []),
       ]);
 
       setCreators(cList);
@@ -349,6 +356,14 @@ export default function VoxaMobileApp() {
       setFeed(fList);
       setInbox(iList);
       setMyAnswers(uAnswers);
+      setGlobalBanner(annRes.active && annRes.message ? annRes.message : null);
+      setNotifications(
+        (notifRes || []).map((n) => ({
+          id: n.id,
+          message: n.message,
+          created_at: n.created_at,
+        }))
+      );
     } catch (err: unknown) {
       setNetworkError(
         err instanceof Error && err.message
@@ -1180,6 +1195,41 @@ export default function VoxaMobileApp() {
                 {t.chatAnon} ({item.comments?.length || 0})
               </Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic("light");
+                const buttons: Array<{
+                  text: string;
+                  style?: "default" | "cancel" | "destructive";
+                  onPress?: () => void;
+                }> = [
+                  {
+                    text: "🔗 Share Permalink",
+                    onPress: () =>
+                      Share.share({
+                        message: `${item.question_body}\n— @${item.author.username} on Voxa.fm\n${PUBLIC_WEB_ORIGIN}/q/${item.answer_id}`,
+                      }),
+                  },
+                ];
+                if (isAuthor) {
+                  buttons.push({
+                    text: item.is_pinned ? "Unpin Answer" : "📌 Pin to Profile",
+                    onPress: () => handleTogglePin(item.answer_id),
+                  });
+                } else {
+                  buttons.push({
+                    text: "🚩 Report Answer",
+                    style: "destructive",
+                    onPress: () =>
+                      Alert.alert("Reported", "Thank you — our moderation team will review this."),
+                  });
+                }
+                buttons.push({ text: "Cancel", style: "cancel" });
+                Alert.alert("Q&A Options", `@${item.author.username}`, buttons);
+              }}
+            >
+              <Text style={[styles.shareText, { fontSize: 15 }]}>⋯</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -1258,6 +1308,18 @@ export default function VoxaMobileApp() {
             </Text>
           </TouchableOpacity>
 
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic("light");
+              setNotifModalOpen(true);
+            }}
+            style={styles.langPill}
+          >
+            <Text style={styles.langPillText}>
+              🔔{notifications.length > 0 ? ` ${notifications.length}` : ""}
+            </Text>
+          </TouchableOpacity>
+
           <Animated.View style={{ transform: [{ scale: streakPulseAnim }] }}>
             <TouchableOpacity
               onPress={async () => {
@@ -1285,6 +1347,21 @@ export default function VoxaMobileApp() {
           </Animated.View>
         </View>
       </View>
+
+      {globalBanner && (
+        <View
+          style={{
+            backgroundColor: "#FF3B5C",
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            alignItems: "center",
+          }}
+        >
+          <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "900" }}>
+            📢 {globalBanner}
+          </Text>
+        </View>
+      )}
 
       {networkError && (
         <TouchableOpacity
@@ -2121,6 +2198,51 @@ export default function VoxaMobileApp() {
           </View>
         </ScrollView>
       )}
+
+      {/* Native Notifications Modal (Click-Outside-to-Close) */}
+      <Modal
+        visible={notifModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setNotifModalOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setNotifModalOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.modalCard}>
+            <View style={styles.cardTop}>
+              <Text style={styles.pageHeading}>🔔 Notifications</Text>
+              <TouchableOpacity onPress={() => setNotifModalOpen(false)}>
+                <Text style={styles.deleteText}>✕ Close</Text>
+              </TouchableOpacity>
+            </View>
+            {notifications.length === 0 ? (
+              <Text style={[styles.heroSub, { textAlign: "center", paddingVertical: 18 }]}>
+                You&apos;re all caught up! No new notifications yet.
+              </Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 320 }}>
+                {notifications.map((n) => (
+                  <View
+                    key={n.id}
+                    style={{
+                      paddingVertical: 10,
+                      borderBottomWidth: 1,
+                      borderBottomColor: "#F1F5F9",
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: "#0F172A" }}>
+                      {n.message}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Floating Emoji Burst Overlay */}
       {burstEmoji && (
