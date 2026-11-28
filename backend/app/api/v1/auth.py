@@ -27,8 +27,8 @@ from app.services.firebase_user_store import (
     FirebaseUserConflictError,
     create_user as create_firebase_user,
     get_user_by_login,
+    update_admin_user_fields,
     update_password_hash,
-    update_profile as update_firebase_profile,
 )
 from app.schemas import (
     AuthTokenResponse,
@@ -170,7 +170,7 @@ async def social_login_with_firebase(
 
         if picture:
             try:
-                created_user = update_firebase_profile(created_user.id, {"avatar_url": picture}) or created_user
+                created_user = update_admin_user_fields(created_user.id, {"avatar_url": picture}) or created_user
             except Exception:
                 pass
 
