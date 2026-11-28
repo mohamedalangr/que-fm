@@ -950,9 +950,10 @@ async def delete_my_answer(
 @router.get("/feed", response_model=list[QACardItem])
 async def get_public_feed(
     tab: str = Query(default="discover", description="discover, voice, following, or saved"),
-    prompt_tag: Optional[str] = Query(default=None),
-    q: Optional[str] = Query(default=None, description="Optional search or hashtag filter"),
+    prompt_tag: Optional[str] = Query(default=None, max_length=64),
+    q: Optional[str] = Query(default=None, max_length=120, description="Optional search or hashtag filter"),
     limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=5000),
     db: Session = Depends(get_db),
     current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> list[QACardItem]:
@@ -1008,7 +1009,7 @@ async def get_public_feed(
                     )
                 )
             cards.sort(key=lambda card: card.answered_at, reverse=True)
-            return cards[:limit]
+            return cards[offset : offset + limit]
         except (FirebaseError, FirebaseAdminConfigurationError) as exc:
             raise _firebase_storage_error(exc, "feed") from exc
 
@@ -1059,7 +1060,7 @@ async def get_public_feed(
             )
         )
 
-    stmt = stmt.order_by(Answer.created_at.desc()).limit(limit)
+    stmt = stmt.order_by(Answer.created_at.desc()).offset(offset).limit(limit)
     answers = db.execute(stmt).unique().scalars().all()
     viewer_id = current_user.id if current_user else None
     return [build_qa_card_item(db, ans, viewer_id=viewer_id) for ans in answers]
