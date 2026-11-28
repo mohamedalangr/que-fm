@@ -50,20 +50,6 @@ export default function StandaloneLoginPage() {
     }
   };
 
-  const handleQuickDemoLogin = async (demoUser: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await voxaApi.login(demoUser, "voxa2026");
-      setStoredAuth(res.access_token, res.user);
-      router.push("/wall");
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-[85vh] flex flex-col justify-center mx-auto max-w-md py-8">
       <div className="mb-6 flex items-center justify-between">
@@ -140,7 +126,7 @@ export default function StandaloneLoginPage() {
               type="text"
               required
               autoFocus
-              placeholder="e.g. layla"
+              placeholder="Username or email"
               value={usernameOrEmail}
               onChange={(e) => setUsernameOrEmail(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
@@ -185,24 +171,6 @@ export default function StandaloneLoginPage() {
           >
             {t.signup}
           </Link>
-        </div>
-
-        <div className="mt-6 pt-5 border-t border-slate-100">
-          <div className="text-[11px] font-bold text-slate-400 text-center mb-2.5">
-            {t.quickDemoLogin}
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {(["layla", "zaid", "noor"] as const).map((u) => (
-              <button
-                key={u}
-                type="button"
-                onClick={() => handleQuickDemoLogin(u)}
-                className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:bg-orange-50 hover:text-[#FF5A36] transition"
-              >
-                @{u}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
     </div>

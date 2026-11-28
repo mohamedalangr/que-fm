@@ -124,15 +124,6 @@ export default function CreatorInboxPage() {
     };
   }, [statusTab, modePill]);
 
-  const handleQuickDemoLogin = async (username: string) => {
-    const res = await voxaApi.login(username, "voxa2026");
-    setStoredAuth(res.access_token, res.user);
-    setCurrentUser(res.user);
-    setIsUnauthenticated(false);
-    setReplyingToId(null);
-    showToast(`Signed in as @${res.user.username}`);
-  };
-
   const handleReceiveRandomQuestion = async () => {
     setRollingRandom(true);
     try {
@@ -269,24 +260,6 @@ export default function CreatorInboxPage() {
             <LogIn className="h-4 w-4" />
             <span>Sign up or Log in</span>
           </Link>
-
-          <div className="pt-3 border-t border-slate-100">
-            <span className="block text-[11px] font-bold text-slate-400 mb-2">
-              Quick Demo Creator Login:
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {(["layla", "zaid", "noor"] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => handleQuickDemoLogin(u)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36]"
-                >
-                  @{u}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     );
