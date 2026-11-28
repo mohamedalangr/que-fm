@@ -13,7 +13,7 @@ voxa-platform/
 ├── AGENTS.md                   # Global architecture & conventions
 ├── docker-compose.yml          # Optional production-parity Postgres + Redis + MinIO
 ├── .env.example                # Environment template
-├── backend/                    # FastAPI + Async SQLAlchemy 2.0 (SQLite local / Postgres prod)
+├── backend/                    # FastAPI + SQLAlchemy local fallback / Firebase RTDB live store
 │   ├── app/
 │   │   ├── api/v1/             # Auth, Users, Questions, Answers, Feed, Moderation
 │   │   ├── core/               # Config, JWT security, Rate-limiter, Storage adapter
@@ -32,6 +32,6 @@ voxa-platform/
 ## 3. Local-First & Production-Ready Runtime Rules
 - **Backend Port**: `http://localhost:8000` (Swagger UI at `http://localhost:8000/docs`)
 - **Web Port**: `http://localhost:3000`
-- **Database**: Defaults to zero-config async SQLite (`sqlite+aiosqlite:///./voxa.db`) on localhost so the app runs immediately without Docker, and switches seamlessly to PostgreSQL (`postgresql+asyncpg://...`) via `DATABASE_URL`.
-- **Cache & Rate Limiting**: Uses in-memory sliding-window rate limiting on localhost when `REDIS_URL` is unset, and Redis in production.
-- **Media Storage**: Saves voice notes & avatars to `backend/uploads/` served at `/uploads/*` in local dev, with S3/R2 adapter support for production.
+- **Database**: Local development and SQL-backed tests use SQLite by default. Production requires Firebase Realtime Database through the server-only Admin SDK; production startup skips SQL schema creation and demo seeding.
+- **Cache & Rate Limiting**: Anonymous submission limits and live SSE event delivery are process-local today; they are not shared across backend replicas.
+- **Media Storage**: Local uploads use `backend/uploads/`; production requires the configured Cloudflare R2 adapter and public media domain. Credentials stay server-side.

@@ -10,13 +10,27 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true
-      - key: DATABASE_URL
-        fromDatabase:
-          name: voxa-postgres-db
-          property: connectionString
-
-databases:
-  - name: voxa-postgres-db
-    plan: free
-    databaseName: voxa
-    user: voxa
+      - key: CORS_ORIGINS
+        value: https://voxa.fm,https://www.voxa.fm
+      - key: ADMIN_INITIAL_PASSWORD
+        generateValue: true
+      - key: FIREBASE_USER_STORE_ENABLED
+        value: "true"
+      - key: FIREBASE_PROJECT_ID
+        value: voxa-platform
+      - key: FIREBASE_DATABASE_URL
+        value: https://voxa-platform-default-rtdb.firebaseio.com
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: MEDIA_STORAGE_PROVIDER
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
+        sync: false

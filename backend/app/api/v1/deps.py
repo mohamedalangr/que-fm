@@ -5,13 +5,19 @@ from typing import Optional
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from firebase_admin.exceptions import FirebaseError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.config import settings
 from app.core.security import decode_access_token
 from app.models import Answer, Bookmark, Follow, Question, User
 from app.schemas import AnswerCommentItem, QACardItem, SenderPreview, UserPublicProfile
+from app.services.firebase_user_store import FirebaseUser
+from app.services.firebase_admin_app import FirebaseAdminConfigurationError
+from app.services.firebase_user_store import get_user_by_id, is_following
+from app.services.firebase_answer_store import is_bookmarked
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -54,19 +60,32 @@ def extract_versus_options(question: Question) -> tuple[Optional[str], Optional[
 async def get_optional_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
-) -> Optional[User]:
+) -> Optional[User | FirebaseUser]:
     if not credentials or not credentials.credentials:
         return None
     payload = decode_access_token(credentials.credentials)
     if not payload or "sub" not in payload:
         return None
     user_id = str(payload["sub"])
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            return get_user_by_id(user_id)
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
     return db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
 
 
 async def get_current_user(
-    user: Optional[User] = Depends(get_optional_current_user),
-) -> User:
+    user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
+) -> User | FirebaseUser:
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -81,8 +100,8 @@ async def get_current_user(
 
 
 async def require_admin(
-    current_user: User = Depends(get_current_user),
-) -> User:
+    current_user: User | FirebaseUser = Depends(get_current_user),
+) -> User | FirebaseUser:
     if not bool(getattr(current_user, "is_admin", False)):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -205,6 +224,165 @@ def build_user_public_profile(
         is_followed_by_me=is_followed_by_me,
         notification_prefs=prefs,
         created_at=user.created_at,
+    )
+
+
+def build_firebase_user_public_profile(
+    user: FirebaseUser,
+    viewer_id: Optional[str] = None,
+    is_followed_by_me: Optional[bool] = None,
+) -> UserPublicProfile:
+    prefs = dict(DEFAULT_NOTIFICATION_PREFS)
+    raw_prefs = getattr(user, "notification_prefs", None)
+    if isinstance(raw_prefs, dict):
+        prefs.update({str(key): bool(value) for key, value in raw_prefs.items()})
+
+    streak = int(getattr(user, "streak_days", 3) or 3)
+    is_boosted = bool(getattr(user, "is_boosted", False))
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    badges = ["🛡️ Zero-Bot Verified"]
+    if int(user.voice_answers_count) >= 1:
+        badges.append("🎙️ Voice Pioneer")
+    if streak >= 3:
+        badges.append(f"🔥 {streak}d Streak")
+    if int(user.total_likes_count) >= 50:
+        badges.append("❤️ Crowd Favorite")
+    if is_boosted:
+        badges.append("⚡ Wall VIP Boost")
+
+    return UserPublicProfile(
+        id=user.id,
+        username=user.username,
+        display_name=user.display_name,
+        bio=user.bio,
+        avatar_url=user.avatar_url,
+        cover_url=user.cover_url,
+        mood_emoji=user.mood_emoji,
+        location=user.location,
+        website_url=user.website_url or f"voxa.fm/@{user.username}",
+        hashtags=user.hashtags,
+        is_online=user.is_online,
+        allow_anonymous=user.allow_anonymous,
+        vibe_filter_level=user.vibe_filter_level,
+        active_prompt_deck=user.active_prompt_deck,
+        theme_preference=user.theme_preference,
+        answered_count=user.answered_count,
+        total_likes_count=user.total_likes_count,
+        voice_answers_count=user.voice_answers_count,
+        coins_balance=user.coins_balance,
+        streak_days=streak,
+        ama_topic=user.ama_topic,
+        is_boosted=is_boosted,
+        profile_views=user.profile_views,
+        daily_claim_available=user.last_daily_claim != today_str,
+        muted_words=user.muted_words,
+        is_admin=user.is_admin,
+        is_suspended=user.is_suspended,
+        badges=badges,
+        followers_count=user.followers_count,
+        following_count=user.following_count,
+        pending_inbox_count=user.pending_inbox_count,
+        is_followed_by_me=(
+            is_followed_by_me
+            if is_followed_by_me is not None
+            else bool(
+                viewer_id
+                and viewer_id != user.id
+                and is_following(viewer_id, user.id)
+            )
+        ),
+        notification_prefs=prefs,
+        created_at=user.created_at,
+    )
+
+
+def build_firebase_qa_card_item(
+    bundle: dict[str, Any],
+    viewer_id: Optional[str] = None,
+) -> QACardItem:
+    answer = bundle["answer"]
+    question = bundle["question"]
+    author = bundle["author"]
+    sender = bundle["sender"]
+    sender_preview = (
+        SenderPreview(
+            id=sender.id,
+            username=sender.username,
+            display_name=sender.display_name,
+            avatar_url=sender.avatar_url,
+        )
+        if sender
+        else None
+    )
+    raw_peaks = answer.get("waveform_peaks") or []
+    if isinstance(raw_peaks, str):
+        try:
+            peaks = [float(value) for value in json.loads(raw_peaks)]
+        except (TypeError, ValueError):
+            peaks = []
+    else:
+        peaks = [float(value) for value in raw_peaks]
+
+    raw_reactions = answer.get("reactions") or {}
+    reactions = {
+        key: int(raw_reactions.get(key, 0))
+        for key in ("heart", "laugh", "fire", "wow")
+    }
+    likes_count = int(answer.get("likes_count", 0))
+    reactions["heart"] = max(reactions["heart"], likes_count)
+    comments = [
+        AnswerCommentItem(
+            id=str(comment["id"]),
+            answer_id=str(answer["id"]),
+            is_anonymous=bool(comment.get("is_anonymous", True)),
+            author_label=str(comment.get("author_label", "Anonymous")),
+            body=str(comment["body"]),
+            created_at=datetime.fromisoformat(
+                str(comment["created_at"]).replace("Z", "+00:00")
+            ),
+        )
+        for comment in sorted(
+            bundle["comments"].values(),
+            key=lambda item: str(item.get("created_at", "")),
+        )
+    ]
+    opt_a, opt_b = extract_versus_options(question)
+    return QACardItem(
+        answer_id=str(answer["id"]),
+        question_id=question.id,
+        question_body=question.body,
+        question_mode=question.question_mode,  # type: ignore[arg-type]
+        is_super_ask=question.is_super_ask,
+        poll_option_a=opt_a,
+        poll_option_b=opt_b,
+        poll_votes_a=int(answer.get("poll_votes_a", 1)) if opt_a else 0,
+        poll_votes_b=int(answer.get("poll_votes_b", 1)) if opt_b else 0,
+        question_prompt_tag=question.prompt_tag,
+        question_is_anonymous=question.is_anonymous,
+        question_sender=sender_preview,
+        question_sender_hint=question.sender_hint,
+        question_created_at=question.created_at,
+        author=build_firebase_user_public_profile(author),
+        answer_type=answer["answer_type"],  # type: ignore[arg-type]
+        text_body=answer.get("text_body"),
+        photo_url=answer.get("photo_url"),
+        audio_url=answer.get("audio_url"),
+        audio_duration_sec=answer.get("audio_duration_sec"),
+        waveform_peaks=peaks,
+        track_title=answer.get("track_title"),
+        track_artist=answer.get("track_artist"),
+        card_theme=answer.get("card_theme", "midnight"),  # type: ignore[arg-type]
+        likes_count=likes_count,
+        is_pinned=bool(bundle["is_pinned"]),
+        is_secret=bool(answer.get("is_secret", False)),
+        is_bookmarked=(
+            is_bookmarked(viewer_id, str(answer["id"])) if viewer_id else False
+        ),
+        reactions=reactions,
+        comments=comments,
+        answered_at=datetime.fromisoformat(
+            str(answer["created_at"]).replace("Z", "+00:00")
+        ),
     )
 
 

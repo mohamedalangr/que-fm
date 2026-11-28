@@ -42,4 +42,4 @@ pytest backend/tests/test_api.py -v
 ---
 
 ## 3. Cloud Deployment
-See [LAUNCH_GUIDE.md](./LAUNCH_GUIDE.md) for step-by-step deployment to **Render / Railway** (FastAPI + PostgreSQL) and **Vercel** (Next.js Web + Mobile PWA).
+See [LAUNCH_GUIDE.md](./LAUNCH_GUIDE.md) for the Firebase-first deployment configuration, emulator verification, and remaining production launch gates for **Render** (FastAPI) and **Vercel** (Next.js Web + Mobile PWA).

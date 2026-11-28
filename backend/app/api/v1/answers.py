@@ -1,15 +1,31 @@
 import json
+import logging
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from firebase_admin.exceptions import FirebaseError
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.v1.deps import build_qa_card_item, get_current_user, get_optional_current_user
+from app.api.v1.deps import (
+    build_firebase_qa_card_item,
+    build_qa_card_item,
+    get_current_user,
+    get_optional_current_user,
+)
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.events import event_bus
 from app.models import Answer, AnswerComment, Bookmark, Follow, Question, User
+from app.services.firebase_admin_app import FirebaseAdminConfigurationError
+from app.services import firebase_answer_store
+from app.services.firebase_question_store import list_user_questions
+from app.services.firebase_user_store import (
+    FirebaseUser,
+    get_following_ids,
+)
 from app.schemas import (
     AnswerCommentCreateRequest,
     AnswerCommentItem,
@@ -21,10 +37,41 @@ from app.schemas import (
     VibeCheckRequest,
     VibeCheckResponse,
 )
-from app.services.audio_storage import save_base64_audio, save_base64_image
+from app.services.audio_storage import (
+    MediaStorageError,
+    save_base64_audio,
+    save_base64_image,
+)
 from app.services.vibe_shield import evaluate_question_vibe
 
 router = APIRouter(tags=["Answers, Audio & Feed"])
+logger = logging.getLogger(__name__)
+
+
+def _firebase_card_or_404(
+    answer_id: str,
+    viewer_id: Optional[str] = None,
+) -> QACardItem:
+    bundle = firebase_answer_store.get_answer_bundle(answer_id)
+    if bundle is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Q&A card not found.",
+        )
+    return build_firebase_qa_card_item(bundle, viewer_id=viewer_id)
+
+
+def _firebase_storage_error(exc: Exception, resource: str) -> HTTPException:
+    if isinstance(exc, FirebaseAdminConfigurationError):
+        return HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Firebase {resource} storage is not configured.",
+        )
+    logger.exception("Firebase %s operation failed.", resource, exc_info=exc)
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=f"Firebase {resource} storage is temporarily unavailable.",
+    )
 
 TOP_COMMUNITY_QUESTIONS: list[TopQuestionCard] = [
     TopQuestionCard(
@@ -67,20 +114,28 @@ TOP_COMMUNITY_QUESTIONS: list[TopQuestionCard] = [
 
 
 class Base64AudioUploadRequest(BaseModel):
-    audio_base64: str = Field(..., description="Base64 or Data-URL encoded audio (webm/wav/m4a)")
+    audio_base64: str = Field(
+        ...,
+        max_length=14_000_000,
+        description="Base64 or Data-URL encoded audio (webm/wav/m4a)",
+    )
     file_ext: str = Field(default="webm", max_length=10)
     duration_sec: int = Field(default=8, ge=1, le=15)
 
 
 class Base64ImageUploadRequest(BaseModel):
-    image_base64: str = Field(..., description="Base64 or Data-URL encoded image (png/jpg/webp)")
+    image_base64: str = Field(
+        ...,
+        max_length=14_000_000,
+        description="Base64 or Data-URL encoded image (png/jpg/webp)",
+    )
     file_ext: str = Field(default="png", max_length=10)
 
 
 @router.post("/uploads/image")
 async def upload_image_base64(
     payload: Base64ImageUploadRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
 ) -> dict:
     try:
         image_url = save_base64_image(payload.image_base64, payload.file_ext)
@@ -88,16 +143,22 @@ async def upload_image_base64(
             "image_url": image_url,
             "author_id": current_user.id,
         }
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Could not decode or save image payload: {exc}",
-        )
+        ) from exc
+    except MediaStorageError as exc:
+        logger.exception("Could not store uploaded image.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Media storage is temporarily unavailable.",
+        ) from exc
 
 
 @router.get("/notifications", response_model=list[NotificationActivityItem])
 async def get_my_notifications(
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[NotificationActivityItem]:
     """
@@ -107,6 +168,67 @@ async def get_my_notifications(
     - Likes & Flame Coin rewards on their answers
     """
     items: list[NotificationActivityItem] = []
+
+    if isinstance(current_user, FirebaseUser):
+        try:
+            pending_questions = list_user_questions(
+                current_user.id,
+                status_filter="pending",
+            )[:6]
+            for question in pending_questions:
+                items.append(
+                    NotificationActivityItem(
+                        id=f"notif-q-{question.id}",
+                        kind="question",
+                        title="New question in your inbox",
+                        subtitle=f'"{question.body[:70]}"',
+                        link="/inbox",
+                        created_at=question.created_at,
+                    )
+                )
+            answer_ids = firebase_answer_store.list_user_answer_ids(
+                current_user.id
+            )[:6]
+            for answer_id in answer_ids:
+                bundle = firebase_answer_store.get_answer_bundle(answer_id)
+                if not bundle:
+                    continue
+                answer = bundle["answer"]
+                question = bundle["question"]
+                if int(answer.get("likes_count", 0)) > 0:
+                    items.append(
+                        NotificationActivityItem(
+                            id=f"notif-like-{answer_id}",
+                            kind="like",
+                            title=f"{answer['likes_count']} people liked your answer",
+                            subtitle=f'"{question.body[:65]}"',
+                            link=f"/u/{current_user.username}",
+                            created_at=datetime.fromisoformat(
+                                str(answer["created_at"]).replace("Z", "+00:00")
+                            ),
+                        )
+                    )
+                comments = sorted(
+                    bundle["comments"].values(),
+                    key=lambda comment: str(comment.get("created_at", "")),
+                )
+                for comment in comments[-3:]:
+                    items.append(
+                        NotificationActivityItem(
+                            id=f"notif-comment-{comment['id']}",
+                            kind="comment",
+                            title=f"{comment['author_label']} replied to your answer",
+                            subtitle=f'"{comment["body"][:70]}"',
+                            link=f"/u/{current_user.username}",
+                            created_at=datetime.fromisoformat(
+                                str(comment["created_at"]).replace("Z", "+00:00")
+                            ),
+                        )
+                    )
+            items.sort(key=lambda item: item.created_at, reverse=True)
+            return items[:15]
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "notification") from exc
 
     pending_qs = (
         db.execute(
@@ -179,7 +301,7 @@ async def get_top_community_questions() -> list[TopQuestionCard]:
 @router.post("/answers/upload-audio")
 async def upload_voice_note_base64(
     payload: Base64AudioUploadRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
 ) -> dict:
     try:
         audio_url = save_base64_audio(payload.audio_base64, payload.file_ext)
@@ -188,19 +310,69 @@ async def upload_voice_note_base64(
             "duration_sec": payload.duration_sec,
             "author_id": current_user.id,
         }
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Could not decode or save audio payload: {exc}",
-        )
+        ) from exc
+    except MediaStorageError as exc:
+        logger.exception("Could not store uploaded audio.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Media storage is temporarily unavailable.",
+        ) from exc
 
 
 @router.post("/answers", response_model=QACardItem, status_code=status.HTTP_201_CREATED)
 async def create_answer(
     payload: AnswerCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> QACardItem:
+    if isinstance(current_user, FirebaseUser):
+        if not payload.text_body and not payload.audio_url and not payload.photo_url:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="An answer must include text, a photo, or a 15s voice note.",
+            )
+        peaks = payload.waveform_peaks or [
+            0.25, 0.48, 0.72, 0.55, 0.88, 0.64, 0.35, 0.92, 0.78, 0.50, 0.66,
+            0.84, 0.42, 0.75, 0.95, 0.61, 0.45, 0.80, 0.68, 0.52, 0.74, 0.89,
+            0.40, 0.30,
+        ]
+        try:
+            answer = firebase_answer_store.create_answer(
+                question_id=payload.question_id,
+                author_id=current_user.id,
+                answer_type=payload.answer_type,
+                text_body=payload.text_body,
+                photo_url=payload.photo_url,
+                audio_url=payload.audio_url,
+                audio_duration_sec=payload.audio_duration_sec
+                or (12 if payload.audio_url else None),
+                waveform_peaks=peaks,
+                track_title=payload.track_title,
+                track_artist=payload.track_artist,
+                card_theme=payload.card_theme,
+                is_secret=payload.is_secret,
+            )
+            return _firebase_card_or_404(
+                str(answer["id"]),
+                viewer_id=current_user.id,
+            )
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Question not found in your inbox.",
+            ) from exc
+        except FileExistsError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This question has already been answered.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     question = db.execute(
         select(Question)
         .options(joinedload(Question.sender))
@@ -266,13 +438,42 @@ async def create_answer(
 @router.post("/answers/direct-prompt", response_model=QACardItem, status_code=status.HTTP_201_CREATED)
 async def answer_top_question_directly(
     payload: DirectPromptAnswerRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> QACardItem:
     """
     Allows a user to tap 'Answer' on any Top Question carousel card on the Wall (Image 4)
     and publish their answer immediately.
     """
+    if isinstance(current_user, FirebaseUser):
+        peaks = payload.waveform_peaks or [
+            0.3, 0.55, 0.78, 0.45, 0.9, 0.65, 0.4, 0.85, 0.7, 0.5, 0.75, 0.88,
+        ]
+        answer_type = (
+            "hybrid"
+            if payload.audio_url and payload.text_body
+            else "voice"
+            if payload.audio_url
+            else "photo"
+            if payload.photo_url and not payload.text_body
+            else "text"
+        )
+        try:
+            answer = firebase_answer_store.create_direct_answer(
+                author_id=current_user.id,
+                prompt_body=payload.prompt_body,
+                prompt_tag=payload.prompt_tag,
+                answer_type=answer_type,
+                text_body=payload.text_body,
+                photo_url=payload.photo_url,
+                audio_url=payload.audio_url,
+                audio_duration_sec=payload.audio_duration_sec,
+                waveform_peaks=peaks,
+            )
+            return _firebase_card_or_404(str(answer["id"]), viewer_id=current_user.id)
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     question = Question(
         recipient_id=current_user.id,
         sender_id=None,
@@ -329,11 +530,54 @@ async def add_comment_to_answer(
     answer_id: str,
     payload: AnswerCommentCreateRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> AnswerCommentItem:
     """
     Anonymous or signed-in back-and-forth chat thread under any Q&A card (Image 5: 'Chat Anonymously').
     """
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        vibe = evaluate_question_vibe(payload.body, "balanced")
+        if not vibe.allowed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=vibe.reason,
+            )
+        if payload.is_anonymous or current_user is None:
+            is_anon = True
+            sender_id = None
+            label = "Anonymous"
+        else:
+            is_anon = False
+            sender_id = current_user.id
+            label = f"@{current_user.username}"
+        try:
+            comment = firebase_answer_store.add_comment(
+                answer_id=answer_id,
+                sender_id=sender_id,
+                is_anonymous=is_anon,
+                author_label=label,
+                body=payload.body.strip(),
+            )
+            bundle = firebase_answer_store.get_answer_bundle(answer_id)
+            if bundle:
+                event_bus.publish(
+                    bundle["author"].id,
+                    "new_comment",
+                    {
+                        "answer_id": answer_id,
+                        "author_label": label,
+                        "body": payload.body[:70],
+                    },
+                )
+            return AnswerCommentItem(**comment)
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Answer not found.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "comment") from exc
+
     answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
     if not answer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found.")
@@ -374,6 +618,17 @@ async def add_comment_to_answer(
 
 @router.post("/answers/{answer_id}/like")
 async def like_answer_card(answer_id: str, db: Session = Depends(get_db)) -> dict:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            return firebase_answer_store.like_answer(answer_id)
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Answer card not found.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
     if not answer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
@@ -391,6 +646,17 @@ async def react_to_answer_card(
     """
     Feature 5: Quick Emoji Reactions ('heart' ❤️, 'laugh' 😂, 'fire' 🔥, 'wow' 😮) on Q&A cards.
     """
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            return firebase_answer_store.react_to_answer(answer_id, reaction)
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Answer card not found.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
     if not answer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
@@ -423,12 +689,27 @@ async def react_to_answer_card(
 @router.post("/answers/{answer_id}/pin")
 async def toggle_pin_answer(
     answer_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """
     Feature 3: Pin or unpin a creator's favorite answer to the top of their profile.
     """
+    if isinstance(current_user, FirebaseUser):
+        try:
+            is_pinned = firebase_answer_store.toggle_pin(
+                current_user.id,
+                answer_id,
+            )
+            return {"answer_id": answer_id, "is_pinned": is_pinned}
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Answer not found on your profile.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     answer = db.execute(
         select(Answer).where(Answer.id == answer_id, Answer.author_id == current_user.id)
     ).scalar_one_or_none()
@@ -453,12 +734,31 @@ async def toggle_pin_answer(
 async def unlock_secret_answer_with_coins(
     answer_id: str,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> dict:
     """
     Feature 1: Spend 50 Flame Coins (🔥) to unlock a blurred '🙈 Secret Answer' (Reference Image 6),
     and transfer +25 bonus coins to the answer's creator!
     """
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            return firebase_answer_store.unlock_secret_answer(
+                answer_id,
+                current_user.id if current_user else None,
+            )
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Answer not found.",
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"You need 50 🔥 Flame Coins to unlock this Secret Answer. {exc}",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     answer = db.execute(
         select(Answer).options(joinedload(Answer.author)).where(Answer.id == answer_id)
     ).scalar_one_or_none()
@@ -498,6 +798,17 @@ async def vote_on_versus_poll(
     Interactive 1-tap voting on Versus Poll Q&A cards ('Option A vs Option B').
     Returns live updated vote counts and percentages.
     """
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            return firebase_answer_store.vote_on_answer(answer_id, option)
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Answer card not found.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
     if not answer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
@@ -526,11 +837,22 @@ async def vote_on_versus_poll(
 async def get_single_answer_card(
     answer_id: str,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> QACardItem:
     """
     Returns a single Q&A card by ID for individual permalink pages (/q/[answerId]) and OpenGraph previews.
     """
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            return _firebase_card_or_404(
+                answer_id,
+                viewer_id=current_user.id if current_user else None,
+            )
+        except HTTPException:
+            raise
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     ans = (
         db.execute(
             select(Answer)
@@ -552,12 +874,27 @@ async def get_single_answer_card(
 @router.post("/answers/{answer_id}/bookmark")
 async def toggle_bookmark_answer(
     answer_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """
     Save or unsave a favorite Q&A card to the user's personal Bookmarks ('Saved' tab on the Wall).
     """
+    if isinstance(current_user, FirebaseUser):
+        try:
+            bookmarked = firebase_answer_store.toggle_bookmark(
+                current_user.id,
+                answer_id,
+            )
+            return {"bookmarked": bookmarked, "answer_id": answer_id}
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Answer card not found.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "bookmark") from exc
+
     ans = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
     if not ans:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
@@ -579,9 +916,24 @@ async def toggle_bookmark_answer(
 @router.delete("/answers/{answer_id}")
 async def delete_my_answer(
     answer_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
+    if isinstance(current_user, FirebaseUser):
+        try:
+            deleted = firebase_answer_store.delete_answer(
+                answer_id,
+                current_user.id,
+            )
+            if not deleted:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Answer not found or you do not have permission to delete it.",
+                )
+            return {"deleted": True, "answer_id": answer_id}
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "answer") from exc
+
     answer = db.execute(
         select(Answer).where(Answer.id == answer_id, Answer.author_id == current_user.id)
     ).scalar_one_or_none()
@@ -602,8 +954,64 @@ async def get_public_feed(
     q: Optional[str] = Query(default=None, description="Optional search or hashtag filter"),
     limit: int = Query(default=30, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> list[QACardItem]:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            if tab == "saved":
+                if not current_user:
+                    return []
+                answer_ids = firebase_answer_store.list_bookmarked_answer_ids(
+                    current_user.id
+                )
+            elif tab == "following":
+                if not current_user:
+                    return []
+                followed_ids = get_following_ids(current_user.id)
+                answer_ids = [
+                    answer_id
+                    for author_id in followed_ids
+                    for answer_id in firebase_answer_store.list_user_answer_ids(
+                        author_id
+                    )
+                ]
+            else:
+                answer_ids = firebase_answer_store.list_public_answer_ids()
+            cards: list[QACardItem] = []
+            for answer_id in answer_ids:
+                bundle = firebase_answer_store.get_answer_bundle(answer_id)
+                if not bundle:
+                    continue
+                answer = bundle["answer"]
+                question = bundle["question"]
+                if tab == "voice" and not answer.get("audio_url"):
+                    continue
+                if prompt_tag and prompt_tag != "all":
+                    if question.prompt_tag != prompt_tag:
+                        continue
+                if q and q.strip():
+                    term = q.strip().lstrip("#").lower()
+                    searchable = " ".join(
+                        str(value or "")
+                        for value in (
+                            question.body,
+                            answer.get("text_body"),
+                            question.prompt_tag,
+                        )
+                    ).lower()
+                    if term not in searchable:
+                        continue
+                cards.append(
+                    build_firebase_qa_card_item(
+                        bundle,
+                        viewer_id=current_user.id if current_user else None,
+                    )
+                )
+            cards.sort(key=lambda card: card.answered_at, reverse=True)
+            return cards[:limit]
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "feed") from exc
+
     stmt = (
         select(Answer)
         .join(Question, Answer.question_id == Question.id)

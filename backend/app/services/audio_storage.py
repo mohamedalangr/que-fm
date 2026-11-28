@@ -1,65 +1,127 @@
 import base64
+import binascii
 import math
-import struct
 import uuid
 import wave
+from functools import lru_cache
 from pathlib import Path
 from typing import Tuple
 
+import boto3
+from botocore.client import BaseClient
+from botocore.exceptions import BotoCoreError, ClientError
+
 from app.core.config import settings
+
+MAX_AUDIO_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024
+_AUDIO_TYPES = {
+    "webm": "audio/webm",
+    "wav": "audio/wav",
+    "m4a": "audio/mp4",
+    "mp4": "audio/mp4",
+    "ogg": "audio/ogg",
+    "mp3": "audio/mpeg",
+}
+_IMAGE_TYPES = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "webp": "image/webp",
+    "gif": "image/gif",
+}
+
+
+class MediaStorageError(RuntimeError):
+    pass
+
+
+@lru_cache(maxsize=1)
+def _r2_client() -> BaseClient:
+    return boto3.client(
+        "s3",
+        endpoint_url=settings.r2_endpoint_url,
+        region_name="auto",
+        aws_access_key_id=settings.R2_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
+    )
+
+
+def _decode_media_payload(
+    data_url_or_b64: str,
+    file_ext: str,
+    allowed_types: dict[str, str],
+    max_bytes: int,
+) -> tuple[bytes, str, str]:
+    encoded = data_url_or_b64
+    ext = file_ext.lstrip(".").lower()
+    if encoded.startswith("data:"):
+        header, separator, encoded = encoded.partition(",")
+        if not separator or ";base64" not in header.lower():
+            raise ValueError("Media data URL must contain base64-encoded content.")
+        media_type = header[5:].split(";", 1)[0].lower()
+        matching_ext = next(
+            (candidate for candidate, mime in allowed_types.items() if mime == media_type),
+            None,
+        )
+        if matching_ext is None:
+            raise ValueError("Unsupported media content type.")
+        ext = matching_ext
+
+    media_type = allowed_types.get(ext)
+    if not media_type:
+        raise ValueError("Unsupported media file extension.")
+    if len(encoded) > 4 * ((max_bytes + 2) // 3):
+        raise ValueError("Media upload exceeds the maximum allowed size.")
+    try:
+        media_bytes = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, UnicodeEncodeError) as exc:
+        raise ValueError("Media payload is not valid base64.") from exc
+    if not media_bytes:
+        raise ValueError("Media payload must not be empty.")
+    if len(media_bytes) > max_bytes:
+        raise ValueError("Media upload exceeds the maximum allowed size.")
+    return media_bytes, ext, media_type
+
+
+def _store_media(filename: str, media_bytes: bytes, content_type: str) -> str:
+    if settings.MEDIA_STORAGE_PROVIDER == "r2":
+        try:
+            _r2_client().put_object(
+                Bucket=settings.R2_BUCKET_NAME,
+                Key=filename,
+                Body=media_bytes,
+                ContentType=content_type,
+            )
+        except (BotoCoreError, ClientError) as exc:
+            raise MediaStorageError("Could not store media in Cloudflare R2.") from exc
+        return f"{settings.R2_PUBLIC_BASE_URL.rstrip('/')}/{filename}"
+
+    out_path: Path = settings.UPLOADS_DIR / filename
+    out_path.write_bytes(media_bytes)
+    return f"/uploads/{filename}"
 
 
 def save_base64_audio(data_url_or_b64: str, file_ext: str = "webm") -> str:
-    """
-    Saves a base64-encoded voice note (from Web MediaRecorder or Expo Audio) to local uploads/
-    and returns the public URL path `/uploads/<filename>`.
-    """
-    raw_b64 = data_url_or_b64
-    ext = file_ext.lstrip(".").lower()
-
-    if "," in raw_b64 and raw_b64.startswith("data:"):
-        header, raw_b64 = raw_b64.split(",", 1)
-        if "audio/wav" in header:
-            ext = "wav"
-        elif "audio/mp4" in header or "audio/m4a" in header:
-            ext = "m4a"
-        elif "audio/ogg" in header:
-            ext = "ogg"
-        elif "audio/webm" in header:
-            ext = "webm"
-
-    audio_bytes = base64.b64decode(raw_b64)
+    audio_bytes, ext, content_type = _decode_media_payload(
+        data_url_or_b64,
+        file_ext,
+        _AUDIO_TYPES,
+        MAX_AUDIO_UPLOAD_BYTES,
+    )
     filename = f"voice_{uuid.uuid4().hex[:16]}.{ext}"
-    out_path: Path = settings.UPLOADS_DIR / filename
-    out_path.write_bytes(audio_bytes)
-    return f"/uploads/{filename}"
+    return _store_media(filename, audio_bytes, content_type)
 
 
 def save_base64_image(data_url_or_b64: str, file_ext: str = "png") -> str:
-    """
-    Saves a base64-encoded or Data-URL image (from device file picker) to local uploads/
-    and returns the public URL path `/uploads/<filename>`.
-    """
-    raw_b64 = data_url_or_b64
-    ext = file_ext.lstrip(".").lower() or "png"
-
-    if "," in raw_b64 and raw_b64.startswith("data:"):
-        header, raw_b64 = raw_b64.split(",", 1)
-        if "image/jpeg" in header or "image/jpg" in header:
-            ext = "jpg"
-        elif "image/webp" in header:
-            ext = "webp"
-        elif "image/gif" in header:
-            ext = "gif"
-        elif "image/png" in header:
-            ext = "png"
-
-    img_bytes = base64.b64decode(raw_b64)
+    image_bytes, ext, content_type = _decode_media_payload(
+        data_url_or_b64,
+        file_ext,
+        _IMAGE_TYPES,
+        MAX_IMAGE_UPLOAD_BYTES,
+    )
     filename = f"img_{uuid.uuid4().hex[:16]}.{ext}"
-    out_path: Path = settings.UPLOADS_DIR / filename
-    out_path.write_bytes(img_bytes)
-    return f"/uploads/{filename}"
-
+    return _store_media(filename, image_bytes, content_type)
 
 def generate_demo_voice_wav(filename: str, duration_sec: int = 6, base_freq: float = 220.0) -> Tuple[str, list[float]]:
     """

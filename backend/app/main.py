@@ -12,6 +12,12 @@ from app.core.database import Base, SessionLocal, engine
 from app.core.security import get_password_hash
 from app.models import User
 from app.services.seed import seed_initial_data
+from app.services.firebase_user_store import (
+    FirebaseUserConflictError,
+    create_user as create_firebase_user,
+    get_user_by_username,
+    update_admin_user_fields,
+)
 
 
 def _ensure_new_columns() -> None:
@@ -61,7 +67,7 @@ def _ensure_admin_controller() -> None:
                 username="voxa_admin",
                 display_name="Voxa Platform Controller",
                 email="admin@voxa.fm",
-                password_hash=get_password_hash("voxa_ctrl_2026"),
+                password_hash=get_password_hash(settings.ADMIN_INITIAL_PASSWORD),
                 bio="Official Platform Administration & Safety Controller",
                 avatar_url="https://api.dicebear.com/9.x/glass/svg?seed=voxa_admin",
                 is_admin=True,
@@ -71,12 +77,50 @@ def _ensure_admin_controller() -> None:
             db.commit()
 
 
+def _ensure_firebase_admin_controller() -> None:
+    """Creates only the first-run Firebase controller account from server secrets."""
+    existing = get_user_by_username("voxa_admin")
+    if existing is not None:
+        if not existing.is_admin:
+            raise RuntimeError(
+                "The reserved Firebase controller username is not an administrator."
+            )
+        return
+
+    try:
+        controller = create_firebase_user(
+            username="voxa_admin",
+            display_name="Voxa Platform Controller",
+            email="admin@voxa.fm",
+            password_hash=get_password_hash(settings.ADMIN_INITIAL_PASSWORD),
+            bio="Official Platform Administration & Safety Controller",
+            active_prompt_deck="general",
+            vibe_filter_level="balanced",
+        )
+    except FirebaseUserConflictError as exc:
+        raise RuntimeError(
+            "The reserved Firebase controller account could not be created."
+        ) from exc
+    update_admin_user_fields(
+        controller.id,
+        {"is_admin": True, "coins_balance": 9999},
+    )
+
+
 def init_db_and_seed() -> None:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _ensure_firebase_admin_controller()
+        return
+
     Base.metadata.create_all(bind=engine)
     _ensure_new_columns()
-    with SessionLocal() as db:
-        seed_initial_data(db)
-    _ensure_admin_controller()
+    if (
+        not settings.FIREBASE_USER_STORE_ENABLED
+        and settings.ENVIRONMENT.strip().lower() in {"development", "staging"}
+    ):
+        with SessionLocal() as db:
+            seed_initial_data(db)
+        _ensure_admin_controller()
 
 
 init_db_and_seed()
@@ -100,7 +144,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

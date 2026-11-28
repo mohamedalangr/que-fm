@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 VibeFilterLevel = Literal["chill", "balanced", "strict"]
 QuestionStatus = Literal["pending", "answered", "hidden", "blocked"]
@@ -52,6 +52,47 @@ class UserUpdateProfileRequest(BaseModel):
     muted_words: Optional[str] = Field(default=None, max_length=500)
     notification_prefs: Optional[dict[str, bool]] = None
 
+    model_config = {"extra": "forbid"}
+
+
+class StagingProfileShadowFields(BaseModel):
+    display_name: Optional[str] = Field(default=None, min_length=1, max_length=60)
+    bio: Optional[str] = Field(default=None, max_length=160)
+    mood_emoji: Optional[str] = Field(default=None, max_length=16)
+    location: Optional[str] = Field(default=None, max_length=80)
+    website_url: Optional[str] = Field(default=None, max_length=160)
+    hashtags: Optional[str] = Field(default=None, max_length=160)
+
+    model_config = {"extra": "forbid"}
+
+
+class StagingProfileShadowUpdateRequest(StagingProfileShadowFields):
+    @field_validator("display_name")
+    @classmethod
+    def strip_display_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Display name cannot be empty.")
+        return cleaned
+
+    @field_validator("bio", "location", "website_url", "hashtags")
+    @classmethod
+    def strip_optional_text(cls, value: Optional[str]) -> Optional[str]:
+        return value.strip() if value is not None else value
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self) -> "StagingProfileShadowUpdateRequest":
+        if not self.model_fields_set:
+            raise ValueError("At least one profile field must be provided.")
+        return self
+
+
+class StagingProfileShadowResponse(BaseModel):
+    user_id: str
+    profile: Optional[StagingProfileShadowFields] = None
+
 
 class UserPublicProfile(BaseModel):
     id: str
@@ -96,6 +137,11 @@ class AuthTokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserPublicProfile
+
+
+class FirebaseCustomTokenResponse(BaseModel):
+    custom_token: str
+    token_type: str = "firebase-custom-token"
 
 
 class QuestionCreateRequest(BaseModel):

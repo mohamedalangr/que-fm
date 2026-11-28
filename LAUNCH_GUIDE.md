@@ -1,68 +1,81 @@
-# Voxa (`voxa.fm`) — Live Production Deployment Guide
+# Voxa Production Readiness
 
-This guide walks you through deploying the complete **Voxa** platform (FastAPI Backend + PostgreSQL Database + Next.js Web App + Mobile PWA) to the internet in under 10 minutes.
+Voxa uses FastAPI for authentication and API access. Firebase Realtime Database
+is the production data store; web and mobile clients must continue to use the
+API. The Firebase client SDK is not enabled, and `database.rules.json` remains
+deny-all.
 
----
+## Current migration status
 
-## 1. Push Your Monorepo to GitHub
+With `FIREBASE_USER_STORE_ENABLED=true`, the API routes use Firebase for:
 
-From the root of `voxa-platform`:
-```bash
-git add .
-git commit -m "Launch-ready Voxa.fm platform (Backend + Web + Mobile)"
-git branch -M main
-git remote add origin https://github.com/<your-github-username>/voxa-platform.git
-git push -u origin main
+- Account registration/login, password changes, profiles, follows and rewards.
+- Question submission, inbox status, blocking and moderation.
+- Answers, feed cards, comments, likes/reactions, bookmarks, polls, pins and
+  secret-answer unlocks.
+- Creator analytics/export and the admin overview, user, moderation, approval
+  and deletion routes.
+
+The Firebase Admin SDK is server-only and bypasses RTDB rules. API ownership
+checks and field allowlists are therefore mandatory. Production settings reject
+an unset Firebase store or a missing service-account secret. Startup creates
+only the reserved `@voxa_admin` account from `ADMIN_INITIAL_PASSWORD`; it does
+not seed demo users. Changing that environment variable does not reset an
+existing account password.
+
+## Emulator verification
+
+Use Java 21+ and the Firebase CLI. From the repository root in PowerShell:
+
+```powershell
+$env:PYTHONPATH = "$PWD\backend"
+$env:FIREBASE_DATABASE_EMULATOR_HOST = "127.0.0.1:9000"
+$env:FIREBASE_EMULATOR_REQUIRED = "1"
+firebase emulators:exec --project demo-voxa-platform --only database "python -m pytest backend/tests/test_firebase_emulator_rules.py backend/tests/test_firebase_user_store_emulator.py -q"
 ```
 
----
+The tests refuse non-local emulator hosts and check both denied direct-client
+access and API journeys. Never point these tests at the live Firebase project.
 
-## 2. Deploy the FastAPI Backend & PostgreSQL Database (Render or Railway)
+## Deployment configuration
 
-### Option 2A: 1-Click Render Blueprint (`render.yaml` is already included!)
-1. Go to [dashboard.render.com](https://dashboard.render.com) and click **New + → Blueprint**.
-2. Connect your `voxa-platform` GitHub repository.
-3. Render automatically reads `render.yaml` at the root and provisions:
-   - `voxa-postgres-db` (Managed PostgreSQL database)
-   - `voxa-backend-api` (FastAPI Docker service built from `backend/Dockerfile`)
-4. Optional environment variables you can add in Render:
-   - `GEMINI_API_KEY`: Your Google Gemini API key (if left empty, Voxa uses its built-in Zero-Bot & Toxicity heuristic engine automatically).
-5. Copy your live backend URL (e.g., `https://voxa-backend-api.onrender.com`).
-   - Verify it at `https://voxa-backend-api.onrender.com/health` and `/docs`.
+The Render Blueprint provisions the FastAPI service without a SQL database. Set
+the `FIREBASE_SERVICE_ACCOUNT_JSON` secret in the Render dashboard before
+deployment. Keep it out of source control, browser/mobile bundles, and
+`.env.example`. The Blueprint also generates `SECRET_KEY` and
+`ADMIN_INITIAL_PASSWORD`; store the generated initial admin password securely.
 
-### Option 2B: Railway
-1. Go to [railway.app](https://railway.app), click **New Project → Deploy from GitHub repo**, and select `voxa-platform`.
-2. Set **Root Directory** to `/backend`.
-3. Click **+ New → Database → Add PostgreSQL**, and link `DATABASE_URL` to the backend service.
+Create an R2 bucket and a bucket-scoped API token with object read/write access.
+Configure public access through an R2 custom domain, then provide the account ID,
+access key, secret, bucket name, and public base URL as the `R2_*` Render
+environment values. Configure the bucket's CORS policy for the deployed web
+origin so browsers can play uploaded media. The code uploads through the
+server-side S3-compatible API; credentials never go to web or mobile clients.
+R2's current free allowance is documented at
+[Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/).
 
----
+For Vercel, configure `NEXT_PUBLIC_API_URL` to the deployed API's
+`/api/v1` endpoint. Set `CORS_ORIGINS` to the exact production web origins.
+Configure the equivalent `EXPO_PUBLIC_API_URL` for native builds. Do not deploy
+or switch user traffic until the following production gates are resolved:
 
-## 3. Deploy the Next.js Web App & PWA (Vercel)
+1. **Media verification:** the R2 upload adapter is implemented, but the
+   production bucket, public domain, CORS, credentials and playback must be
+   configured and tested in staging. Local development continues to use
+   `backend/uploads`.
+2. **Multi-instance behavior:** anonymous rate limiting and live SSE events are
+   process-local. Configure and test shared production implementations before
+   scaling beyond one backend instance.
+3. **Scale and recovery:** Firebase feed, admin, and profile paths currently
+   read collections for filtering/hydration. Add bounded queries/pagination,
+   load-test expected traffic, and establish backups and restore drills.
+4. **Operations:** test secret rotation, account recovery, abuse/moderation
+   response, error monitoring, quota alerts, and a rollback procedure in an
+   isolated staging deployment.
+5. **Release validation:** run the backend suite, emulator journeys, web
+   production build, and platform-specific mobile checks against staging. Verify
+   signup through feed/profile, moderation, uploads, logout/login, and admin
+   provisioning before inviting real users.
 
-1. Go to [vercel.com/new](https://vercel.com/new) and import your `voxa-platform` GitHub repository.
-2. Set **Root Directory** to `apps/web`.
-3. Under **Environment Variables**, add:
-   ```env
-   NEXT_PUBLIC_API_URL=https://voxa-backend-api.onrender.com/api/v1
-   ```
-4. Click **Deploy**.
-5. Once deployed, connect your custom domain (e.g., `voxa.fm` or `voxa.app`) in **Vercel → Settings → Domains**.
-
----
-
-## 4. Mobile App (PWA + Expo iOS / Android)
-
-### Instant Mobile Install (PWA — Zero App Store Wait)
-- Any user who opens your live Vercel URL on iOS Safari or Android Chrome can tap **Share → Add to Home Screen** (`apps/web/public/manifest.json` is pre-configured for standalone full-screen mode with `#FF5A36` coral branding).
-
-### Native iOS & Android Build (`apps/mobile`)
-1. Open `apps/mobile` and set your live backend URL:
-   ```env
-   EXPO_PUBLIC_API_URL=https://voxa-backend-api.onrender.com/api/v1
-   ```
-2. Run locally with Expo Go or build native binaries with EAS:
-   ```bash
-   npm run dev:mobile
-   # Or build for App Store / Google Play:
-   npx eas-cli build --platform all
-   ```
+These are launch gates, not optional post-launch polish. No production Firebase
+credentials or live writes are included in this repository.

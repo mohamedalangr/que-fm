@@ -1,0 +1,511 @@
+import hashlib
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+from firebase_admin import db
+
+from app.core.config import settings
+from app.services.firebase_admin_app import get_firebase_admin_app
+
+DEFAULT_NOTIFICATION_PREFS: dict[str, bool] = {
+    "push_personal_question": True,
+    "push_question": True,
+    "push_answer": True,
+    "push_like": True,
+    "push_poll_vote": True,
+    "push_reward": True,
+    "push_mention": True,
+    "push_follower": True,
+    "push_friend_poll": True,
+    "email_personal_question": True,
+    "email_question": False,
+}
+
+_PROFILE_DEFAULTS: dict[str, Any] = {
+    "bio": "Ask me anything — voice or text replies ✨",
+    "avatar_url": None,
+    "cover_url": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=80",
+    "mood_emoji": "😂",
+    "location": "Cairo • Dubai",
+    "website_url": None,
+    "hashtags": "#design #music #late_night #voxa",
+    "is_online": True,
+    "allow_anonymous": True,
+    "vibe_filter_level": "balanced",
+    "active_prompt_deck": "general",
+    "theme_preference": "midnight",
+    "coins_balance": 150,
+    "streak_days": 3,
+    "ama_topic": None,
+    "is_boosted": False,
+    "profile_views": 42,
+    "last_daily_claim": None,
+    "muted_words": None,
+    "is_admin": False,
+    "is_suspended": False,
+    "notification_prefs": DEFAULT_NOTIFICATION_PREFS,
+}
+
+_EDITABLE_PROFILE_FIELDS = {
+    "display_name",
+    "bio",
+    "avatar_url",
+    "cover_url",
+    "mood_emoji",
+    "location",
+    "website_url",
+    "hashtags",
+    "is_online",
+    "allow_anonymous",
+    "vibe_filter_level",
+    "active_prompt_deck",
+    "theme_preference",
+    "ama_topic",
+    "muted_words",
+    "notification_prefs",
+}
+
+
+@dataclass
+class FirebaseUser:
+    id: str
+    username: str
+    display_name: str
+    email: str
+    password_hash: str
+    created_at: datetime
+    bio: Optional[str] = _PROFILE_DEFAULTS["bio"]
+    avatar_url: Optional[str] = _PROFILE_DEFAULTS["avatar_url"]
+    cover_url: Optional[str] = _PROFILE_DEFAULTS["cover_url"]
+    mood_emoji: str = _PROFILE_DEFAULTS["mood_emoji"]
+    location: Optional[str] = _PROFILE_DEFAULTS["location"]
+    website_url: Optional[str] = None
+    hashtags: Optional[str] = _PROFILE_DEFAULTS["hashtags"]
+    is_online: bool = True
+    allow_anonymous: bool = True
+    vibe_filter_level: str = "balanced"
+    active_prompt_deck: str = "general"
+    theme_preference: str = "midnight"
+    coins_balance: int = 150
+    streak_days: int = 3
+    ama_topic: Optional[str] = None
+    is_boosted: bool = False
+    profile_views: int = 42
+    last_daily_claim: Optional[str] = None
+    muted_words: Optional[str] = None
+    is_admin: bool = False
+    is_suspended: bool = False
+    notification_prefs: dict[str, bool] = field(
+        default_factory=lambda: dict(DEFAULT_NOTIFICATION_PREFS)
+    )
+    answered_count: int = 0
+    total_likes_count: int = 0
+    voice_answers_count: int = 0
+    followers_count: int = 0
+    following_count: int = 0
+    pending_inbox_count: int = 0
+    is_followed_by_me: bool = False
+
+class FirebaseUserConflictError(ValueError):
+    pass
+
+
+def _app():
+    return get_firebase_admin_app(feature_enabled=settings.FIREBASE_USER_STORE_ENABLED)
+
+
+def _email_key(email: str) -> str:
+    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+
+
+def _decode_user(user_id: str, record: Any) -> Optional[FirebaseUser]:
+    if not isinstance(record, dict):
+        return None
+    try:
+        created_at = datetime.fromisoformat(
+            str(record["created_at"]).replace("Z", "+00:00")
+        )
+        return FirebaseUser(
+            id=user_id,
+            username=str(record["username"]),
+            display_name=str(record["display_name"]),
+            email=str(record["email"]),
+            password_hash=str(record["password_hash"]),
+            created_at=created_at,
+            bio=record.get("bio"),
+            avatar_url=record.get("avatar_url"),
+            cover_url=record.get("cover_url"),
+            mood_emoji=str(record.get("mood_emoji", "😂")),
+            location=record.get("location"),
+            website_url=record.get("website_url"),
+            hashtags=record.get("hashtags"),
+            is_online=bool(record.get("is_online", True)),
+            allow_anonymous=bool(record.get("allow_anonymous", True)),
+            vibe_filter_level=str(record.get("vibe_filter_level", "balanced")),
+            active_prompt_deck=str(record.get("active_prompt_deck", "general")),
+            theme_preference=str(record.get("theme_preference", "midnight")),
+            coins_balance=int(record.get("coins_balance", 150)),
+            streak_days=int(record.get("streak_days", 3)),
+            ama_topic=record.get("ama_topic"),
+            is_boosted=bool(record.get("is_boosted", False)),
+            profile_views=int(record.get("profile_views", 42)),
+            last_daily_claim=record.get("last_daily_claim"),
+            muted_words=record.get("muted_words"),
+            is_admin=bool(record.get("is_admin", False)),
+            is_suspended=bool(record.get("is_suspended", False)),
+            notification_prefs=dict(
+                record.get("notification_prefs") or DEFAULT_NOTIFICATION_PREFS
+            ),
+            answered_count=int(record.get("answered_count", 0)),
+            total_likes_count=int(record.get("total_likes_count", 0)),
+            voice_answers_count=int(record.get("voice_answers_count", 0)),
+            followers_count=int(record.get("followers_count", 0)),
+            following_count=int(record.get("following_count", 0)),
+            pending_inbox_count=int(record.get("pending_inbox_count", 0)),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"Firebase user record {user_id!r} is invalid.") from exc
+
+
+def _user_record(
+    *,
+    user_id: str,
+    username: str,
+    display_name: str,
+    email: str,
+    password_hash: str,
+    bio: Optional[str],
+    active_prompt_deck: str,
+    vibe_filter_level: str,
+) -> dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    return {
+        **_PROFILE_DEFAULTS,
+        "id": user_id,
+        "username": username,
+        "display_name": display_name,
+        "email": email,
+        "password_hash": password_hash,
+        "bio": bio,
+        "active_prompt_deck": active_prompt_deck,
+        "vibe_filter_level": vibe_filter_level,
+        "avatar_url": f"https://api.dicebear.com/9.x/glass/svg?seed={username}",
+        "website_url": f"voxa.fm/@{username}",
+        "created_at": now,
+        "answered_count": 0,
+        "total_likes_count": 0,
+        "voice_answers_count": 0,
+        "followers_count": 0,
+        "following_count": 0,
+        "pending_inbox_count": 3,
+    }
+
+
+def _reserve(path: str, owner: str) -> bool:
+    reference = db.reference(path, app=_app())
+    value = reference.transaction(lambda existing: owner if existing is None else existing)
+    return value == owner
+
+
+def _release(path: str, owner: str) -> None:
+    reference = db.reference(path, app=_app())
+    if reference.get() == owner:
+        reference.delete()
+
+
+def create_user(
+    *,
+    username: str,
+    display_name: str,
+    email: str,
+    password_hash: str,
+    bio: Optional[str],
+    active_prompt_deck: str,
+    vibe_filter_level: str,
+) -> FirebaseUser:
+    normalized_username = username.strip().lower()
+    normalized_email = email.strip().lower()
+    user_id = str(uuid.uuid4())
+    username_path = f"/userIndexes/usernames/{normalized_username}"
+    email_path = f"/userIndexes/emails/{_email_key(normalized_email)}"
+    username_reserved = False
+    email_reserved = False
+
+    if not _reserve(username_path, user_id):
+        raise FirebaseUserConflictError("Username or email is already registered.")
+    username_reserved = True
+    try:
+        if not _reserve(email_path, user_id):
+            raise FirebaseUserConflictError("Username or email is already registered.")
+        email_reserved = True
+
+        record = _user_record(
+            user_id=user_id,
+            username=normalized_username,
+            display_name=display_name,
+            email=normalized_email,
+            password_hash=password_hash,
+            bio=bio,
+            active_prompt_deck=active_prompt_deck,
+            vibe_filter_level=vibe_filter_level,
+        )
+        starter_questions: dict[str, dict[str, Any]] = {}
+        for body, tag, mode, hint in (
+            (
+                "What has life taught you so far?",
+                "late_night",
+                "friend",
+                "Welcome Icebreaker • Community",
+            ),
+            (
+                "Drop a quick 15-second voice note or photo: what is the highlight of your week?",
+                "general",
+                "shoutout",
+                "Welcome Icebreaker • Voice & Photo",
+            ),
+            (
+                "Late night coding vs Early morning creative flow — which one wins for you?",
+                "hot_takes",
+                "versus",
+                "Welcome Icebreaker • Versus Poll",
+            ),
+        ):
+            question_id = str(uuid.uuid4())
+            starter_questions[question_id] = {
+                "id": question_id,
+                "recipient_id": user_id,
+                "sender_id": None,
+                "is_anonymous": True,
+                "question_mode": mode,
+                "sender_hint": hint,
+                "prompt_tag": tag,
+                "body": body,
+                "toxicity_score": 0.01,
+                "vibe_label": "safe",
+                "vibe_reason": "Welcome Icebreaker",
+                "status": "pending",
+                "created_at": record["created_at"],
+            }
+        updates: dict[str, Any] = {f"users/{user_id}": record}
+        for question_id, question in starter_questions.items():
+            updates[f"questions/{question_id}"] = question
+            updates[f"userQuestions/{user_id}/{question_id}"] = question
+            updates[f"questionRecipientIndex/{user_id}/{question_id}"] = True
+        db.reference("/", app=_app()).update(updates)
+        user = _decode_user(user_id, record)
+        if user is None:
+            raise RuntimeError("New Firebase user could not be decoded.")
+        return user
+    except Exception:
+        if email_reserved:
+            _release(email_path, user_id)
+        if username_reserved:
+            _release(username_path, user_id)
+        raise
+
+
+def get_user_by_id(user_id: str) -> Optional[FirebaseUser]:
+    record = db.reference(f"/users/{user_id}", app=_app()).get()
+    return _decode_user(user_id, record)
+
+
+def get_user_by_username(username: str) -> Optional[FirebaseUser]:
+    normalized = username.strip().lstrip("@").lower()
+    user_id = db.reference(
+        f"/userIndexes/usernames/{normalized}", app=_app()
+    ).get()
+    return get_user_by_id(str(user_id)) if user_id else None
+
+
+def get_user_by_login(identifier: str) -> Optional[FirebaseUser]:
+    normalized = identifier.strip().lower()
+    if "@" in normalized:
+        user_id = db.reference(
+            f"/userIndexes/emails/{_email_key(normalized)}", app=_app()
+        ).get()
+    else:
+        user_id = db.reference(
+            f"/userIndexes/usernames/{normalized}", app=_app()
+        ).get()
+    return get_user_by_id(str(user_id)) if user_id else None
+
+
+def username_available(username: str) -> bool:
+    normalized = username.strip().lstrip("@").lower()
+    return not bool(
+        db.reference(
+            f"/userIndexes/usernames/{normalized}", app=_app()
+        ).get()
+    )
+
+
+def list_users() -> list[FirebaseUser]:
+    records = db.reference("/users", app=_app()).get() or {}
+    if not isinstance(records, dict):
+        raise ValueError("Firebase users collection has an invalid shape.")
+    users = [
+        user
+        for user_id, record in records.items()
+        if (user := _decode_user(str(user_id), record)) is not None
+    ]
+    return users
+
+
+def update_admin_user_fields(
+    user_id: str,
+    fields: dict[str, Any],
+) -> FirebaseUser:
+    allowed_fields = {"coins_balance", "is_boosted", "is_admin", "is_suspended"}
+    if not fields or not set(fields).issubset(allowed_fields):
+        raise ValueError("Invalid administrator user fields.")
+    reference = db.reference(f"/users/{user_id}", app=_app())
+    if reference.get() is None:
+        raise KeyError("User not found.")
+    reference.update(fields)
+    user = get_user_by_id(user_id)
+    if user is None:
+        raise RuntimeError("Updated Firebase user could not be read.")
+    return user
+
+
+def update_user(user_id: str, fields: dict[str, Any]) -> FirebaseUser:
+    if not fields or not set(fields).issubset(_EDITABLE_PROFILE_FIELDS):
+        raise ValueError("Invalid user profile fields.")
+    reference = db.reference(f"/users/{user_id}", app=_app())
+    if reference.get() is None:
+        raise KeyError("User not found.")
+    reference.update(fields)
+    user = get_user_by_id(user_id)
+    if user is None:
+        raise RuntimeError("Updated Firebase user could not be read.")
+    return user
+
+
+def update_password_hash(user_id: str, password_hash: str) -> FirebaseUser:
+    reference = db.reference(f"/users/{user_id}", app=_app())
+    if reference.get() is None:
+        raise KeyError("User not found.")
+    reference.update({"password_hash": password_hash})
+    user = get_user_by_id(user_id)
+    if user is None:
+        raise RuntimeError("Password-updated Firebase user could not be read.")
+    return user
+
+
+def increment_profile_views(user_id: str) -> None:
+    reference = db.reference(f"/users/{user_id}/profile_views", app=_app())
+    reference.transaction(lambda current: int(current or 0) + 1)
+
+
+def get_following_ids(user_id: str) -> set[str]:
+    records = db.reference(f"/userFollowing/{user_id}", app=_app()).get() or {}
+    if not isinstance(records, dict):
+        raise ValueError("Firebase following index has an invalid shape.")
+    return {
+        str(following_id)
+        for following_id, is_following in records.items()
+        if is_following is True
+    }
+
+
+def toggle_follow(follower_id: str, following_id: str) -> bool:
+    if follower_id == following_id:
+        raise ValueError("You cannot follow yourself.")
+    target_ref = db.reference(f"/users/{following_id}", app=_app())
+    target = target_ref.get()
+    if not isinstance(target, dict):
+        raise KeyError("User not found.")
+
+    reference = db.reference(
+        f"/userFollowing/{follower_id}/{following_id}",
+        app=_app(),
+    )
+    is_following = bool(reference.transaction(lambda existing: not bool(existing)))
+    count_change = 1 if is_following else -1
+
+    def adjust_count(value: Any) -> Any:
+        return max(0, int(value or 0) + count_change)
+
+    db.reference(f"/users/{follower_id}/following_count", app=_app()).transaction(
+        adjust_count
+    )
+    db.reference(f"/users/{following_id}/followers_count", app=_app()).transaction(
+        adjust_count
+    )
+    return is_following
+
+
+def is_following(follower_id: str, following_id: str) -> bool:
+    return bool(
+        db.reference(
+            f"/userFollowing/{follower_id}/{following_id}",
+            app=_app(),
+        ).get()
+    )
+
+
+def list_following_users(user_id: str) -> list[FirebaseUser]:
+    return [
+        user
+        for following_id in get_following_ids(user_id)
+        if (user := get_user_by_id(following_id)) is not None
+        and not user.is_suspended
+    ]
+
+
+def boost_profile(user_id: str, cost: int = 50) -> tuple[bool, int]:
+    can_boost = False
+
+    def update(record: Any) -> Any:
+        nonlocal can_boost
+        if not isinstance(record, dict):
+            return record
+        updated = dict(record)
+        balance = int(record.get("coins_balance", 0))
+        if bool(record.get("is_boosted", False)):
+            can_boost = True
+            return record
+        if balance < cost:
+            return record
+        can_boost = True
+        updated["coins_balance"] = balance - cost
+        updated["is_boosted"] = True
+        return updated
+
+    record = db.reference(f"/users/{user_id}", app=_app()).transaction(update)
+    if not isinstance(record, dict):
+        raise KeyError("User not found.")
+    return can_boost, int(record.get("coins_balance", 0))
+
+
+def claim_daily_reward(user_id: str) -> dict[str, Any]:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    claimed = False
+    reward = 0
+
+    def claim(record: Any) -> Any:
+        nonlocal claimed, reward
+        if not isinstance(record, dict) or record.get("last_daily_claim") == today:
+            claimed = False
+            reward = 0
+            return record
+        updated = dict(record)
+        streak = int(record.get("streak_days", 3)) + 1
+        reward = min(50, 15 + (streak * 5))
+        updated["streak_days"] = streak
+        updated["coins_balance"] = int(record.get("coins_balance", 0)) + reward
+        updated["last_daily_claim"] = today
+        claimed = True
+        return updated
+
+    record = db.reference(f"/users/{user_id}", app=_app()).transaction(claim)
+    if not isinstance(record, dict):
+        raise KeyError("User not found.")
+    return {
+        "claimed": claimed,
+        "reward_coins": reward,
+        "coins_balance": int(record.get("coins_balance", 0)),
+        "streak_days": int(record.get("streak_days", 3)),
+    }

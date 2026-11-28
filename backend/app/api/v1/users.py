@@ -1,29 +1,132 @@
 import json
+import logging
 import re
 from datetime import datetime, timezone
 from typing import Optional
 
+from firebase_admin.exceptions import FirebaseError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.v1.deps import (
+    build_firebase_qa_card_item,
+    build_firebase_user_public_profile,
     build_qa_card_item,
     build_user_public_profile,
     get_current_user,
     get_optional_current_user,
 )
+from app.core.config import settings
 from app.core.database import get_db
 from app.models import Answer, Follow, Question, User
+from app.services.firebase_profile_shadow import (
+    FirebaseProfileShadowConfigurationError,
+    read_profile_shadow,
+    update_profile_shadow,
+)
+from app.services.firebase_user_store import (
+    FirebaseUser,
+    boost_profile as boost_firebase_profile,
+    claim_daily_reward as claim_firebase_daily_reward,
+    get_following_ids,
+    get_user_by_username,
+    increment_profile_views,
+    list_following_users,
+    list_users as list_firebase_users,
+    toggle_follow as toggle_firebase_follow,
+    update_user as update_firebase_user,
+    username_available as firebase_username_available,
+)
+from app.services.firebase_question_store import list_user_questions
+from app.services import firebase_answer_store
 from app.schemas import (
     CreatorAnalyticsResponse,
     DailyClaimResponse,
     QACardItem,
+    StagingProfileShadowFields,
+    StagingProfileShadowResponse,
+    StagingProfileShadowUpdateRequest,
     UserPublicProfile,
     UserUpdateProfileRequest,
 )
 
 router = APIRouter(prefix="/users", tags=["Users & Profiles"])
+logger = logging.getLogger(__name__)
+
+
+def _require_staging_profile_shadow() -> None:
+    if (
+        settings.ENVIRONMENT.strip().lower() != "staging"
+        or not settings.FIREBASE_PROFILE_SHADOW_ENABLED
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found.",
+        )
+
+
+@router.get(
+    "/me/staging-profile",
+    response_model=StagingProfileShadowResponse,
+    response_model_exclude_unset=True,
+)
+def get_my_staging_profile_shadow(
+    current_user: User = Depends(get_current_user),
+) -> StagingProfileShadowResponse:
+    _require_staging_profile_shadow()
+    try:
+        profile = read_profile_shadow(current_user.id)
+        profile_fields = (
+            StagingProfileShadowFields.model_validate(profile) if profile else None
+        )
+    except FirebaseProfileShadowConfigurationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Staging profile shadow is not configured.",
+        ) from exc
+    except (FirebaseError, ValueError, ValidationError) as exc:
+        logger.exception("Could not read Firebase staging profile shadow.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Staging profile shadow is temporarily unavailable.",
+        ) from exc
+    return StagingProfileShadowResponse(
+        user_id=current_user.id,
+        profile=profile_fields,
+    )
+
+
+@router.patch(
+    "/me/staging-profile",
+    response_model=StagingProfileShadowResponse,
+    response_model_exclude_unset=True,
+)
+def update_my_staging_profile_shadow(
+    payload: StagingProfileShadowUpdateRequest,
+    current_user: User = Depends(get_current_user),
+) -> StagingProfileShadowResponse:
+    _require_staging_profile_shadow()
+    fields = payload.model_dump(exclude_unset=True)
+    try:
+        profile = update_profile_shadow(current_user.id, fields)
+        profile_fields = StagingProfileShadowFields.model_validate(profile)
+    except FirebaseProfileShadowConfigurationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Staging profile shadow is not configured.",
+        ) from exc
+    except (FirebaseError, ValueError, ValidationError) as exc:
+        logger.exception("Could not update Firebase staging profile shadow.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Staging profile shadow is temporarily unavailable.",
+        ) from exc
+    return StagingProfileShadowResponse(
+        user_id=current_user.id,
+        profile=profile_fields,
+    )
 
 
 @router.get("", response_model=list[UserPublicProfile])
@@ -32,6 +135,44 @@ async def list_featured_creators(
     db: Session = Depends(get_db),
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[UserPublicProfile]:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        viewer_id = viewer.id if viewer else None
+        try:
+            users = [
+                user
+                for user in list_firebase_users()
+                if not user.is_admin and not user.is_suspended
+            ]
+            following_ids = get_following_ids(viewer_id) if viewer_id else set()
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not list Firebase users.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
+        if q and q.strip():
+            term = q.strip().lower()
+            users = [
+                user
+                for user in users
+                if term in user.username.lower()
+                or term in user.display_name.lower()
+            ]
+        users.sort(key=lambda user: (not user.is_boosted, user.created_at))
+        return [
+            build_firebase_user_public_profile(
+                user,
+                viewer_id=viewer_id,
+                is_followed_by_me=user.id in following_ids,
+            )
+            for user in users[:25]
+        ]
+
     stmt = select(User).where(User.is_admin.is_(False), User.is_suspended.is_(False))
     if q and q.strip():
         term = f"%{q.strip().lower()}%"
@@ -44,13 +185,35 @@ async def list_featured_creators(
 
 @router.get("/me/following", response_model=list[UserPublicProfile])
 async def get_my_following_list(
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[UserPublicProfile]:
     """
     Returns ONLY the list of creators that the signed-in user follows.
     (Followers who follow you remain strictly private and anonymous.)
     """
+    if isinstance(current_user, FirebaseUser):
+        try:
+            return [
+                build_firebase_user_public_profile(
+                    user,
+                    viewer_id=current_user.id,
+                    is_followed_by_me=True,
+                )
+                for user in list_following_users(current_user.id)
+            ]
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not load Firebase following list.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
+
     followed_users = (
         db.execute(
             select(User)
@@ -66,13 +229,43 @@ async def get_my_following_list(
 
 @router.post("/me/boost", response_model=UserPublicProfile)
 async def boost_my_profile_with_coins(
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> UserPublicProfile:
     """
     Spend 50 Flame Coins (🔥) to feature/boost the creator's profile to #1 on the Community Wall Leaderboard.
     """
     cost = 50
+    if isinstance(current_user, FirebaseUser):
+        try:
+            boosted, _balance = boost_firebase_profile(current_user.id, cost)
+            if not boosted:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"You need at least {cost} 🔥 Flame Coins to boost your profile (answer questions to earn more!).",
+                )
+            updated_user = get_user_by_username(current_user.username)
+            if not updated_user:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="User not found.",
+                )
+            return build_firebase_user_public_profile(
+                updated_user,
+                viewer_id=updated_user.id,
+            )
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not boost Firebase profile.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
+
     balance = int(getattr(current_user, "coins_balance", 150) or 150)
     if balance < cost:
         raise HTTPException(
@@ -88,12 +281,38 @@ async def boost_my_profile_with_coins(
 
 @router.post("/me/daily-claim", response_model=DailyClaimResponse)
 async def claim_daily_flame_reward(
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DailyClaimResponse:
     """
     Daily Check-In Reward: Claim +15 to +50 🔥 Flame Coins once per day, scaling with the user's streak.
     """
+    if isinstance(current_user, FirebaseUser):
+        try:
+            claim = claim_firebase_daily_reward(current_user.id)
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not claim Firebase daily reward.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
+        if claim["claimed"]:
+            message = (
+                f"🎁 Daily Flame Claimed! +{claim['reward_coins']} 🔥 Coins "
+                f"({claim['streak_days']}-day streak!)"
+            )
+        else:
+            message = (
+                "You already claimed your Daily Flame Reward today! "
+                "Come back tomorrow 🔥"
+            )
+        return DailyClaimResponse(message=message, **claim)
+
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     last_claim = getattr(current_user, "last_daily_claim", None)
     streak = int(getattr(current_user, "streak_days", 3) or 3)
@@ -127,12 +346,88 @@ async def claim_daily_flame_reward(
 
 @router.get("/me/analytics", response_model=CreatorAnalyticsResponse)
 async def get_my_creator_analytics(
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CreatorAnalyticsResponse:
     """
     Returns Creator Insights & Wall Performance analytics for the signed-in user.
     """
+    if isinstance(current_user, FirebaseUser):
+        try:
+            questions = list_user_questions(current_user.id)
+            answer_ids = firebase_answer_store.list_user_answer_ids(
+                current_user.id
+            )
+            bundles = [
+                firebase_answer_store.get_answer_bundle(answer_id)
+                for answer_id in answer_ids
+            ]
+            answer_bundles = [bundle for bundle in bundles if bundle]
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase analytics storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not load Firebase creator analytics.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase analytics storage is temporarily unavailable.",
+            ) from exc
+
+        pending_count = sum(question.status == "pending" for question in questions)
+        blocked_count = sum(question.status == "blocked" for question in questions)
+        total_questions = len(questions)
+        super_asks = sum(question.is_super_ask for question in questions)
+        answered_count = len(answer_bundles)
+        total_likes = sum(
+            int(bundle["answer"].get("likes_count", 0))
+            for bundle in answer_bundles
+        )
+        voice_count = sum(
+            bool(bundle["answer"].get("audio_url"))
+            for bundle in answer_bundles
+        )
+        secret_count = sum(
+            bool(bundle["answer"].get("is_secret"))
+            for bundle in answer_bundles
+        )
+        reactions_breakdown = {"heart": 0, "laugh": 0, "fire": 0, "wow": 0}
+        top_question: Optional[str] = None
+        top_likes = 0
+        for bundle in answer_bundles:
+            answer = bundle["answer"]
+            reactions = answer.get("reactions") or {}
+            for key in reactions_breakdown:
+                reactions_breakdown[key] += int(reactions.get(key, 0))
+            likes = int(answer.get("likes_count", 0))
+            if likes > top_likes:
+                top_likes = likes
+                top_question = bundle["question"].body
+        non_spam_total = max(1, total_questions - blocked_count)
+        response_rate = (
+            min(100, round(answered_count / non_spam_total * 100))
+            if total_questions
+            else 100
+        )
+        return CreatorAnalyticsResponse(
+            profile_views=current_user.profile_views,
+            total_questions_received=total_questions,
+            answered_count=answered_count,
+            pending_count=pending_count,
+            blocked_spam_count=blocked_count,
+            response_rate_percent=response_rate,
+            total_likes_count=total_likes,
+            voice_answers_count=voice_count,
+            secret_answers_count=secret_count,
+            super_asks_received=super_asks,
+            coins_balance=current_user.coins_balance,
+            streak_days=current_user.streak_days,
+            reactions_breakdown=reactions_breakdown,
+            top_answer_question=top_question,
+            top_answer_likes=top_likes,
+        )
+
     total_q = (
         db.execute(select(func.count(Question.id)).where(Question.recipient_id == current_user.id)).scalar() or 0
     )
@@ -219,12 +514,42 @@ async def get_my_creator_analytics(
 
 @router.get("/me/export")
 async def export_my_account_archive(
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """
     Returns a complete portable JSON archive of the creator's profile, answers, and inbox questions.
     """
+    if isinstance(current_user, FirebaseUser):
+        try:
+            profile = build_firebase_user_public_profile(
+                current_user,
+                viewer_id=current_user.id,
+            )
+            answer_ids = firebase_answer_store.list_user_answer_ids(
+                current_user.id
+            )
+            cards = []
+            for answer_id in answer_ids:
+                bundle = firebase_answer_store.get_answer_bundle(answer_id)
+                if bundle:
+                    cards.append(
+                        build_firebase_qa_card_item(bundle).model_dump(mode="json")
+                    )
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            logger.exception("Could not export Firebase account data.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase account export is temporarily unavailable.",
+            ) from exc
+        return {
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "platform": "Voxa.fm",
+            "profile": profile.model_dump(mode="json"),
+            "answers_count": len(cards),
+            "answers": cards,
+        }
+
     profile = build_user_public_profile(db, current_user, viewer_id=current_user.id)
     my_answers = (
         db.execute(
@@ -267,6 +592,26 @@ async def check_username_availability(
             "reason": "Username must be at least 3 characters.",
         }
 
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            available = firebase_username_available(clean)
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not check Firebase username availability.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
+        return {
+            "username": clean,
+            "available": available,
+            "reason": "Available!" if available else f"@{clean} is already taken.",
+        }
+
     existing = db.execute(select(User).where(User.username == clean)).scalar_one_or_none()
     return {
         "username": clean,
@@ -282,6 +627,33 @@ async def get_public_profile(
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> UserPublicProfile:
     clean_username = username.lstrip("@").strip().lower()
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            user = get_user_by_username(clean_username)
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Creator @{clean_username} not found.",
+                )
+            if not viewer or viewer.id != user.id:
+                increment_profile_views(user.id)
+                user = get_user_by_username(clean_username) or user
+            return build_firebase_user_public_profile(
+                user,
+                viewer_id=viewer.id if viewer else None,
+            )
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not load Firebase public profile.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
+
     user = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Creator @{clean_username} not found.")
@@ -316,6 +688,50 @@ async def get_user_answered_cards(
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[QACardItem]:
     clean_username = username.lstrip("@").strip().lower()
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            user = get_user_by_username(clean_username)
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Creator @{clean_username} not found.",
+                )
+            answer_ids = firebase_answer_store.list_user_answer_ids(user.id)
+            bundles = [
+                firebase_answer_store.get_answer_bundle(answer_id)
+                for answer_id in answer_ids
+            ]
+            valid_bundles = [bundle for bundle in bundles if bundle]
+            if filter_type == "media":
+                valid_bundles = [
+                    bundle
+                    for bundle in valid_bundles
+                    if bundle["answer"].get("audio_url")
+                    or bundle["answer"].get("photo_url")
+                ]
+            if sort == "top":
+                valid_bundles.sort(
+                    key=lambda bundle: (
+                        bool(bundle["is_pinned"]),
+                        int(bundle["answer"].get("likes_count", 0)),
+                        str(bundle["answer"].get("created_at", "")),
+                    ),
+                    reverse=True,
+                )
+            viewer_id = viewer.id if viewer else None
+            return [
+                build_firebase_qa_card_item(bundle, viewer_id=viewer_id)
+                for bundle in valid_bundles
+            ]
+        except HTTPException:
+            raise
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            logger.exception("Could not load Firebase creator answers.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase creator answers are temporarily unavailable.",
+            ) from exc
+
     user = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Creator @{clean_username} not found.")
@@ -346,10 +762,34 @@ async def get_user_answered_cards(
 @router.patch("/me", response_model=UserPublicProfile)
 async def update_my_profile(
     payload: UserUpdateProfileRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> UserPublicProfile:
     update_data = payload.model_dump(exclude_unset=True)
+    if isinstance(current_user, FirebaseUser):
+        try:
+            user = update_firebase_user(current_user.id, update_data)
+        except FirebaseAdminConfigurationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is not configured.",
+            ) from exc
+        except FirebaseError as exc:
+            logger.exception("Could not update Firebase user profile.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase user storage is temporarily unavailable.",
+            ) from exc
+        except KeyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found.",
+            ) from exc
+        return build_firebase_user_public_profile(
+            user,
+            viewer_id=user.id,
+        )
+
     if "notification_prefs" in update_data and update_data["notification_prefs"] is not None:
         current_user.notification_prefs = json.dumps(update_data.pop("notification_prefs"))
 
@@ -363,10 +803,37 @@ async def update_my_profile(
 @router.post("/{username}/follow")
 async def toggle_follow_user(
     username: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     clean_username = username.lstrip("@").strip().lower()
+    if isinstance(current_user, FirebaseUser):
+        try:
+            target = get_user_by_username(clean_username)
+            if not target:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="User not found.",
+                )
+            following = toggle_firebase_follow(current_user.id, target.id)
+            return {"following": following, "username": target.username}
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        except KeyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found.",
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            logger.exception("Could not update Firebase follow relationship.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Firebase follow service is temporarily unavailable.",
+            ) from exc
+
     target = db.execute(select(User).where(User.username == clean_username)).scalar_one_or_none()
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
