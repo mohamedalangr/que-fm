@@ -1,4 +1,10 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from "firebase/app";
+import {
+  FacebookAuthProvider,
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+} from "firebase/auth";
 import { getDatabase } from "firebase/database";
 
 function requireConfigValue(name: string, value: string | undefined): string {
@@ -47,4 +53,16 @@ export function getFirebaseApp() {
 
 export function getVoxaRealtimeDatabase() {
   return getDatabase(getFirebaseApp());
+}
+
+export async function signInWithSocialProvider(
+  providerName: "google" | "facebook"
+): Promise<string> {
+  const auth = getAuth(getFirebaseApp());
+  const provider =
+    providerName === "google"
+      ? new GoogleAuthProvider()
+      : new FacebookAuthProvider();
+  const result = await signInWithPopup(auth, provider);
+  return result.user.getIdToken();
 }

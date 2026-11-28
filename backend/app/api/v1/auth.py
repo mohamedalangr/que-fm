@@ -1,6 +1,9 @@
 import logging
+import re
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from firebase_admin import auth as firebase_admin_auth
 from firebase_admin.exceptions import FirebaseError
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -14,7 +17,10 @@ from app.core.database import get_db
 from app.core.config import settings
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models import Question, User
-from app.services.firebase_admin_app import FirebaseAdminConfigurationError
+from app.services.firebase_admin_app import (
+    FirebaseAdminConfigurationError,
+    get_firebase_admin_app,
+)
 from app.services.firebase_auth_bridge import create_firebase_custom_token
 from app.services.firebase_user_store import (
     FirebaseUser,
@@ -22,11 +28,13 @@ from app.services.firebase_user_store import (
     create_user as create_firebase_user,
     get_user_by_login,
     update_password_hash,
+    update_profile as update_firebase_profile,
 )
 from app.schemas import (
     AuthTokenResponse,
     FirebaseCustomTokenResponse,
     PasswordChangeRequest,
+    SocialLoginRequest,
     UserLoginRequest,
     UserPublicProfile,
     UserRegisterRequest,
@@ -84,6 +92,146 @@ async def create_staging_firebase_custom_token(
         ) from exc
 
     return FirebaseCustomTokenResponse(custom_token=token)
+
+
+@router.post("/social-login", response_model=AuthTokenResponse)
+async def social_login_with_firebase(
+    payload: SocialLoginRequest,
+    db: Session = Depends(get_db),
+) -> AuthTokenResponse:
+    """
+    Verifies a Firebase Auth ID token (Google or Facebook Sign-In) via Firebase Admin SDK,
+    then signs in the existing Voxa account or creates a new one with 3 starter questions + 150 Flame Coins.
+    """
+    try:
+        app = get_firebase_admin_app()
+        decoded = firebase_admin_auth.verify_id_token(payload.id_token, app=app)
+    except FirebaseAdminConfigurationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Firebase Admin SDK is not configured on the server.",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Google/Facebook sign-in token.",
+        ) from exc
+
+    uid = str(decoded.get("uid") or "")
+    email = str(decoded.get("email") or "").strip().lower()
+    if not email:
+        email = f"fb_{uid[:12]}@voxa.fm"
+    display_name = str(decoded.get("name") or email.split("@")[0] or "Voxa User").strip()[:60]
+    picture = str(decoded.get("picture") or "").strip() or None
+
+    raw_base = (payload.preferred_username or email.split("@")[0] or "voxa_user").strip().lower()
+    clean_base = re.sub(r"[^a-z0-9_]", "", raw_base)[:20]
+    if len(clean_base) < 3 or clean_base == "voxa_admin":
+        clean_base = f"user_{uid[:6].lower()}"
+
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        existing = get_user_by_login(email)
+        if existing is not None:
+            if existing.is_suspended:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This account has been suspended by platform administration.",
+                )
+            token = create_access_token(existing.id, {"username": existing.username})
+            return AuthTokenResponse(
+                access_token=token,
+                user=build_firebase_user_public_profile(existing, viewer_id=existing.id),
+            )
+
+        # Create a brand-new user in Firebase RTDB
+        candidate = clean_base
+        created_user: FirebaseUser | None = None
+        random_pw_hash = get_password_hash(secrets.token_urlsafe(24))
+        for _ in range(6):
+            try:
+                created_user = create_firebase_user(
+                    username=candidate,
+                    display_name=display_name,
+                    email=email,
+                    password_hash=random_pw_hash,
+                    bio="Ask me anything — voice or text replies ✨",
+                    active_prompt_deck="general",
+                    vibe_filter_level="balanced",
+                )
+                break
+            except FirebaseUserConflictError:
+                candidate = f"{clean_base[:18]}_{secrets.randbelow(9000) + 1000}"
+
+        if created_user is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Could not allocate a unique username. Please try again.",
+            )
+
+        if picture:
+            try:
+                created_user = update_firebase_profile(created_user.id, {"avatar_url": picture}) or created_user
+            except Exception:
+                pass
+
+        token = create_access_token(created_user.id, {"username": created_user.username})
+        return AuthTokenResponse(
+            access_token=token,
+            user=build_firebase_user_public_profile(created_user, viewer_id=created_user.id),
+        )
+
+    # SQLite local fallback
+    existing_sql = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    if existing_sql is not None:
+        if bool(getattr(existing_sql, "is_suspended", False)):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This account has been suspended by platform administration.",
+            )
+        token = create_access_token(existing_sql.id, {"username": existing_sql.username})
+        return AuthTokenResponse(
+            access_token=token,
+            user=build_user_public_profile(db, existing_sql),
+        )
+
+    candidate = clean_base
+    while db.execute(select(User).where(User.username == candidate)).scalar_one_or_none() is not None:
+        candidate = f"{clean_base[:18]}_{secrets.randbelow(9000) + 1000}"
+
+    new_user = User(
+        username=candidate,
+        display_name=display_name,
+        email=email,
+        password_hash=get_password_hash(secrets.token_urlsafe(24)),
+        bio="Ask me anything — voice or text replies ✨",
+        avatar_url=picture or f"https://api.dicebear.com/9.x/glass/svg?seed={candidate}",
+        coins_balance=150,
+    )
+    db.add(new_user)
+    db.flush()
+    for body, tag, q_mode, hint in WELCOME_STARTER_QUESTIONS:
+        db.add(
+            Question(
+                recipient_id=new_user.id,
+                sender_id=None,
+                is_anonymous=True,
+                question_mode=q_mode,
+                sender_hint=hint,
+                prompt_tag=tag,
+                body=body,
+                toxicity_score=0.01,
+                vibe_label="safe",
+                vibe_reason="Welcome Icebreaker",
+                status="pending",
+            )
+        )
+    db.commit()
+    db.refresh(new_user)
+    token = create_access_token(new_user.id, {"username": new_user.username})
+    return AuthTokenResponse(
+        access_token=token,
+        user=build_user_public_profile(db, new_user),
+    )
 
 
 @router.post("/register", response_model=AuthTokenResponse, status_code=status.HTTP_201_CREATED)

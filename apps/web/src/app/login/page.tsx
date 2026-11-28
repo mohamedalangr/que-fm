@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LogIn, MessageCircleQuestion } from "lucide-react";
 import { setStoredAuth, voxaApi } from "@/lib/api";
+import { signInWithSocialProvider } from "@/lib/firebase";
 import { useVoxaLang } from "@/lib/i18n";
 
 export default function StandaloneLoginPage() {
@@ -25,6 +26,25 @@ export default function StandaloneLoginPage() {
       router.push("/wall");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Invalid credentials");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSocialLogin = async (provider: "google" | "facebook") => {
+    setLoading(true);
+    setError(null);
+    try {
+      const idToken = await signInWithSocialProvider(provider);
+      const res = await voxaApi.socialLogin(idToken);
+      setStoredAuth(res.access_token, res.user);
+      router.push("/wall");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Could not sign in with ${provider}`
+      );
     } finally {
       setLoading(false);
     }
@@ -76,7 +96,40 @@ export default function StandaloneLoginPage() {
 
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-lg">
         <h1 className="text-2xl font-black text-slate-900 mb-1">{t.login}</h1>
-        <p className="text-xs text-slate-500 mb-6">{t.loginSubtitle}</p>
+        <p className="text-xs text-slate-500 mb-5">{t.loginSubtitle}</p>
+
+        {/* Google & Facebook Social Sign-In */}
+        <div className="grid grid-cols-2 gap-2.5 mb-5">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => handleSocialLogin("google")}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition"
+          >
+            <span className="text-sm font-black text-[#EA4335]">G</span>
+            <span>Google</span>
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => handleSocialLogin("facebook")}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1877F2] py-2.5 text-xs font-extrabold text-white shadow-2xs hover:bg-[#166FE5] transition"
+          >
+            <span className="text-sm font-black">f</span>
+            <span>Facebook</span>
+          </button>
+        </div>
+
+        <div className="relative mb-5">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-slate-200" />
+          </div>
+          <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-wider">
+            <span className="bg-white px-2.5 text-slate-400">
+              or with username / email
+            </span>
+          </div>
+        </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>

@@ -29,6 +29,11 @@ class UserLoginRequest(BaseModel):
     password: str
 
 
+class SocialLoginRequest(BaseModel):
+    id_token: str = Field(..., min_length=20)
+    preferred_username: Optional[str] = Field(default=None, max_length=30)
+
+
 class PasswordChangeRequest(BaseModel):
     current_password: str = Field(..., min_length=6, max_length=128)
     new_password: str = Field(..., min_length=6, max_length=128)

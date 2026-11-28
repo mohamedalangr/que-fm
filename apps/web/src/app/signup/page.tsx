@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { setStoredAuth, voxaApi } from "@/lib/api";
+import { signInWithSocialProvider } from "@/lib/firebase";
 import { useVoxaLang } from "@/lib/i18n";
 
 export default function StandaloneSignupPage() {
@@ -57,6 +58,32 @@ export default function StandaloneSignupPage() {
     }, 220);
     return () => clearTimeout(timer);
   }, [username]);
+
+  const handleSocialSignup = async (provider: "google" | "facebook") => {
+    setLoading(true);
+    setError(null);
+    try {
+      const idToken = await signInWithSocialProvider(provider);
+      const preferred = username
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "");
+      const res = await voxaApi.socialLogin(
+        idToken,
+        preferred.length >= 3 ? preferred : undefined
+      );
+      setStoredAuth(res.access_token, res.user);
+      router.push("/inbox");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Could not sign up with ${provider}`
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,6 +158,39 @@ export default function StandaloneSignupPage() {
         <p className="text-xs text-slate-500 mb-5">
           {t.createAccountSubtitle}
         </p>
+
+        {/* Google & Facebook 1-Tap Sign-Up */}
+        <div className="grid grid-cols-2 gap-2.5 mb-5">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => handleSocialSignup("google")}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition"
+          >
+            <span className="text-sm font-black text-[#EA4335]">G</span>
+            <span>Google</span>
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => handleSocialSignup("facebook")}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1877F2] py-2.5 text-xs font-extrabold text-white shadow-2xs hover:bg-[#166FE5] transition"
+          >
+            <span className="text-sm font-black">f</span>
+            <span>Facebook</span>
+          </button>
+        </div>
+
+        <div className="relative mb-5">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-slate-200" />
+          </div>
+          <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-wider">
+            <span className="bg-white px-2.5 text-slate-400">
+              or create with email
+            </span>
+          </div>
+        </div>
 
         {/* Live Handle Preview + Availability Status */}
         <div className="mb-5 rounded-2xl border border-orange-200 bg-orange-50/70 px-4 py-2.5 text-center">

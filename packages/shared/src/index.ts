@@ -458,6 +458,12 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify({ username_or_email, password }),
       });
     },
+    socialLogin(id_token: string, preferred_username?: string): Promise<AuthTokenResponse> {
+      return request<AuthTokenResponse>('/auth/social-login', {
+        method: 'POST',
+        body: JSON.stringify({ id_token, preferred_username }),
+      });
+    },
     register(payload: {
       username: string;
       display_name: string;
