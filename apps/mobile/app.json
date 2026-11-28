@@ -5,7 +5,17 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "newArchEnabled": false,
     "scheme": "voxa",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Voxa needs photo library access so you can upload profile and cover photos.",
+          "cameraPermission": "Voxa needs camera access so you can take profile and cover photos."
+        }
+      ]
+    ],
     "splash": {
       "backgroundColor": "#F8FAFC"
     },
@@ -25,6 +35,11 @@
         "CAMERA",
         "READ_MEDIA_IMAGES"
       ]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7970b9b5-c355-4e95-aa46-d200836e2fa7"
+      }
     }
   }
 }

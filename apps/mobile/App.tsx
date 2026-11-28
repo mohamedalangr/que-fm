@@ -638,7 +638,7 @@ export default function VoxaMobileApp() {
               <Text style={styles.pageHeading}>{t.login}</Text>
               <TextInput
                 style={styles.textInput}
-                placeholder="Username or Email (e.g. layla)"
+                placeholder="Username or Email"
                 placeholderTextColor="#94A3B8"
                 value={authUsername}
                 onChangeText={setAuthUsername}
