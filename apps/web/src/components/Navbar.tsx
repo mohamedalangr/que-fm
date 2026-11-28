@@ -54,6 +54,7 @@ export function Navbar() {
 
   const [creators, setCreators] = useState<UserPublicProfile[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationActivityItem[]>([]);
   const [sfxMuted, setSfxMuted] = useState(false);
   const [theme, setTheme] = useState<VoxaTheme>("light");
@@ -236,6 +237,87 @@ export function Navbar() {
                 <Moon className="h-4 w-4 text-slate-500" />
               )}
             </button>
+
+            {/* Live Global User Search Bar */}
+            <div className="relative hidden sm:block">
+              <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 focus-within:border-[#FF5A36] focus-within:bg-white transition">
+                <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setNavSearchOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setNavSearchOpen(true);
+                  }}
+                  placeholder={t.searchPeople}
+                  className="w-32 md:w-44 bg-transparent text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="text-[10px] font-bold text-slate-400 hover:text-slate-700"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {navSearchOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setNavSearchOpen(false)}
+                  />
+                  <div className="absolute end-0 mt-2 z-40 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                    <div className="border-b border-slate-100 px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      {searchQuery.trim()
+                        ? `Results for "${searchQuery.trim()}"`
+                        : "Discover Users"}
+                    </div>
+                    {creators.length === 0 ? (
+                      <div className="p-4 text-center text-xs font-semibold text-slate-400">
+                        No users found.
+                      </div>
+                    ) : (
+                      <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                        {creators.slice(0, 8).map((c) => (
+                          <Link
+                            key={c.id}
+                            href={`/u/${c.username}`}
+                            onClick={() => setNavSearchOpen(false)}
+                            className="flex items-center gap-2.5 px-3.5 py-2.5 hover:bg-orange-50/60 transition"
+                          >
+                            <img
+                              src={
+                                voxaApi.resolveMediaUrl(c.avatar_url) ||
+                                `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`
+                              }
+                              alt={c.display_name}
+                              className="h-8 w-8 rounded-full border border-slate-200 object-cover shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1 truncate text-xs font-extrabold text-slate-900">
+                                <span className="truncate">{c.display_name}</span>
+                                {c.is_verified && (
+                                  <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-sky-500 text-[8px] font-black text-white">
+                                    ✓
+                                  </span>
+                                )}
+                              </div>
+                              <div className="truncate text-[11px] font-bold text-[#FF5A36]">
+                                @{c.username}
+                              </div>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
 
             {/* Tactile Sound FX Mute/Unmute Toggle */}
             <button
