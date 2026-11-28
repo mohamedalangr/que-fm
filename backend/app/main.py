@@ -109,10 +109,7 @@ def _ensure_firebase_admin_controller() -> None:
     )
 
 
-def try:
-    init_db_and_seed()
-except Exception as exc:
-    print(f"[voxa] Startup init warning: {exc}") -> None:
+def init_db_and_seed() -> None:
     if settings.FIREBASE_USER_STORE_ENABLED:
         _ensure_firebase_admin_controller()
         return
