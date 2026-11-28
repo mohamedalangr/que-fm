@@ -123,6 +123,12 @@ export default function CtrlAdminPortalPage() {
     "all" | "open" | "replied" | "resolved"
   >("all");
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
+  const [wcActive, setWcActive] = useState(true);
+  const [wcTitle, setWcTitle] = useState("Weekly Hot Take 🔥");
+  const [wcPrompt, setWcPrompt] = useState("");
+  const [wcCoins, setWcCoins] = useState("25");
+  const [auditSearch, setAuditSearch] = useState("");
+  const [myNewAdminPass, setMyNewAdminPass] = useState("");
   const [contentReports, setContentReports] = useState<
     Array<{
       id: string;
@@ -157,7 +163,7 @@ export default function CtrlAdminPortalPage() {
   const loadControllerData = async (search = userSearch) => {
     const t0 = performance.now();
     try {
-      const [ov, an, us, mod, ann, logs, vReqs, inqList, repList] = await Promise.all([
+      const [ov, an, us, mod, ann, logs, vReqs, inqList, repList, wcRes] = await Promise.all([
         voxaApi.adminGetOverview(),
         voxaApi.adminGetAnalytics(),
         voxaApi.adminListUsers(search),
@@ -167,6 +173,7 @@ export default function CtrlAdminPortalPage() {
         voxaApi.getAdminVerificationRequests("all").catch(() => []),
         voxaApi.getAdminInquiries("all").catch(() => []),
         voxaApi.getAdminReports().catch(() => []),
+        voxaApi.getWeeklyChallenge().catch(() => null),
       ]);
       setApiLatencyMs(Math.round(performance.now() - t0));
       setOverview(ov);
@@ -180,6 +187,12 @@ export default function CtrlAdminPortalPage() {
       setVerifRequests(vReqs);
       setInquiries(inqList);
       setContentReports(repList);
+      if (wcRes) {
+        setWcActive(wcRes.active);
+        setWcTitle(wcRes.title);
+        setWcPrompt(wcRes.prompt);
+        setWcCoins(String(wcRes.reward_coins ?? 25));
+      }
     } catch {
       // ignore
     }
@@ -927,6 +940,94 @@ export default function CtrlAdminPortalPage() {
             </button>
           </div>
 
+          {/* Weekly Challenge Editor */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <h2 className="text-sm font-black text-slate-900">
+              🏆 Weekly Hot Take Challenge Editor
+            </h2>
+            <label className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={wcActive}
+                onChange={(e) => setWcActive(e.target.checked)}
+                className="h-4 w-4 accent-[#FF5A36]"
+              />
+              <span>Show Weekly Challenge Banner on Wall</span>
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={wcTitle}
+                onChange={(e) => setWcTitle(e.target.value)}
+                placeholder="Challenge Title"
+                className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+              />
+              <input
+                type="number"
+                min={0}
+                max={500}
+                value={wcCoins}
+                onChange={(e) => setWcCoins(e.target.value)}
+                placeholder="Coins"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={wcPrompt}
+              onChange={(e) => setWcPrompt(e.target.value)}
+              placeholder="Weekly challenge question..."
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-900"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                await voxaApi.updateWeeklyChallenge({
+                  active: wcActive,
+                  title: wcTitle,
+                  prompt: wcPrompt,
+                  reward_coins: Number(wcCoins) || 25,
+                });
+                showToast("🏆 Weekly Challenge updated!");
+                loadControllerData(userSearch);
+              }}
+              className="w-full rounded-full bg-slate-900 py-2.5 text-xs font-extrabold text-white hover:bg-slate-800 transition"
+            >
+              Save Weekly Challenge
+            </button>
+
+            {/* Change My Admin Password */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="text-xs font-black text-slate-800">
+                🔒 Change My Admin Password
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  placeholder="New admin password (6+ chars)"
+                  value={myNewAdminPass}
+                  onChange={(e) => setMyNewAdminPass(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+                />
+                <button
+                  type="button"
+                  disabled={myNewAdminPass.length < 6}
+                  onClick={async () => {
+                    await voxaApi.adminResetUserPassword(
+                      adminUser.id,
+                      myNewAdminPass
+                    );
+                    setMyNewAdminPass("");
+                    showToast("Admin password updated ✓");
+                  }}
+                  className="rounded-xl bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                >
+                  Update
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
             <div className="flex items-center gap-2">
               <Send className="h-5 w-5 text-[#FF5A36]" />
@@ -1102,7 +1203,24 @@ export default function CtrlAdminPortalPage() {
             </p>
           ) : (
             <div className="divide-y divide-slate-100">
-              {auditLogs.map((log) => (
+              <div className="pb-3">
+                <input
+                  type="text"
+                  placeholder="Filter audit logs by action, admin, or target..."
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                  className="w-full max-w-sm rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+                />
+              </div>
+              {auditLogs
+                .filter((log) => {
+                  const q = auditSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return `${log.admin_username} ${log.action} ${log.target} ${log.details}`
+                    .toLowerCase()
+                    .includes(q);
+                })
+                .map((log) => (
                 <div
                   key={log.id}
                   className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
@@ -1404,6 +1522,18 @@ export default function CtrlAdminPortalPage() {
                     >
                       View Q&amp;A ↗
                     </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await voxaApi.adminDeleteAnswer(rep.answer_id).catch(() => {});
+                        await voxaApi.dismissAdminReport(rep.id);
+                        showToast("Reported Q&A deleted & report cleared ✓");
+                        loadControllerData();
+                      }}
+                      className="rounded-full bg-rose-600 px-3 py-1.5 font-extrabold text-white hover:bg-rose-700"
+                    >
+                      Delete Q&amp;A
+                    </button>
                     <button
                       type="button"
                       onClick={async () => {
