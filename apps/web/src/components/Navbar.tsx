@@ -150,11 +150,20 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (drawerOpen || navSearchOpen) {
+    if (!drawerOpen && !navSearchOpen) return;
+    const q = searchQuery.trim();
+    if (q) {
       voxaApi
-        .listCreators(searchQuery)
+        .listCreators(q)
         .then(setCreators)
         .catch(() => {});
+    } else if (getStoredToken()) {
+      voxaApi
+        .getMyFollowing()
+        .then(setCreators)
+        .catch(() => setCreators([]));
+    } else {
+      setCreators([]);
     }
   }, [drawerOpen, navSearchOpen, searchQuery]);
 
