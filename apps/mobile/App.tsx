@@ -30,6 +30,7 @@ if (
 }
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
+import * as WebBrowser from "expo-web-browser";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   CreatorAnalyticsResponse,
@@ -444,6 +445,45 @@ export default function VoxaMobileApp() {
     return () => clearInterval(timer);
   }, [isRecordingVoice]);
 
+  const handleSocialLogin = async (provider: "google" | "facebook") => {
+    triggerHaptic("light");
+    setAuthLoading(true);
+    try {
+      const authUrl = `${PUBLIC_WEB_ORIGIN}/mobile-auth?provider=${provider}`;
+      const result = await WebBrowser.openAuthSessionAsync(
+        authUrl,
+        "voxa://auth"
+      );
+      if (result.type === "success" && result.url) {
+        const match = result.url.match(/[?&]token=([^&]+)/);
+        const accessToken = match ? decodeURIComponent(match[1]) : null;
+        if (!accessToken) {
+          throw new Error("No session token received from social sign-in.");
+        }
+        const authed = createVoxaClient({
+          baseUrl: API_URL,
+          getToken: () => accessToken,
+        });
+        const me = await authed.getMe();
+        setToken(accessToken);
+        setCurrentUser(me);
+        setMutedWordsInput(me.muted_words || "");
+        await persistSession(accessToken, me);
+        setScreenMode("app");
+        setActiveTab("wall");
+        await loadAppContent(accessToken, me);
+        triggerHaptic("success");
+      }
+    } catch (err: unknown) {
+      Alert.alert(
+        "Social Sign-In",
+        err instanceof Error ? err.message : `Could not sign in with ${provider}`
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   const handleLogin = async (usernameInput?: string, passInput?: string) => {
     setAuthLoading(true);
     try {
@@ -814,6 +854,44 @@ export default function VoxaMobileApp() {
           {screenMode === "login" && (
             <View style={styles.card}>
               <Text style={styles.pageHeading}>{t.login}</Text>
+              <View style={[styles.rowGap, { marginBottom: 14 }]}>
+                <TouchableOpacity
+                  disabled={authLoading}
+                  onPress={() => handleSocialLogin("google")}
+                  style={[
+                    styles.switchChip,
+                    {
+                      flex: 1,
+                      alignItems: "center",
+                      paddingVertical: 11,
+                      backgroundColor: "#FFFFFF",
+                      borderWidth: 1,
+                      borderColor: "#E2E8F0",
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: "#0F172A" }}>
+                    <Text style={{ color: "#EA4335" }}>G </Text>Google
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={authLoading}
+                  onPress={() => handleSocialLogin("facebook")}
+                  style={[
+                    styles.switchChip,
+                    {
+                      flex: 1,
+                      alignItems: "center",
+                      paddingVertical: 11,
+                      backgroundColor: "#1877F2",
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: "#FFFFFF" }}>
+                    f Facebook
+                  </Text>
+                </TouchableOpacity>
+              </View>
               <TextInput
                 style={styles.textInput}
                 placeholder="Username or Email"
@@ -844,6 +922,44 @@ export default function VoxaMobileApp() {
           {screenMode === "signup" && (
             <View style={styles.card}>
               <Text style={styles.pageHeading}>{t.signup}</Text>
+              <View style={[styles.rowGap, { marginBottom: 14 }]}>
+                <TouchableOpacity
+                  disabled={authLoading}
+                  onPress={() => handleSocialLogin("google")}
+                  style={[
+                    styles.switchChip,
+                    {
+                      flex: 1,
+                      alignItems: "center",
+                      paddingVertical: 11,
+                      backgroundColor: "#FFFFFF",
+                      borderWidth: 1,
+                      borderColor: "#E2E8F0",
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: "#0F172A" }}>
+                    <Text style={{ color: "#EA4335" }}>G </Text>Google
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={authLoading}
+                  onPress={() => handleSocialLogin("facebook")}
+                  style={[
+                    styles.switchChip,
+                    {
+                      flex: 1,
+                      alignItems: "center",
+                      paddingVertical: 11,
+                      backgroundColor: "#1877F2",
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "800", color: "#FFFFFF" }}>
+                    f Facebook
+                  </Text>
+                </TouchableOpacity>
+              </View>
               <Text style={styles.coralTag}>
                 voxa.fm/@{authUsername || "yourname"}
               </Text>
