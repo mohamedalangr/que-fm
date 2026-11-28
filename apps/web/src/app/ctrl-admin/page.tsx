@@ -129,6 +129,7 @@ export default function CtrlAdminPortalPage() {
   const [wcCoins, setWcCoins] = useState("25");
   const [auditSearch, setAuditSearch] = useState("");
   const [myNewAdminPass, setMyNewAdminPass] = useState("");
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [contentReports, setContentReports] = useState<
     Array<{
       id: string;
@@ -400,7 +401,7 @@ export default function CtrlAdminPortalPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl px-2 sm:px-4 py-2 space-y-5">
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-2xl">
           <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
@@ -409,9 +410,9 @@ export default function CtrlAdminPortalPage() {
       )}
 
       {/* Standalone Executive Controller Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-slate-900 px-6 py-4 text-white shadow-lg">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-800 bg-slate-950 px-6 py-4 text-white shadow-xl">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FF5A36] text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF5A36] to-[#FF2E63] text-white shadow-md">
             <Shield className="h-5 w-5" />
           </div>
           <div>
@@ -432,57 +433,80 @@ export default function CtrlAdminPortalPage() {
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
               autoRefresh
                 ? "bg-emerald-500 text-white"
-                : "border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20"
+                : "border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
             }`}
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${autoRefresh ? "animate-spin" : ""}`}
             />
-            <span>{autoRefresh ? "● Live 15s ON" : "Auto-Refresh"}</span>
+            <span>{autoRefresh ? "● Live 15s" : "Auto-Refresh"}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                const data = await voxaApi.exportAdminBackup();
-                const blob = new Blob([JSON.stringify(data, null, 2)], {
-                  type: "application/json",
-                });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `voxa-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                a.click();
-                URL.revokeObjectURL(url);
-                showToast("Full Database JSON Backup downloaded ✓");
-              } catch {
-                showToast("Could not export backup");
-              }
-            }}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-200 hover:bg-emerald-500/30 transition"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>DB Backup</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportUsersCsv}
-            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20 transition"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Users CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportModerationJson}
-            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20 transition"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Report JSON</span>
-          </button>
+          {/* Clean Export Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setExportMenuOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-white/20 transition"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export ▾</span>
+            </button>
+            {exportMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setExportMenuOpen(false)}
+                />
+                <div className="absolute right-0 mt-2 z-40 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 text-slate-800 shadow-2xl">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setExportMenuOpen(false);
+                      try {
+                        const data = await voxaApi.exportAdminBackup();
+                        const blob = new Blob([JSON.stringify(data, null, 2)], {
+                          type: "application/json",
+                        });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `voxa-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        showToast("Full Database JSON Backup downloaded ✓");
+                      } catch {
+                        showToast("Could not export backup");
+                      }
+                    }}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-xs font-bold hover:bg-slate-50"
+                  >
+                    <span>💾 Full DB Backup (JSON)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportUsersCsv();
+                    }}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-xs font-bold hover:bg-slate-50"
+                  >
+                    <span>👥 Users Directory (CSV)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportModerationJson();
+                    }}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-xs font-bold hover:bg-slate-50"
+                  >
+                    <span>🛡️ Moderation Report (JSON)</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
 
           <button
             type="button"
@@ -491,7 +515,7 @@ export default function CtrlAdminPortalPage() {
               setAdminUser(null);
               setLoginPassword("");
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-rose-600 hover:border-rose-600 transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-rose-600 hover:border-rose-600 transition"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
@@ -500,62 +524,107 @@ export default function CtrlAdminPortalPage() {
       </header>
 
       {/* Live System Health & Diagnostics Strip */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-bold text-slate-600 shadow-2xs">
-        <span className="inline-flex items-center gap-1.5 text-emerald-700">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          Firebase RTDB: Online
-        </span>
-        <span className="text-slate-300">•</span>
-        <span className="text-sky-700">☁️ Cloudinary CDN: Active</span>
-        <span className="text-slate-300">•</span>
-        <span className="text-orange-700">🛡️ Vibe Shield: Active</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-bold text-slate-600 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-emerald-700">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            Firebase RTDB: Online
+          </span>
+          <span className="text-slate-300">•</span>
+          <span className="text-sky-700">☁️ Cloudinary CDN: Active</span>
+          <span className="text-slate-300">•</span>
+          <span className="text-orange-700">🛡️ Vibe Shield: Active</span>
+        </div>
         {apiLatencyMs !== null && (
-          <>
-            <span className="text-slate-300">•</span>
-            <span className="font-mono text-slate-500">
-              ⚡ API Latency: {apiLatencyMs}ms
-            </span>
-          </>
+          <span className="font-mono text-slate-500">
+            ⚡ API Latency: {apiLatencyMs}ms
+          </span>
         )}
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            { id: "overview", label: "📊 Overview & Charts" },
-            { id: "users", label: `👥 Users (${usersList.length})` },
-            {
-              id: "verifications",
-              label: `✓ Verify (${verifRequests.filter((r) => r.status === "pending").length})`,
-            },
-            {
-              id: "inquiries",
-              label: `📩 Inquiries (${inquiries.filter((i) => i.status === "open").length})`,
-            },
-            {
-              id: "reports",
-              label: `🚩 Reports (${contentReports.length})`,
-            },
-            { id: "broadcast", label: "📢 Broadcasts & Banner" },
-            { id: "moderation", label: `🛡️ Moderation (${blockedQs.length})` },
-            { id: "audit", label: `🧾 Audit Log (${auditLogs.length})` },
-          ] as const
-        ).map((tb) => (
-          <button
-            key={tb.id}
-            type="button"
-            onClick={() => setActiveTab(tb.id)}
-            className={`rounded-full px-4 py-2 text-xs font-extrabold transition ${
-              activeTab === tb.id
-                ? "bg-[#FF5A36] text-white shadow-sm"
-                : "border border-slate-200 bg-white text-slate-700 hover:border-[#FF5A36]"
-            }`}
-          >
-            {tb.label}
-          </button>
-        ))}
-      </div>
+      {/* Executive Two-Column Sidebar + Content Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <aside className="lg:col-span-3 lg:sticky lg:top-4 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-4">
+          {(
+            [
+              {
+                group: "Core",
+                items: [
+                  { id: "overview", label: "📊 Overview & Charts", badge: 0 },
+                  { id: "users", label: "👥 Users Directory", badge: usersList.length },
+                ],
+              },
+              {
+                group: "Action Queues",
+                items: [
+                  {
+                    id: "verifications",
+                    label: "✓ Verify Requests",
+                    badge: verifRequests.filter((r) => r.status === "pending").length,
+                  },
+                  {
+                    id: "inquiries",
+                    label: "📩 Guest Inquiries",
+                    badge: inquiries.filter((i) => i.status === "open").length,
+                  },
+                  {
+                    id: "reports",
+                    label: "🚩 Content Reports",
+                    badge: contentReports.length,
+                  },
+                  {
+                    id: "moderation",
+                    label: "🛡️ Spam Moderation",
+                    badge: blockedQs.length,
+                  },
+                ],
+              },
+              {
+                group: "Engagement & System",
+                items: [
+                  { id: "broadcast", label: "📢 Broadcasts & Challenge", badge: 0 },
+                  { id: "audit", label: "🧾 Audit Log", badge: auditLogs.length },
+                ],
+              },
+            ] as const
+          ).map((section) => (
+            <div key={section.group} className="space-y-1">
+              <div className="px-3 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                {section.group}
+              </div>
+              {section.items.map((tb) => {
+                const isActive = activeTab === tb.id;
+                return (
+                  <button
+                    key={tb.id}
+                    type="button"
+                    onClick={() => setActiveTab(tb.id)}
+                    className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-extrabold transition ${
+                      isActive
+                        ? "bg-[#FF5A36] text-white shadow-sm"
+                        : "text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    <span className="truncate">{tb.label}</span>
+                    {tb.badge > 0 && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                          isActive
+                            ? "bg-white/25 text-white"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {tb.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </aside>
+
+        <div className="lg:col-span-9 space-y-5 min-w-0">
 
       {/* TAB 1: OVERVIEW KPIs + 7-DAY GROWTH CHARTS + TOP CREATORS */}
       {activeTab === "overview" && overview && (
@@ -1552,6 +1621,9 @@ export default function CtrlAdminPortalPage() {
           )}
         </div>
       )}
+
+        </div>
+      </div>
 
       {/* DEEP USER INSPECTOR MODAL (Click-Outside-to-Close) */}
       {inspectedUser && (
