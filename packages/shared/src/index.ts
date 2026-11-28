@@ -579,6 +579,37 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         method: 'DELETE',
       });
     },
+    adminGetAnalytics(): Promise<{
+      trends_7d: Array<{ date: string; label: string; users: number; questions: number; answers: number; blocked: number }>;
+      content_mix: { text: number; voice: number; photo: number; secret: number; super_ask: number };
+      top_creators: Array<{ username: string; display_name: string; answered_count: number; total_likes_count: number; coins_balance: number; streak_days: number }>;
+    }> {
+      return request('/admin/analytics');
+    },
+    getGlobalAnnouncement(): Promise<{ active: boolean; message: string; updated_by: string; updated_at: string }> {
+      return request('/admin/announcement');
+    },
+    adminUpdateAnnouncement(active: boolean, message: string): Promise<{ active: boolean; message: string; updated_by: string; updated_at: string }> {
+      return request('/admin/announcement', {
+        method: 'POST',
+        body: JSON.stringify({ active, message }),
+      });
+    },
+    adminBroadcastQuestion(body: string, prompt_tag = 'general'): Promise<{ delivered_count: number; message: string }> {
+      return request('/admin/broadcast-question', {
+        method: 'POST',
+        body: JSON.stringify({ body, prompt_tag }),
+      });
+    },
+    adminGetAuditLogs(): Promise<Array<{ id: string; admin_username: string; action: string; target: string; details: string; created_at: string }>> {
+      return request('/admin/audit-logs');
+    },
+    adminResetUserPassword(userId: string, new_password: string): Promise<{ reset: boolean; username: string }> {
+      return request(`/admin/users/${encodeURIComponent(userId)}/reset-password`, {
+        method: 'POST',
+        body: JSON.stringify({ new_password }),
+      });
+    },
     toggleFollow(username: string): Promise<{ following: boolean; username: string }> {
       return request<{ following: boolean; username: string }>(
         `/users/${encodeURIComponent(username.replace(/^@/, ''))}/follow`,

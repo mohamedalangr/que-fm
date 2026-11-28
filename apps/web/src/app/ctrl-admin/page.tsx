@@ -11,15 +11,22 @@ import {
   Activity,
   Ban,
   CheckCircle2,
+  ClipboardList,
   Coins,
   Crown,
+  Download,
+  KeyRound,
   Lock,
   LogOut,
+  Megaphone,
+  RefreshCw,
   Search,
+  Send,
   Shield,
   ShieldAlert,
   Trash2,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import {
@@ -29,6 +36,41 @@ import {
   voxaApi,
 } from "@/lib/api";
 
+interface AdminAnalytics {
+  trends_7d: Array<{
+    date: string;
+    label: string;
+    users: number;
+    questions: number;
+    answers: number;
+    blocked: number;
+  }>;
+  content_mix: {
+    text: number;
+    voice: number;
+    photo: number;
+    secret: number;
+    super_ask: number;
+  };
+  top_creators: Array<{
+    username: string;
+    display_name: string;
+    answered_count: number;
+    total_likes_count: number;
+    coins_balance: number;
+    streak_days: number;
+  }>;
+}
+
+interface AuditLogEntry {
+  id: string;
+  admin_username: string;
+  action: string;
+  target: string;
+  details: string;
+  created_at: string;
+}
+
 export default function CtrlAdminPortalPage() {
   const [adminUser, setAdminUser] = useState<UserPublicProfile | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -37,31 +79,56 @@ export default function CtrlAdminPortalPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "users" | "moderation"
+    "overview" | "users" | "broadcast" | "moderation" | "audit"
   >("overview");
+  const [autoRefresh, setAutoRefresh] = useState(false);
+
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [usersList, setUsersList] = useState<UserPublicProfile[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [blockedQs, setBlockedQs] = useState<AdminModerationQuestionItem[]>([]);
   const [recentAnswers, setRecentAnswers] = useState<QACardItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+
+  // Broadcast & Announcement state
+  const [bannerActive, setBannerActive] = useState(false);
+  const [bannerMessage, setBannerMessage] = useState("");
+  const [broadcastBody, setBroadcastBody] = useState("");
+  const [sendingBroadcast, setSendingBroadcast] = useState(false);
+
+  // Deep User Inspector Modal state
+  const [inspectedUser, setInspectedUser] = useState<UserPublicProfile | null>(
+    null
+  );
+  const [customCoinsInput, setCustomCoinsInput] = useState("");
+  const [resetPassInput, setResetPassInput] = useState("");
+
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3000);
+    setTimeout(() => setToast(null), 3200);
   };
 
   const loadControllerData = async (search = userSearch) => {
     try {
-      const [ov, us, mod] = await Promise.all([
+      const [ov, an, us, mod, ann, logs] = await Promise.all([
         voxaApi.adminGetOverview(),
+        voxaApi.adminGetAnalytics(),
         voxaApi.adminListUsers(search),
         voxaApi.adminGetModeration(),
+        voxaApi.getGlobalAnnouncement(),
+        voxaApi.adminGetAuditLogs(),
       ]);
       setOverview(ov);
+      setAnalytics(an);
       setUsersList(us);
       setBlockedQs(mod.blocked_questions);
       setRecentAnswers(mod.recent_answers);
+      setBannerActive(ann.active);
+      setBannerMessage(ann.message || "");
+      setAuditLogs(logs);
     } catch {
       // ignore
     }
@@ -98,6 +165,15 @@ export default function CtrlAdminPortalPage() {
     return () => clearTimeout(t);
   }, [userSearch, adminUser]);
 
+  // Live Auto-Refresh Monitor (15s)
+  useEffect(() => {
+    if (!adminUser || !autoRefresh) return;
+    const interval = setInterval(() => {
+      loadControllerData(userSearch);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [adminUser, autoRefresh, userSearch]);
+
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
@@ -119,6 +195,68 @@ export default function CtrlAdminPortalPage() {
     }
   };
 
+  const handleExportUsersCsv = () => {
+    const headers = [
+      "id",
+      "username",
+      "display_name",
+      "coins_balance",
+      "streak_days",
+      "answered_count",
+      "followers_count",
+      "is_boosted",
+      "is_admin",
+      "is_suspended",
+      "created_at",
+    ];
+    const rows = usersList.map((u) =>
+      [
+        u.id,
+        u.username,
+        `"${(u.display_name || "").replace(/"/g, '""')}"`,
+        u.coins_balance ?? 0,
+        u.streak_days ?? 0,
+        u.answered_count ?? 0,
+        u.followers_count ?? 0,
+        Boolean(u.is_boosted),
+        Boolean(u.is_admin),
+        Boolean(u.is_suspended),
+        u.created_at,
+      ].join(",")
+    );
+    const csv = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `voxa-users-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast("Exported Users CSV!");
+  };
+
+  const handleExportModerationJson = () => {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      overview,
+      blocked_questions: blockedQs,
+      recent_answers: recentAnswers,
+      audit_logs: auditLogs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `voxa-moderation-report-${new Date()
+      .toISOString()
+      .slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast("Exported Moderation & Audit Report JSON!");
+  };
+
   if (checkingAuth) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center text-xs font-bold text-slate-400">
@@ -127,7 +265,7 @@ export default function CtrlAdminPortalPage() {
     );
   }
 
-  // Separate Standalone Admin Login Gate (No regular user navbar or links)
+  // Separate Standalone Admin Login Gate
   if (!adminUser) {
     return (
       <div className="mx-auto flex min-h-[82vh] max-w-md flex-col justify-center">
@@ -190,6 +328,13 @@ export default function CtrlAdminPortalPage() {
     );
   }
 
+  const maxTrendVal = Math.max(
+    1,
+    ...(analytics?.trends_7d || []).map((d) =>
+      Math.max(d.users, d.questions, d.answers)
+    )
+  );
+
   return (
     <div className="space-y-6">
       {toast && (
@@ -199,7 +344,7 @@ export default function CtrlAdminPortalPage() {
         </div>
       )}
 
-      {/* Standalone Controller Header */}
+      {/* Standalone Executive Controller Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-slate-900 px-6 py-4 text-white shadow-lg">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FF5A36] text-white">
@@ -216,30 +361,64 @@ export default function CtrlAdminPortalPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            clearStoredAuth();
-            setAdminUser(null);
-            setLoginPassword("");
-          }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-extrabold text-white hover:bg-rose-600 hover:border-rose-600 transition"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>Sign Out Controller</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoRefresh(!autoRefresh)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+              autoRefresh
+                ? "bg-emerald-500 text-white"
+                : "border border-white/20 bg-white/10 text-slate-200 hover:bg-white/20"
+            }`}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${autoRefresh ? "animate-spin" : ""}`}
+            />
+            <span>{autoRefresh ? "● Live 15s ON" : "Auto-Refresh"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportUsersCsv}
+            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20 transition"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Users CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportModerationJson}
+            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20 transition"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Report JSON</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              clearStoredAuth();
+              setAdminUser(null);
+              setLoginPassword("");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-rose-600 hover:border-rose-600 transition"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </header>
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            { id: "overview", label: "📊 Platform Overview" },
-            { id: "users", label: `👥 Users Controller (${usersList.length})` },
-            {
-              id: "moderation",
-              label: `🛡️ Moderation Queue (${blockedQs.length})`,
-            },
+            { id: "overview", label: "📊 Overview & Charts" },
+            { id: "users", label: `👥 Users (${usersList.length})` },
+            { id: "broadcast", label: "📢 Broadcasts & Banner" },
+            { id: "moderation", label: `🛡️ Moderation (${blockedQs.length})` },
+            { id: "audit", label: `🧾 Audit Log (${auditLogs.length})` },
           ] as const
         ).map((tb) => (
           <button
@@ -257,69 +436,200 @@ export default function CtrlAdminPortalPage() {
         ))}
       </div>
 
-      {/* TAB 1: OVERVIEW KPIs */}
+      {/* TAB 1: OVERVIEW KPIs + 7-DAY GROWTH CHARTS + TOP CREATORS */}
       {activeTab === "overview" && overview && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
-          {[
-            { label: "Total Users", value: overview.total_users, icon: Users },
-            {
-              label: "Total Questions",
-              value: overview.total_questions,
-              icon: Activity,
-            },
-            {
-              label: "Published Answers",
-              value: overview.total_answers,
-              icon: CheckCircle2,
-            },
-            {
-              label: "Pending Inbox Qs",
-              value: overview.pending_questions,
-              icon: Zap,
-            },
-            {
-              label: "Blocked Spam / Muted",
-              value: overview.blocked_questions,
-              icon: ShieldAlert,
-            },
-            {
-              label: "VIP Super Asks",
-              value: overview.super_asks,
-              icon: Crown,
-            },
-            {
-              label: "15s Voice Replies",
-              value: overview.voice_answers,
-              icon: Activity,
-            },
-            {
-              label: "Boosted Creators",
-              value: overview.boosted_creators,
-              icon: Zap,
-            },
-            {
-              label: "Suspended Accounts",
-              value: overview.suspended_users,
-              icon: Ban,
-            },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
-                <stat.icon className="h-3.5 w-3.5 text-[#FF5A36]" />
-                <span>{stat.label}</span>
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            {[
+              { label: "Total Users", value: overview.total_users, icon: Users },
+              {
+                label: "Total Questions",
+                value: overview.total_questions,
+                icon: Activity,
+              },
+              {
+                label: "Published Answers",
+                value: overview.total_answers,
+                icon: CheckCircle2,
+              },
+              {
+                label: "Pending Inbox Qs",
+                value: overview.pending_questions,
+                icon: Zap,
+              },
+              {
+                label: "Blocked Spam / Muted",
+                value: overview.blocked_questions,
+                icon: ShieldAlert,
+              },
+              {
+                label: "VIP Super Asks",
+                value: overview.super_asks,
+                icon: Crown,
+              },
+              {
+                label: "15s Voice Replies",
+                value: overview.voice_answers,
+                icon: Activity,
+              },
+              {
+                label: "Boosted Creators",
+                value: overview.boosted_creators,
+                icon: Zap,
+              },
+              {
+                label: "Suspended Accounts",
+                value: overview.suspended_users,
+                icon: Ban,
+              },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+                  <stat.icon className="h-3.5 w-3.5 text-[#FF5A36]" />
+                  <span>{stat.label}</span>
+                </div>
+                <div className="mt-1.5 text-2xl font-black text-slate-900">
+                  {stat.value}
+                </div>
               </div>
-              <div className="mt-1.5 text-2xl font-black text-slate-900">
-                {stat.value}
+            ))}
+          </div>
+
+          {/* 7-Day Activity Trend Bar Chart */}
+          {analytics && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-sm font-black text-slate-900">
+                    📈 7-Day Platform Activity
+                  </h2>
+                  <div className="flex items-center gap-3 text-[10px] font-bold text-slate-500">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-sky-500" />
+                      Users
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-[#FF5A36]" />
+                      Questions
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      Answers
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-7 gap-2 items-end h-40 pt-2">
+                  {analytics.trends_7d.map((day) => (
+                    <div
+                      key={day.date}
+                      className="flex flex-col items-center gap-1.5 h-full justify-end"
+                    >
+                      <div className="flex items-end gap-1 h-28 w-full justify-center">
+                        <div
+                          title={`Users: ${day.users}`}
+                          className="w-2 rounded-t bg-sky-500 transition-all"
+                          style={{
+                            height: `${Math.max(
+                              6,
+                              Math.round((day.users / maxTrendVal) * 100)
+                            )}%`,
+                          }}
+                        />
+                        <div
+                          title={`Questions: ${day.questions}`}
+                          className="w-2 rounded-t bg-[#FF5A36] transition-all"
+                          style={{
+                            height: `${Math.max(
+                              6,
+                              Math.round((day.questions / maxTrendVal) * 100)
+                            )}%`,
+                          }}
+                        />
+                        <div
+                          title={`Answers: ${day.answers}`}
+                          className="w-2 rounded-t bg-emerald-500 transition-all"
+                          style={{
+                            height: `${Math.max(
+                              6,
+                              Math.round((day.answers / maxTrendVal) * 100)
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-bold text-slate-400">
+                        {day.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Content Mix + Top Creators */}
+              <div className="lg:col-span-5 space-y-4">
+                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h2 className="text-sm font-black text-slate-900 mb-3">
+                    🎨 Content Mix Breakdown
+                  </h2>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                    <div className="rounded-xl bg-slate-50 p-2.5 flex justify-between">
+                      <span className="text-slate-500">💬 Text</span>
+                      <span className="font-black text-slate-900">
+                        {analytics.content_mix.text}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-orange-50 p-2.5 flex justify-between">
+                      <span className="text-[#FF5A36]">🎙️ Voice</span>
+                      <span className="font-black text-slate-900">
+                        {analytics.content_mix.voice}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-sky-50 p-2.5 flex justify-between">
+                      <span className="text-sky-600">🖼️ Photo</span>
+                      <span className="font-black text-slate-900">
+                        {analytics.content_mix.photo}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 p-2.5 flex justify-between">
+                      <span className="text-amber-700">🙈 Secret</span>
+                      <span className="font-black text-slate-900">
+                        {analytics.content_mix.secret}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h2 className="text-sm font-black text-slate-900 mb-2.5">
+                    🏆 Top 5 Creators
+                  </h2>
+                  <div className="divide-y divide-slate-100">
+                    {analytics.top_creators.map((c, idx) => (
+                      <div
+                        key={c.username}
+                        className="flex items-center justify-between py-2 text-xs"
+                      >
+                        <span className="font-extrabold text-slate-900 truncate">
+                          #{idx + 1} @{c.username}
+                        </span>
+                        <span className="font-bold text-slate-500 shrink-0">
+                          {c.total_likes_count} ❤️ • {c.answered_count} ans •{" "}
+                          {c.coins_balance} 🔥
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          ))}
+          )}
         </div>
       )}
 
-      {/* TAB 2: USERS CONTROLLER */}
+      {/* TAB 2: USERS CONTROLLER + INSPECTOR */}
       {activeTab === "users" && (
         <div className="space-y-3">
           <div className="relative">
@@ -337,9 +647,17 @@ export default function CtrlAdminPortalPage() {
             {usersList.map((u) => (
               <div
                 key={u.id}
-                className="flex flex-wrap items-center justify-between gap-3 p-4"
+                className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-50/70 transition"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInspectedUser(u);
+                    setCustomCoinsInput(String(u.coins_balance || 0));
+                    setResetPassInput("");
+                  }}
+                  className="flex items-center gap-3 min-w-0 text-left"
+                >
                   <img
                     src={
                       voxaApi.resolveMediaUrl(u.avatar_url) ||
@@ -350,7 +668,7 @@ export default function CtrlAdminPortalPage() {
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-black text-slate-900">
+                      <span className="truncate text-sm font-black text-slate-900 hover:text-[#FF5A36]">
                         {u.display_name}
                       </span>
                       {u.is_admin && (
@@ -372,9 +690,10 @@ export default function CtrlAdminPortalPage() {
                     <div className="text-[11px] font-semibold text-slate-500">
                       @{u.username} • {u.coins_balance || 0} 🔥 •{" "}
                       {u.answered_count} answers • {u.followers_count} followers
+                      (click to inspect)
                     </div>
                   </div>
-                </div>
+                </button>
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -446,7 +765,108 @@ export default function CtrlAdminPortalPage() {
         </div>
       )}
 
-      {/* TAB 3: GLOBAL MODERATION QUEUE */}
+      {/* TAB 3: GLOBAL ANNOUNCEMENT BANNER & OFFICIAL BROADCAST QUESTION */}
+      {activeTab === "broadcast" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <Megaphone className="h-5 w-5 text-[#FF5A36]" />
+              <h2 className="text-base font-black text-slate-900">
+                Global Announcement Banner
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Displays a live coral banner at the top of the Web app for all
+              signed-in users.
+            </p>
+
+            <label className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={bannerActive}
+                onChange={(e) => setBannerActive(e.target.checked)}
+                className="h-4 w-4 accent-[#FF5A36]"
+              />
+              <span>Banner Active (Visible to all users)</span>
+            </label>
+
+            <textarea
+              rows={3}
+              maxLength={240}
+              value={bannerMessage}
+              onChange={(e) => setBannerMessage(e.target.value)}
+              placeholder="e.g. 🔥 Weekend Double-Coins Event is LIVE! Answer a question to earn +50 🔥!"
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+
+            <button
+              type="button"
+              onClick={async () => {
+                await voxaApi.adminUpdateAnnouncement(
+                  bannerActive,
+                  bannerMessage
+                );
+                showToast(
+                  bannerActive
+                    ? "📢 Live Announcement Banner published!"
+                    : "Banner turned off."
+                );
+                loadControllerData(userSearch);
+              }}
+              className="w-full rounded-full bg-[#FF5A36] py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
+            >
+              Save Announcement Banner
+            </button>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <Send className="h-5 w-5 text-[#FF5A36]" />
+              <h2 className="text-base font-black text-slate-900">
+                Broadcast Official Question to All Users
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Drops an official Voxa prompt directly into every active
+              creator&apos;s inbox at once!
+            </p>
+
+            <textarea
+              rows={3}
+              maxLength={300}
+              value={broadcastBody}
+              onChange={(e) => setBroadcastBody(e.target.value)}
+              placeholder="e.g. 🎙️ Official Voxa Challenge: Drop a 15-second voice note with your #1 goal for this month!"
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+
+            <button
+              type="button"
+              disabled={sendingBroadcast || broadcastBody.trim().length < 4}
+              onClick={async () => {
+                setSendingBroadcast(true);
+                try {
+                  const res = await voxaApi.adminBroadcastQuestion(
+                    broadcastBody.trim()
+                  );
+                  setBroadcastBody("");
+                  showToast(res.message);
+                  loadControllerData(userSearch);
+                } finally {
+                  setSendingBroadcast(false);
+                }
+              }}
+              className="w-full rounded-full bg-slate-900 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-slate-800 disabled:opacity-40 transition"
+            >
+              {sendingBroadcast
+                ? "Broadcasting..."
+                : "📢 Send to Every Active User's Inbox"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: GLOBAL MODERATION QUEUE */}
       {activeTab === "moderation" && (
         <div className="space-y-6">
           <section className="space-y-2.5">
@@ -555,6 +975,206 @@ export default function CtrlAdminPortalPage() {
               ))}
             </div>
           </section>
+        </div>
+      )}
+
+      {/* TAB 5: ADMIN AUDIT LOG */}
+      {activeTab === "audit" && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-4 w-4 text-[#FF5A36]" />
+            <h2 className="text-sm font-black text-slate-900">
+              🧾 Platform Controller Audit Log
+            </h2>
+          </div>
+
+          {auditLogs.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-400">
+              No controller actions recorded yet.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {auditLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                >
+                  <div>
+                    <span className="font-black text-slate-900">
+                      @{log.admin_username}
+                    </span>{" "}
+                    <span className="rounded bg-orange-50 px-1.5 py-0.5 font-extrabold text-[#FF5A36]">
+                      {log.action}
+                    </span>{" "}
+                    <span className="font-bold text-slate-700">
+                      → {log.target}
+                    </span>
+                    {log.details && (
+                      <span className="ml-2 text-slate-400">
+                        ({log.details})
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-400">
+                    {new Date(log.created_at).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DEEP USER INSPECTOR MODAL (Click-Outside-to-Close) */}
+      {inspectedUser && (
+        <div
+          onClick={() => setInspectedUser(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop space-y-4"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  🔎 Inspect @{inspectedUser.username}
+                </h3>
+                <p className="text-[11px] font-semibold text-slate-400">
+                  Joined{" "}
+                  {new Date(inspectedUser.created_at).toLocaleDateString()} •
+                  Views: {inspectedUser.profile_views || 0}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectedUser(null)}
+                className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="rounded-xl bg-slate-50 p-2.5">
+                <div className="font-black text-slate-900">
+                  {inspectedUser.coins_balance || 0} 🔥
+                </div>
+                <div className="text-[10px] text-slate-400">Coins</div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-2.5">
+                <div className="font-black text-slate-900">
+                  {inspectedUser.answered_count}
+                </div>
+                <div className="text-[10px] text-slate-400">Answers</div>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-2.5">
+                <div className="font-black text-slate-900">
+                  {inspectedUser.followers_count}
+                </div>
+                <div className="text-[10px] text-slate-400">Followers</div>
+              </div>
+            </div>
+
+            {/* Custom Coins Adjustment */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700">
+                Set Custom Flame Coins Balance
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  value={customCoinsInput}
+                  onChange={(e) => setCustomCoinsInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updated = await voxaApi.adminUpdateUser(
+                      inspectedUser.id,
+                      { coins_balance: Math.max(0, Number(customCoinsInput) || 0) }
+                    );
+                    setInspectedUser(updated);
+                    setUsersList((prev) =>
+                      prev.map((x) => (x.id === updated.id ? updated : x))
+                    );
+                    showToast(
+                      `Updated @${updated.username}'s coins to ${updated.coins_balance} 🔥`
+                    );
+                  }}
+                  className="rounded-xl bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white"
+                >
+                  Update
+                </button>
+              </div>
+            </div>
+
+            {/* Admin Password Reset */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700">
+                <KeyRound className="inline h-3.5 w-3.5 mr-1 text-[#FF5A36]" />
+                Support Password Reset (6+ chars)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  placeholder="New temporary password"
+                  value={resetPassInput}
+                  onChange={(e) => setResetPassInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+                />
+                <button
+                  type="button"
+                  disabled={resetPassInput.length < 6}
+                  onClick={async () => {
+                    await voxaApi.adminResetUserPassword(
+                      inspectedUser.id,
+                      resetPassInput
+                    );
+                    setResetPassInput("");
+                    showToast(
+                      `Password reset for @${inspectedUser.username}!`
+                    );
+                  }}
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            {/* Promote / Demote Admin Role */}
+            {inspectedUser.id !== adminUser.id && (
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <span className="text-xs font-bold text-slate-600">
+                  Admin Privileges
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updated = await voxaApi.adminUpdateUser(
+                      inspectedUser.id,
+                      { is_admin: !inspectedUser.is_admin }
+                    );
+                    setInspectedUser(updated);
+                    setUsersList((prev) =>
+                      prev.map((x) => (x.id === updated.id ? updated : x))
+                    );
+                    showToast(
+                      updated.is_admin
+                        ? `Promoted @${updated.username} to Admin`
+                        : `Revoked Admin from @${updated.username}`
+                    );
+                  }}
+                  className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-extrabold text-slate-800 hover:border-[#FF5A36]"
+                >
+                  {inspectedUser.is_admin ? "Revoke Admin" : "Promote to Admin"}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

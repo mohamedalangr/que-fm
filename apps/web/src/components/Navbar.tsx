@@ -58,12 +58,24 @@ export function Navbar() {
   const [sfxMuted, setSfxMuted] = useState(false);
   const [theme, setTheme] = useState<VoxaTheme>("light");
   const [liveToast, setLiveToast] = useState<string | null>(null);
+  const [globalBanner, setGlobalBanner] = useState<string | null>(null);
 
   const isStandalonePublicPage =
     pathname === "/" ||
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname?.startsWith("/ctrl-admin");
+
+  useEffect(() => {
+    if (isStandalonePublicPage) return;
+    voxaApi
+      .getGlobalAnnouncement()
+      .then((ann) => {
+        if (ann.active && ann.message) setGlobalBanner(ann.message);
+        else setGlobalBanner(null);
+      })
+      .catch(() => {});
+  }, [isStandalonePublicPage, pathname]);
 
   useEffect(() => {
     setSfxMuted(isSfxMuted());
@@ -171,6 +183,11 @@ export function Navbar() {
 
   return (
     <>
+      {globalBanner && (
+        <div className="bg-gradient-to-r from-[#FF3B5C] to-[#FF5A36] px-4 py-2 text-center text-xs font-extrabold text-white shadow-xs">
+          📢 {globalBanner}
+        </div>
+      )}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           {/* Left: Hamburger Menu + Logo */}

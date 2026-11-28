@@ -1,6 +1,8 @@
-from typing import Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,6 +15,7 @@ from app.api.v1.deps import (
 )
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.security import get_password_hash
 from app.models import Answer, Question, User
 from app.schemas import (
     AdminModerationQuestionItem,
@@ -21,7 +24,26 @@ from app.schemas import (
     QACardItem,
     UserPublicProfile,
 )
-from app.services import firebase_answer_store, firebase_question_store, firebase_user_store
+from app.services import (
+    admin_ops_store,
+    firebase_answer_store,
+    firebase_question_store,
+    firebase_user_store,
+)
+
+
+class AdminAnnouncementPayload(BaseModel):
+    active: bool = True
+    message: str = Field(default="", max_length=240)
+
+
+class AdminBroadcastQuestionPayload(BaseModel):
+    body: str = Field(..., min_length=4, max_length=300)
+    prompt_tag: str = Field(default="general", max_length=50)
+
+
+class AdminResetPasswordPayload(BaseModel):
+    new_password: str = Field(..., min_length=6, max_length=128)
 
 router = APIRouter(prefix="/admin", tags=["Platform Administration & Controller"])
 
@@ -138,6 +160,10 @@ async def admin_update_user(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User not found.",
             )
+        if data:
+            admin_ops_store.record_audit_log(
+                admin.username, "update_user", f"@{target.username}", str(data)
+            )
         return build_firebase_user_public_profile(target, viewer_id=admin.id)
 
     target = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
@@ -149,6 +175,10 @@ async def admin_update_user(
         setattr(target, k, v)
     db.commit()
     db.refresh(target)
+    if data:
+        admin_ops_store.record_audit_log(
+            admin.username, "update_user", f"@{target.username}", str(data)
+        )
     return build_user_public_profile(db, target, viewer_id=admin.id)
 
 
@@ -315,3 +345,246 @@ async def admin_delete_answer(
     db.delete(ans)
     db.commit()
     return {"deleted": True, "answer_id": answer_id}
+
+
+def _day_key(dt_val: Any) -> str:
+    if isinstance(dt_val, datetime):
+        return dt_val.strftime("%Y-%m-%d")
+    if isinstance(dt_val, str) and len(dt_val) >= 10:
+        return dt_val[:10]
+    return ""
+
+
+@router.get("/analytics")
+async def get_admin_analytics(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Returns 7-day activity trends, content mix breakdown, and top 5 creators."""
+    today = datetime.now(timezone.utc).date()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    trends: dict[str, dict[str, Any]] = {
+        d: {"date": d, "label": d[5:], "users": 0, "questions": 0, "answers": 0, "blocked": 0}
+        for d in days
+    }
+    content_mix = {"text": 0, "voice": 0, "photo": 0, "secret": 0, "super_ask": 0}
+    top_creators: list[dict[str, Any]] = []
+
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        users = firebase_user_store.list_users()
+        questions = firebase_question_store.list_all_questions()
+        answers = [
+            a
+            for aid in firebase_answer_store.list_public_answer_ids()
+            if (a := firebase_answer_store.get_answer_record(aid)) is not None
+        ]
+        for u in users:
+            dk = _day_key(u.created_at)
+            if dk in trends:
+                trends[dk]["users"] += 1
+        for q in questions:
+            dk = _day_key(q.created_at)
+            if dk in trends:
+                trends[dk]["questions"] += 1
+                if q.status == "blocked":
+                    trends[dk]["blocked"] += 1
+            if q.is_super_ask:
+                content_mix["super_ask"] += 1
+        for a in answers:
+            dk = _day_key(a.get("created_at"))
+            if dk in trends:
+                trends[dk]["answers"] += 1
+            if a.get("audio_url"):
+                content_mix["voice"] += 1
+            elif a.get("photo_url"):
+                content_mix["photo"] += 1
+            else:
+                content_mix["text"] += 1
+            if a.get("is_secret"):
+                content_mix["secret"] += 1
+
+        profiles = [
+            build_firebase_user_public_profile(u, viewer_id=admin.id)
+            for u in users
+            if not u.is_admin
+        ]
+        profiles.sort(key=lambda p: (p.total_likes_count, p.answered_count, p.coins_balance), reverse=True)
+        top_creators = [
+            {
+                "username": p.username,
+                "display_name": p.display_name,
+                "answered_count": p.answered_count,
+                "total_likes_count": p.total_likes_count,
+                "coins_balance": p.coins_balance,
+                "streak_days": p.streak_days,
+            }
+            for p in profiles[:5]
+        ]
+    else:
+        users_sql = db.execute(select(User)).scalars().all()
+        questions_sql = db.execute(select(Question)).scalars().all()
+        answers_sql = db.execute(select(Answer)).scalars().all()
+        for u in users_sql:
+            dk = _day_key(u.created_at)
+            if dk in trends:
+                trends[dk]["users"] += 1
+        for q in questions_sql:
+            dk = _day_key(q.created_at)
+            if dk in trends:
+                trends[dk]["questions"] += 1
+                if q.status == "blocked":
+                    trends[dk]["blocked"] += 1
+            if bool(getattr(q, "is_super_ask", False)):
+                content_mix["super_ask"] += 1
+        for a in answers_sql:
+            dk = _day_key(a.created_at)
+            if dk in trends:
+                trends[dk]["answers"] += 1
+            if a.audio_url:
+                content_mix["voice"] += 1
+            elif a.photo_url:
+                content_mix["photo"] += 1
+            else:
+                content_mix["text"] += 1
+            if bool(getattr(a, "is_secret", False)):
+                content_mix["secret"] += 1
+
+        profiles = [
+            build_user_public_profile(db, u, viewer_id=admin.id)
+            for u in users_sql
+            if not bool(getattr(u, "is_admin", False))
+        ]
+        profiles.sort(key=lambda p: (p.total_likes_count, p.answered_count, p.coins_balance), reverse=True)
+        top_creators = [
+            {
+                "username": p.username,
+                "display_name": p.display_name,
+                "answered_count": p.answered_count,
+                "total_likes_count": p.total_likes_count,
+                "coins_balance": p.coins_balance,
+                "streak_days": p.streak_days,
+            }
+            for p in profiles[:5]
+        ]
+
+    return {
+        "trends_7d": list(trends.values()),
+        "content_mix": content_mix,
+        "top_creators": top_creators,
+    }
+
+
+@router.get("/announcement")
+async def get_global_announcement() -> dict:
+    """Public endpoint returning the active global system announcement banner."""
+    return admin_ops_store.get_announcement()
+
+
+@router.post("/announcement")
+async def update_global_announcement(
+    payload: AdminAnnouncementPayload,
+    admin: User = Depends(require_admin),
+) -> dict:
+    saved = admin_ops_store.set_announcement(payload.active, payload.message, admin.username)
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "update_announcement",
+        "global_banner",
+        f"active={saved['active']} msg={saved['message'][:60]}",
+    )
+    return saved
+
+
+@router.post("/broadcast-question")
+async def broadcast_official_question(
+    payload: AdminBroadcastQuestionPayload,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Sends an official Voxa prompt directly into every active creator's inbox."""
+    delivered = 0
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        users = [u for u in firebase_user_store.list_users() if not u.is_admin and not u.is_suspended]
+        for u in users:
+            firebase_question_store.create_question(
+                recipient_id=u.id,
+                sender_id=None,
+                is_anonymous=True,
+                question_mode="shoutout",
+                is_super_ask=False,
+                poll_option_a=None,
+                poll_option_b=None,
+                sender_fingerprint="voxa_official_broadcast",
+                sender_hint="📢 Official Voxa Prompt",
+                prompt_tag=payload.prompt_tag,
+                body=payload.body.strip(),
+                toxicity_score=0.0,
+                vibe_label="safe",
+                vibe_reason="Official Platform Broadcast",
+                status="pending",
+            )
+            delivered += 1
+    else:
+        users_sql = (
+            db.execute(select(User).where(User.is_admin.is_(False), User.is_suspended.is_(False)))
+            .scalars()
+            .all()
+        )
+        for u in users_sql:
+            db.add(
+                Question(
+                    recipient_id=u.id,
+                    sender_id=None,
+                    is_anonymous=True,
+                    question_mode="shoutout",
+                    sender_hint="📢 Official Voxa Prompt",
+                    prompt_tag=payload.prompt_tag,
+                    body=payload.body.strip(),
+                    toxicity_score=0.0,
+                    vibe_label="safe",
+                    vibe_reason="Official Platform Broadcast",
+                    status="pending",
+                )
+            )
+            delivered += 1
+        db.commit()
+
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "broadcast_question",
+        f"{delivered} users",
+        payload.body.strip()[:80],
+    )
+    return {"delivered_count": delivered, "message": f"Broadcasted official question to {delivered} active users!"}
+
+
+@router.get("/audit-logs")
+async def get_admin_audit_logs(
+    admin: User = Depends(require_admin),
+) -> list[dict]:
+    return admin_ops_store.list_audit_logs(limit=50)
+
+
+@router.post("/users/{user_id}/reset-password")
+async def admin_reset_user_password(
+    user_id: str,
+    payload: AdminResetPasswordPayload,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    new_hash = get_password_hash(payload.new_password)
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        target = firebase_user_store.get_user_by_id(user_id)
+        if target is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+        firebase_user_store.update_password_hash(user_id, new_hash)
+        admin_ops_store.record_audit_log(admin.username, "reset_password", f"@{target.username}", "Admin password reset")
+        return {"reset": True, "username": target.username}
+
+    target_sql = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+    if not target_sql:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    target_sql.password_hash = new_hash
+    db.commit()
+    admin_ops_store.record_audit_log(admin.username, "reset_password", f"@{target_sql.username}", "Admin password reset")
+    return {"reset": True, "username": target_sql.username}
