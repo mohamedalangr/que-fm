@@ -14,7 +14,7 @@ class FirebaseAdminConfigurationError(RuntimeError):
     pass
 
 
-def get_firebase_admin_app(*, feature_enabled: bool) -> firebase_admin.App:
+def get_firebase_admin_app(*, feature_enabled: bool = True) -> firebase_admin.App:
     if not feature_enabled:
         raise FirebaseAdminConfigurationError("Firebase feature is disabled.")
     if not settings.FIREBASE_DATABASE_URL:

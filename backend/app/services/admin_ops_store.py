@@ -18,7 +18,7 @@ _LOCAL_VERIFICATION_REQUESTS: dict[str, dict[str, Any]] = {}
 
 
 def _rtdb_ref(path: str):
-    app = get_firebase_admin_app()
+    app = get_firebase_admin_app(feature_enabled=settings.FIREBASE_USER_STORE_ENABLED)
     return firebase_db.reference(path, app=app)
 
 
