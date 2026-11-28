@@ -95,92 +95,167 @@ export default function StandaloneLandingPage() {
         </div>
       </header>
 
-      {/* Center Standalone Hero Section */}
-      <div className="my-auto py-12 sm:py-16 text-center max-w-2xl mx-auto space-y-6 animate-voxa-fade-up">
-        <div className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-4 py-1.5 text-xs font-extrabold text-[#FF5A36]">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>{t.landingBadge}</span>
-        </div>
+      {/* Flagship Split Hero Section */}
+      <section className="relative mx-auto w-full max-w-5xl px-4 pt-10 pb-12 sm:pt-14 sm:pb-16">
+        <div className="pointer-events-none absolute -top-10 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 rounded-full bg-[#FF5A36]/15 blur-3xl" />
 
-        <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-slate-900 leading-[1.08]">
-          {t.landingTitlePart1}{" "}
-          <span className="text-[#FF5A36]">{t.landingTitleHighlight}</span>{" "}
-          {t.landingTitlePart2}
-        </h1>
-
-        <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mx-auto">
-          {t.landingSubtitle}
-        </p>
-
-        {/* Claim Your Link Bar with Live Username Availability Checker */}
-        <div className="max-w-lg mx-auto space-y-2">
-          <form
-            onSubmit={handleClaimSubmit}
-            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-3xl border-2 border-slate-200 bg-white p-2 shadow-lg focus-within:border-[#FF5A36] transition"
-          >
-            <div className="flex flex-1 items-center px-3.5 py-2" dir="ltr">
-              <span className="text-base font-extrabold text-slate-400 select-none">
-                voxa.fm/@
-              </span>
-              <input
-                type="text"
-                value={claimHandle}
-                onChange={(e) => setClaimHandle(e.target.value)}
-                placeholder="yourname"
-                className="w-full bg-transparent text-base font-black text-slate-900 placeholder-slate-300 focus:outline-none"
-              />
+        <div className="grid items-center gap-10 lg:grid-cols-12">
+          {/* Left Column: Headline + Claim Bar */}
+          <div className="lg:col-span-7 space-y-6 text-center lg:text-start animate-voxa-fade-up">
+            <div className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50/90 px-4 py-1.5 text-xs font-extrabold text-[#FF5A36] shadow-2xs">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{t.landingBadge}</span>
             </div>
 
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#FF5A36] px-6 py-3.5 text-sm font-extrabold text-white shadow-md shadow-[#FF5A36]/25 hover:bg-[#e94d2b] transition shrink-0"
-            >
-              <span>{t.getStarted}</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 leading-[1.06]">
+              {t.landingTitlePart1}{" "}
+              <span className="bg-gradient-to-r from-[#FF5A36] to-[#FF2E63] bg-clip-text text-transparent">
+                {t.landingTitleHighlight}
+              </span>{" "}
+              {t.landingTitlePart2}
+            </h1>
 
-          {availability && (
-            <div
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold ${
-                availability.available
-                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                  : "bg-rose-50 text-rose-700 border border-rose-200"
-              }`}
-            >
-              {availability.available ? (
-                <>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>
-                    voxa.fm/@{availability.username}{" "}
-                    {lang === "ar" ? "متاح للحجز!" : "is available!"}
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mx-auto lg:mx-0">
+              {t.landingSubtitle}
+            </p>
+
+            {/* Claim Your Link Bar with Live Username Availability Checker */}
+            <div className="max-w-lg mx-auto lg:mx-0 space-y-2.5">
+              <form
+                onSubmit={handleClaimSubmit}
+                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-3xl border-2 border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/5 focus-within:border-[#FF5A36] transition"
+              >
+                <div className="flex flex-1 items-center px-3.5 py-2" dir="ltr">
+                  <span className="text-base font-extrabold text-slate-400 select-none">
+                    voxa.fm/@
                   </span>
-                </>
-              ) : (
-                <>
-                  <XCircle className="h-3.5 w-3.5 text-rose-600" />
-                  <span>{availability.reason}</span>
-                </>
+                  <input
+                    type="text"
+                    value={claimHandle}
+                    onChange={(e) => setClaimHandle(e.target.value)}
+                    placeholder="yourname"
+                    className="w-full bg-transparent text-base font-black text-slate-900 placeholder-slate-300 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF5A36] to-[#FF2E63] px-6 py-3.5 text-sm font-extrabold text-white shadow-md shadow-[#FF5A36]/30 hover:opacity-95 transition shrink-0"
+                >
+                  <span>{t.getStarted}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+
+              {availability && (
+                <div
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold ${
+                    availability.available
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : "bg-rose-50 text-rose-700 border border-rose-200"
+                  }`}
+                >
+                  {availability.available ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>
+                        voxa.fm/@{availability.username}{" "}
+                        {lang === "ar" ? "متاح للحجز!" : "is available!"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                      <span>{availability.reason}</span>
+                    </>
+                  )}
+                </div>
               )}
+
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1 text-xs font-bold text-slate-500">
+                <span>✓ {lang === "ar" ? "مجاني 100%" : "100% Free"}</span>
+                <span>🛡️ {lang === "ar" ? "بدون بوتات" : "Zero Bots"}</span>
+                <span>🎙️ {lang === "ar" ? "ردود صوتية 15ث" : "15s Voice Replies"}</span>
+                <Link
+                  href="/login"
+                  className="text-[#FF5A36] underline hover:text-[#e94d2b]"
+                >
+                  {t.loginHere}
+                </Link>
+              </div>
             </div>
-          )}
+          </div>
+
+          {/* Right Column: Live Interactive Q&A Card Preview */}
+          <div className="lg:col-span-5">
+            <div className="relative mx-auto max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl shadow-slate-900/10 voxa-card-hover">
+              <div className="flex items-center justify-between mb-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-[10px] font-black text-white">
+                  🕵️ {lang === "ar" ? "سؤال مجهول" : "Anonymous Ask"}
+                </span>
+                <span className="rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FF5A36]">
+                  🛡️ Vibe Shield ✓
+                </span>
+              </div>
+
+              <p className="text-sm font-black text-slate-900 leading-snug mb-4">
+                {lang === "ar"
+                  ? "ما هو أفضل قرار اتخذته هذه السنة ولا أحد يعرف عنه؟ 👀"
+                  : "What’s the boldest decision you made this year that nobody knows about? 👀"}
+              </p>
+
+              <div className="flex items-center gap-2.5 mb-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#FF5A36] to-[#FF2E63] text-sm font-black text-white">
+                  V
+                </div>
+                <div>
+                  <div className="flex items-center gap-1 text-xs font-black text-slate-900">
+                    <span>Voxa Creator</span>
+                    <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] text-white">
+                      ✓
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-semibold text-slate-400">
+                    Just now • 15s Voice Note
+                  </div>
+                </div>
+              </div>
+
+              {/* Stylized 15s Voice Waveform Preview */}
+              <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#FF5A36] to-[#FF2E63] px-4 py-3 text-white shadow-md">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#FF5A36] font-black text-xs">
+                  ▶
+                </div>
+                <div className="flex flex-1 items-center gap-1 h-7">
+                  {[35, 70, 50, 95, 65, 85, 45, 90, 60, 40, 80, 55, 75, 40].map(
+                    (h, i) => (
+                      <span
+                        key={i}
+                        style={{ height: `${h}%` }}
+                        className="flex-1 rounded-full bg-white/85"
+                      />
+                    )
+                  )}
+                </div>
+                <span className="font-mono text-[11px] font-extrabold">0:12</span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between text-[11px] font-bold text-slate-400">
+                <span>❤️ 128 • 🔥 42 • 😂 19</span>
+                <span className="text-[#FF5A36]">Share Story →</span>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3 text-xs font-bold text-slate-500">
-          <span>{t.alreadyHaveAccount}</span>
-          <Link
-            href="/login"
-            className="text-[#FF5A36] underline hover:text-[#e94d2b]"
-          >
-            {t.loginHere}
-          </Link>
-        </div>
-
-        {/* 3 Clean Feature Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 text-start">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#FF5A36]">
+        {/* How It Works 3-Step Strip */}
+        <div className="mt-14 grid grid-cols-1 sm:grid-cols-3 gap-4 text-start">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs voxa-card-hover">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-50 text-[#FF5A36]">
               <Mic className="h-5 w-5" />
+            </div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-[#FF5A36] mb-1">
+              01 • {lang === "ar" ? "الصوت والنص" : "Voice & Text"}
             </div>
             <h3 className="text-sm font-extrabold text-slate-900 mb-1">
               {t.feat1Title}
@@ -190,9 +265,12 @@ export default function StandaloneLandingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs voxa-card-hover">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
               <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-600 mb-1">
+              02 • {lang === "ar" ? "أمان ذكي" : "Smart Safety"}
             </div>
             <h3 className="text-sm font-extrabold text-slate-900 mb-1">
               {t.feat2Title}
@@ -202,9 +280,12 @@ export default function StandaloneLandingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#FF5A36]">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs voxa-card-hover">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-50 text-[#FF2E63]">
               <Share2 className="h-5 w-5" />
+            </div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-[#FF2E63] mb-1">
+              03 • {lang === "ar" ? "مشاركة فورية" : "Instant Share"}
             </div>
             <h3 className="text-sm font-extrabold text-slate-900 mb-1">
               {t.feat3Title}
@@ -214,7 +295,7 @@ export default function StandaloneLandingPage() {
             </p>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Android App Download & Auto-Updating Latest QR Code */}
       <MobileAppDownloadCard />

@@ -840,10 +840,29 @@ export default function VoxaMobileApp() {
 
         <ScrollView contentContainerStyle={styles.publicCenter}>
           {screenMode === "landing" && (
-            <View style={styles.card}>
+            <View style={[styles.card, { borderColor: "#FED7AA", borderWidth: 1.5 }]}>
               <Text style={styles.coralTag}>{t.landingTag}</Text>
               <Text style={styles.heroHeadline}>{t.landingTitle}</Text>
               <Text style={styles.heroSub}>{t.landingSub}</Text>
+
+              {/* Feature Trust Strip */}
+              <View style={[styles.rowGap, { flexWrap: "wrap", marginBottom: 14 }]}>
+                <View style={[styles.switchChip, { backgroundColor: "#FFF7ED" }]}>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: "#EA580C" }}>
+                    🎙️ 15s Voice
+                  </Text>
+                </View>
+                <View style={[styles.switchChip, { backgroundColor: "#ECFDF5" }]}>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: "#059669" }}>
+                    🛡️ Zero Bots
+                  </Text>
+                </View>
+                <View style={[styles.switchChip, { backgroundColor: "#F0F9FF" }]}>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: "#0284C7" }}>
+                    ✓ Verified
+                  </Text>
+                </View>
+              </View>
 
               <View style={styles.claimRow}>
                 <Text style={styles.claimPrefix}>voxa.fm/@</Text>
