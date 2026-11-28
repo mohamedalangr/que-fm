@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ChevronDown, HelpCircle, Mail, Search, Send } from "lucide-react";
-import { getStoredUser, voxaApi } from "@/lib/api";
+import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 
 const FAQ_ITEMS = [
@@ -37,7 +37,15 @@ export function SupportFaqSection() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mode, setMode] = useState<"send" | "track">("send");
 
-  const storedUser = typeof window !== "undefined" ? getStoredUser() : null;
+  const storedUser = (() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem(AUTH_USER_KEY);
+      return raw ? (JSON.parse(raw) as { display_name?: string; username?: string }) : null;
+    } catch {
+      return null;
+    }
+  })();
   const [name, setName] = useState(storedUser?.display_name || "");
   const [email, setEmail] = useState("");
   const [topic, setTopic] = useState("General Question");
