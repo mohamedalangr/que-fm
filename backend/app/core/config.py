@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     R2_SECRET_ACCESS_KEY: str = ""
     R2_BUCKET_NAME: str = ""
     R2_PUBLIC_BASE_URL: str = ""
+    CLOUDINARY_CLOUD_NAME: str = ""
+    CLOUDINARY_API_KEY: str = ""
+    CLOUDINARY_API_SECRET: str = ""
 
     # Rate limits for anonymous question submissions
     ANON_RATE_LIMIT_MAX_REQUESTS: int = 10
@@ -81,8 +84,18 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":
-        if self.MEDIA_STORAGE_PROVIDER not in {"local", "r2"}:
-            raise ValueError("MEDIA_STORAGE_PROVIDER must be 'local' or 'r2'.")
+        if self.MEDIA_STORAGE_PROVIDER not in {"local", "r2", "cloudinary"}:
+            raise ValueError("MEDIA_STORAGE_PROVIDER must be 'local', 'r2', or 'cloudinary'.")
+        if self.MEDIA_STORAGE_PROVIDER == "cloudinary" and not all(
+            (
+                self.CLOUDINARY_CLOUD_NAME,
+                self.CLOUDINARY_API_KEY,
+                self.CLOUDINARY_API_SECRET,
+            )
+        ):
+            raise ValueError(
+                "Cloudinary media storage requires CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+            )
         if self.MEDIA_STORAGE_PROVIDER == "r2" and not all(
             (
                 self.R2_ACCOUNT_ID,
@@ -127,9 +140,9 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production requires FIREBASE_SERVICE_ACCOUNT_JSON."
             )
-        if self.MEDIA_STORAGE_PROVIDER != "r2":
+        if self.MEDIA_STORAGE_PROVIDER not in {"r2", "cloudinary"}:
             raise ValueError(
-                "Production requires MEDIA_STORAGE_PROVIDER=r2."
+                "Production requires MEDIA_STORAGE_PROVIDER=r2 or cloudinary."
             )
         if self.SECRET_KEY == _DEVELOPMENT_SECRET_KEY or len(self.SECRET_KEY) < 32:
             raise ValueError(

@@ -1,6 +1,8 @@
 import base64
 import binascii
+import hashlib
 import math
+import time
 import uuid
 import wave
 from functools import lru_cache
@@ -8,6 +10,7 @@ from pathlib import Path
 from typing import Tuple
 
 import boto3
+import httpx
 from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -85,6 +88,33 @@ def _decode_media_payload(
 
 
 def _store_media(filename: str, media_bytes: bytes, content_type: str) -> str:
+    if settings.MEDIA_STORAGE_PROVIDER == "cloudinary":
+        resource_type = "video" if content_type.startswith("audio/") else "image"
+        timestamp = str(int(time.time()))
+        folder = "voxa"
+        to_sign = f"folder={folder}&timestamp={timestamp}{settings.CLOUDINARY_API_SECRET}"
+        signature = hashlib.sha1(to_sign.encode("utf-8")).hexdigest()
+        upload_url = f"https://api.cloudinary.com/v1_1/{settings.CLOUDINARY_CLOUD_NAME}/{resource_type}/upload"
+        try:
+            resp = httpx.post(
+                upload_url,
+                data={
+                    "api_key": settings.CLOUDINARY_API_KEY,
+                    "timestamp": timestamp,
+                    "folder": folder,
+                    "signature": signature,
+                },
+                files={"file": (filename, media_bytes, content_type)},
+                timeout=30.0,
+            )
+            resp.raise_for_status()
+            secure_url = resp.json().get("secure_url")
+            if not secure_url:
+                raise MediaStorageError("Cloudinary did not return a secure_url.")
+            return str(secure_url)
+        except Exception as exc:
+            raise MediaStorageError(f"Could not store media in Cloudinary: {exc}") from exc
+
     if settings.MEDIA_STORAGE_PROVIDER == "r2":
         try:
             _r2_client().put_object(
