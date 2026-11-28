@@ -105,16 +105,21 @@ async def social_login_with_firebase(
     """
     try:
         app = get_firebase_admin_app()
-        decoded = firebase_admin_auth.verify_id_token(payload.id_token, app=app)
+        decoded = firebase_admin_auth.verify_id_token(
+            payload.id_token,
+            app=app,
+            clock_skew_seconds=60,
+        )
     except FirebaseAdminConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Firebase Admin SDK is not configured on the server.",
         ) from exc
     except Exception as exc:
+        logger.warning("Firebase social-login verify_id_token failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired Google/Facebook sign-in token.",
+            detail=f"Invalid or expired Google/Facebook sign-in token ({type(exc).__name__}: {exc})",
         ) from exc
 
     uid = str(decoded.get("uid") or "")
