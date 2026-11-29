@@ -22,6 +22,7 @@ export default function StandaloneSignupPage() {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [refCode, setRefCode] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [availability, setAvailability] = useState<{
@@ -37,6 +38,10 @@ export default function StandaloneSignupPage() {
       if (prefill) {
         setUsername(prefill);
         setDisplayName(prefill.charAt(0).toUpperCase() + prefill.slice(1));
+      }
+      const ref = params.get("ref");
+      if (ref) {
+        setRefCode(ref.trim().replace(/^@/, "").toLowerCase());
       }
     }
   }, []);
@@ -105,6 +110,7 @@ export default function StandaloneSignupPage() {
         display_name: displayName.trim() || cleanUname,
         email: email.trim() || `${cleanUname}@voxa.fm`,
         password,
+        referred_by: refCode || undefined,
       });
       setStoredAuth(res.access_token, res.user);
       router.push("/inbox");

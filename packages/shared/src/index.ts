@@ -473,6 +473,7 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       bio?: string;
       active_prompt_deck?: string;
       vibe_filter_level?: VibeFilterLevel;
+      referred_by?: string;
     }): Promise<AuthTokenResponse> {
       return request<AuthTokenResponse>('/auth/register', {
         method: 'POST',

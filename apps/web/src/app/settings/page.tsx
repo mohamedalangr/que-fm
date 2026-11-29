@@ -681,6 +681,31 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+      {/* Invite Friends & Referral Rewards (+100 Flame Coins) */}
+      {user && (
+        <section className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-white to-rose-50 p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-black text-slate-900">
+              🎁 Invite Friends &amp; Earn +100 🔥 Each
+            </h2>
+            <p className="text-xs text-slate-600">
+              Share your personal invite link — when a friend signs up, you both get +100 🔥 Flame Coins!
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const url = `${window.location.origin}/signup?ref=${encodeURIComponent(user.username)}`;
+              navigator.clipboard?.writeText(url).catch(() => {});
+              showToast("Invite link copied! Both you & your friend get +100 🔥!");
+            }}
+            className="rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#e94d2b] transition"
+          >
+            🔗 Copy Invite Link
+          </button>
+        </section>
+      )}
+
       {/* Custom Profile Accent Color & Share My Voxa Stats */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

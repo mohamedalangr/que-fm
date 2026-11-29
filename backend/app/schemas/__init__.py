@@ -17,6 +17,7 @@ class UserRegisterRequest(BaseModel):
     bio: Optional[str] = Field(default="Ask me anything — voice or text replies ✨", max_length=160)
     active_prompt_deck: str = Field(default="general", max_length=50)
     vibe_filter_level: VibeFilterLevel = "balanced"
+    referred_by: Optional[str] = Field(default=None, max_length=30)
 
     @field_validator("username")
     @classmethod

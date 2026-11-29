@@ -278,6 +278,19 @@ async def register_user(payload: UserRegisterRequest, db: Session = Depends(get_
                 detail="Firebase user storage is temporarily unavailable.",
             ) from exc
 
+        # Referral Reward: +100 Flame Coins for both referrer and new user
+        if payload.referred_by:
+            ref_handle = payload.referred_by.strip().lstrip("@").lower()
+            if ref_handle and ref_handle != user.username:
+                try:
+                    referrer = get_user_by_username(ref_handle)
+                    if referrer is not None:
+                        from app.services.firebase_user_store import update_admin_user_fields
+                        update_admin_user_fields(referrer.id, {"coins_balance": referrer.coins_balance + 100})
+                        user = update_admin_user_fields(user.id, {"coins_balance": user.coins_balance + 100})
+                except Exception:
+                    pass
+
         token = create_access_token(user.id, {"username": user.username})
         return AuthTokenResponse(
             access_token=token,
@@ -363,6 +376,19 @@ async def login_user(payload: UserLoginRequest, db: Session = Depends(get_db)) -
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This account has been suspended by platform administration.",
             )
+        # Referral Reward: +100 Flame Coins for both referrer and new user
+        if payload.referred_by:
+            ref_handle = payload.referred_by.strip().lstrip("@").lower()
+            if ref_handle and ref_handle != user.username:
+                try:
+                    referrer = get_user_by_username(ref_handle)
+                    if referrer is not None:
+                        from app.services.firebase_user_store import update_admin_user_fields
+                        update_admin_user_fields(referrer.id, {"coins_balance": referrer.coins_balance + 100})
+                        user = update_admin_user_fields(user.id, {"coins_balance": user.coins_balance + 100})
+                except Exception:
+                    pass
+
         token = create_access_token(user.id, {"username": user.username})
         return AuthTokenResponse(
             access_token=token,

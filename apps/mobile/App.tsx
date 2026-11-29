@@ -31,6 +31,7 @@ if (
 import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
+import { Audio } from "expo-av";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   CreatorAnalyticsResponse,
@@ -2256,6 +2257,17 @@ export default function VoxaMobileApp() {
                 </TouchableOpacity>
               ))}
             </View>
+            <TouchableOpacity
+              onPress={() => {
+                triggerHaptic("success");
+                Share.share({
+                  message: `Join me on Voxa.fm & we BOTH get +100 🔥 Flame Coins! ${PUBLIC_WEB_ORIGIN}/signup?ref=${currentUser?.username}`,
+                });
+              }}
+              style={[styles.primaryFullBtn, { backgroundColor: "#FF5A36", marginBottom: 10 }]}
+            >
+              <Text style={styles.primaryFullBtnText}>🎁 Invite Friends (+100 🔥 Each)</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
                 triggerHaptic("success");
