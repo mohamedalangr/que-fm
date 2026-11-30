@@ -300,7 +300,7 @@ export function Navbar() {
             <Link
               href="/wall"
               title="Community Wall"
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 pathname === "/wall"
                   ? "bg-orange-50 text-[#FF5A36]"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -308,6 +308,19 @@ export function Navbar() {
             >
               <Home className="h-4 w-4" />
               <span className="hidden md:inline">{t.wall}</span>
+            </Link>
+
+            <Link
+              href="/following"
+              title="People You Follow"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                pathname?.startsWith("/following")
+                  ? "bg-orange-50 text-[#FF5A36]"
+                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <Users className="h-4 w-4" />
+              <span className="hidden md:inline">Following</span>
             </Link>
 
             <Link

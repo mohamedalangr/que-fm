@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserPublicProfile } from "@voxa/shared";
-import { Eye, Inbox, Plus, Settings, User } from "lucide-react";
+import { Eye, Inbox, Plus, User, Users } from "lucide-react";
 import { AUTH_USER_KEY, getStoredToken, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { AskComposerModal } from "./AskComposerModal";
@@ -133,17 +133,20 @@ export function BottomNavBar() {
             <span>{currentUser ? t.myProfile : t.login}</span>
           </Link>
 
-          {/* Settings */}
+          {/* Following */}
           <Link
-            href="/settings"
-            className={`flex flex-col items-center gap-0.5 text-[11px] font-bold ${
-              pathname?.startsWith("/settings")
+            href="/following"
+            className={`flex flex-col items-center gap-0.5 text-[11px] font-semibold ${
+              pathname?.startsWith("/following")
                 ? "text-[#FF5A36]"
                 : "text-slate-400 hover:text-slate-700"
             }`}
           >
-            <Settings className="h-5 w-5" />
-            <span>{t.settings}</span>
+            <Users className="h-5 w-5" />
+            <span>Following</span>
+            {pathname?.startsWith("/following") && (
+              <span className="h-1 w-4 rounded-full bg-[#FF5A36]" />
+            )}
           </Link>
         </div>
       </div>
