@@ -10,16 +10,20 @@ import {
   Check,
   Crown,
   Edit3,
+  EyeOff,
+  Flame,
   Hash,
   Heart,
   Link as LinkIcon,
   MapPin,
+  MessageCircleQuestion,
   MessageSquare,
   QrCode,
   Send,
   Share2,
   Shuffle,
   Sparkles,
+  UserCheck,
   UserPlus,
   X,
 } from "lucide-react";
@@ -489,14 +493,16 @@ export default function PublicProfileAskPage() {
       {/* Desktop 2-Column Layout (Left = One Unified Ask Box + Tabs + Feed, Right = 3 Stat Circles + About Sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-4">
-          {/* ONE Unified Ask Box (Matches Image 2 Laptop + Image 3 Anonym Toggle) */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 sm:p-5 text-white shadow-sm">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-xs font-extrabold">
-                <span className="flex h-5 w-5 items-center justify-center rounded bg-[#FF5A36] text-[11px] font-black text-white">
-                  ?
+          {/* Premium Unified Ask Box */}
+          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-4 sm:p-5 text-white shadow-xl shadow-slate-950/20">
+            <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-[#FF5A36]/20 blur-3xl" />
+
+            <div className="relative flex items-center justify-between gap-2 mb-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#FF3B5C] to-[#FF7A36] text-white shadow-md shadow-[#FF5A36]/30">
+                  <MessageCircleQuestion className="h-4 w-4" />
                 </span>
-                <span>
+                <span className="truncate text-sm font-black tracking-tight text-white">
                   {isOwnProfile
                     ? "Ask Yourself"
                     : `Ask ${profile.display_name}`}
@@ -506,41 +512,50 @@ export default function PublicProfileAskPage() {
               <button
                 type="button"
                 onClick={handleRollRandomPrompt}
-                className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-orange-300 hover:bg-white/20 transition"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-orange-300 hover:border-[#FF5A36]/50 hover:bg-white/10 active:scale-95 transition"
               >
-                <Shuffle className="h-3 w-3" />
+                <Shuffle className="h-3.5 w-3.5" />
                 <span>Random idea</span>
               </button>
             </div>
 
-            <form onSubmit={handleAskSubmit} className="space-y-3">
-              <div className="flex items-center overflow-hidden rounded-xl bg-white">
+            <form onSubmit={handleAskSubmit} className="relative space-y-3">
+              <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white p-1.5 shadow-inner focus-within:ring-2 focus-within:ring-[#FF5A36]/70 transition">
                 <input
                   type="text"
+                  dir="auto"
                   maxLength={300}
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
                   placeholder="What, when, why... ask"
-                  className="flex-1 bg-transparent px-4 py-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={sending || questionText.trim().length < 2}
                   aria-label="Send question"
-                  className="flex h-11 w-13 items-center justify-center bg-[#FF5A36] text-white hover:bg-[#e94d2b] disabled:opacity-50 transition"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#FF3B5C] to-[#FF7A36] text-white shadow-md shadow-[#FF5A36]/30 hover:opacity-95 active:scale-95 disabled:opacity-40 disabled:shadow-none transition"
                 >
                   <Send className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsAnonymous(!isAnonymous)}
-                    className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-white/15"
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                      isAnonymous
+                        ? "border-violet-400/30 bg-violet-500/15 text-violet-100 hover:bg-violet-500/25"
+                        : "border-emerald-400/30 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25"
+                    }`}
                   >
-                    <IncognitoAvatar size="sm" />
+                    {isAnonymous ? (
+                      <EyeOff className="h-3.5 w-3.5 text-violet-300" />
+                    ) : (
+                      <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
+                    )}
                     <span>
                       {isAnonymous
                         ? "Asking Anonymously"
@@ -551,25 +566,29 @@ export default function PublicProfileAskPage() {
                   <button
                     type="button"
                     onClick={() => setIsSuperAsk(!isSuperAsk)}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
                       isSuperAsk
-                        ? "bg-gradient-to-r from-amber-400 to-[#FF5A36] text-white shadow-xs"
-                        : "bg-white/10 text-amber-300 hover:bg-white/20"
+                        ? "border-amber-300/60 bg-gradient-to-r from-amber-400 to-[#FF5A36] text-white shadow-md shadow-amber-500/25"
+                        : "border-amber-400/25 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20"
                     }`}
                   >
                     <Crown className="h-3.5 w-3.5" />
-                    <span>👑 VIP Super Ask (25 🔥)</span>
+                    <span>VIP Super Ask</span>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-black/20 px-1.5 py-0.5 text-[10px]">
+                      25
+                      <Flame className="h-3 w-3 text-amber-300" />
+                    </span>
                   </button>
                 </div>
 
-                <span className="font-mono text-[11px] text-slate-400">
+                <span className="font-mono text-[11px] font-semibold text-slate-400 ms-auto">
                   {300 - questionText.length} chars left
                 </span>
               </div>
             </form>
 
             {sentReceipt && (
-              <p className="mt-2.5 text-xs font-bold text-emerald-300">
+              <p className="relative mt-2.5 text-xs font-bold text-emerald-300">
                 ✅ {sentReceipt}
               </p>
             )}
