@@ -45,7 +45,7 @@ import {
 } from "@voxa/shared";
 
 const API_URL =
-  process.env.EXPO_PUBLIC_API_URL || "https://voxa-platform-five.vercel.app/api/v1";
+  process.env.EXPO_PUBLIC_API_URL || "https://que-fm-api.vercel.app/api/v1";
 const PUBLIC_WEB_ORIGIN =
   process.env.EXPO_PUBLIC_WEB_ORIGIN || "https://que-fm.vercel.app";
 const AUTH_STORAGE_KEY = "@voxa/auth_session_v1";

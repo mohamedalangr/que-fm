@@ -30,8 +30,10 @@ export function StoryLinkStickerModal({
 
   const profileUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/@${user.username}`
-      : `https://voxa.fm/@${user.username}`;
+      ? `${window.location.origin}/u/${user.username}`
+      : `https://que-fm.vercel.app/u/${user.username}`;
+
+  const accent = user.accent_color || "#FF5A36";
 
   const handleCopyAndDownload = () => {
     setDownloading(true);
@@ -46,10 +48,10 @@ export function StoryLinkStickerModal({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Warm Coral-Orange & Sunset Gradient Background
+      // Personal Creator Accent Gradient Background
       const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, "#FF3B5C");
-      grad.addColorStop(0.5, "#FF5A36");
+      grad.addColorStop(0, accent);
+      grad.addColorStop(0.6, "#1E293B");
       grad.addColorStop(1, "#0F172A");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1080, 1920);
@@ -61,10 +63,10 @@ export function StoryLinkStickerModal({
       ctx.fill();
 
       // Top Badge
-      ctx.fillStyle = "#FF5A36";
+      ctx.fillStyle = accent;
       ctx.font = "bold 34px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`@${user.username} on VOXA.FM`, 540, 485);
+      ctx.fillText(`@${user.username} on QUE.FM`, 540, 485);
 
       // Main Prompt Text
       ctx.fillStyle = "#0F172A";

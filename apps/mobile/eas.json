@@ -10,7 +10,7 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://voxa-platform-five.vercel.app/api/v1",
+        "EXPO_PUBLIC_API_URL": "https://que-fm-api.vercel.app/api/v1",
         "EXPO_PUBLIC_WEB_ORIGIN": "https://que-fm.vercel.app"
       },
       "android": {
@@ -20,7 +20,7 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://voxa-platform-five.vercel.app/api/v1",
+        "EXPO_PUBLIC_API_URL": "https://que-fm-api.vercel.app/api/v1",
         "EXPO_PUBLIC_WEB_ORIGIN": "https://que-fm.vercel.app"
       }
     }

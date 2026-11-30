@@ -56,6 +56,14 @@ export function BottomNavBar() {
     };
   }, [pathname]);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.title =
+      currentUser && pendingCount > 0
+        ? `(${pendingCount}) Que.fm`
+        : "Que.fm — Ask. Voice. Repeat. Anonymously.";
+  }, [currentUser, pendingCount]);
+
   const profileHref = currentUser ? `/u/${currentUser.username}` : "/login";
 
   if (

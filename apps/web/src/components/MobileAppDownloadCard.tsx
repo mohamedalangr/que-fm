@@ -6,7 +6,7 @@ import { useVoxaLang } from "@/lib/i18n";
 
 const LATEST_APK_URL =
   process.env.NEXT_PUBLIC_ANDROID_APK_URL ||
-  "https://github.com/mohamedalangr/voxa-platform/releases/latest/download/voxa-android.apk";
+  "https://github.com/mohamedalangr/que-fm/releases/latest/download/voxa-android.apk";
 
 export function MobileAppDownloadCard() {
   const { lang } = useVoxaLang();
