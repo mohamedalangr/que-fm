@@ -71,6 +71,13 @@ class Settings(BaseSettings):
             return url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
         return url
 
+    # Free SMTP Email Verification (Gmail App Password or Brevo Free SMTP)
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASS: str = ""
+    SMTP_FROM_EMAIL: str = ""
+
     @property
     def cors_origins_list(self) -> list[str]:
         raw = (self.CORS_ORIGINS or "*").strip()

@@ -90,6 +90,15 @@ export default function SettingsPage() {
   const [verifSocialLink, setVerifSocialLink] = useState("");
   const [submittingVerif, setSubmittingVerif] = useState(false);
 
+  // Email Verification (6-Digit OTP) State
+  const [emailVerifStatus, setEmailVerifStatus] = useState<{
+    email: string;
+    email_verified: boolean;
+  } | null>(null);
+  const [emailOtpCode, setEmailOtpCode] = useState("");
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpBusy, setEmailOtpBusy] = useState(false);
+
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -127,6 +136,10 @@ export default function SettingsPage() {
           setVerifRequest(res.request);
           if (res.eligibility) setVerifEligibility(res.eligibility);
         })
+        .catch(() => {});
+      voxaApi
+        .getEmailVerificationStatus()
+        .then(setEmailVerifStatus)
         .catch(() => {});
     } catch {
       setIsUnauthenticated(true);
@@ -681,6 +694,101 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+      {/* Email Verification (6-Digit OTP) Card */}
+      {emailVerifStatus && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-black text-slate-900">
+                ✉️ Email Verification
+              </h2>
+              <p className="text-xs text-slate-500">
+                {emailVerifStatus.email || "No email set"}
+              </p>
+            </div>
+            {emailVerifStatus.email_verified ? (
+              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-extrabold text-emerald-700">
+                ✓ Email Verified
+              </span>
+            ) : (
+              <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-extrabold text-amber-800">
+                Unverified
+              </span>
+            )}
+          </div>
+
+          {!emailVerifStatus.email_verified && (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={emailOtpBusy}
+                  onClick={async () => {
+                    setEmailOtpBusy(true);
+                    try {
+                      const res = await voxaApi.sendEmailVerificationCode();
+                      if (res.sent) setEmailOtpSent(true);
+                      showToast(res.message);
+                    } catch (err: unknown) {
+                      showToast(
+                        err instanceof Error ? err.message : "Could not send code"
+                      );
+                    } finally {
+                      setEmailOtpBusy(false);
+                    }
+                  }}
+                  className="rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#e94d2b] transition disabled:opacity-60"
+                >
+                  {emailOtpBusy
+                    ? "Sending..."
+                    : emailOtpSent
+                    ? "Resend 6-Digit Code"
+                    : "Send 6-Digit Code to Email"}
+                </button>
+              </div>
+
+              {emailOtpSent && (
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="text"
+                    maxLength={6}
+                    placeholder="Enter 6-digit code"
+                    value={emailOtpCode}
+                    onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, ""))}
+                    className="w-44 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-center font-mono text-sm font-black tracking-widest text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={emailOtpBusy || emailOtpCode.length !== 6}
+                    onClick={async () => {
+                      setEmailOtpBusy(true);
+                      try {
+                        const res = await voxaApi.confirmEmailVerificationCode(emailOtpCode);
+                        setEmailVerifStatus((prev) =>
+                          prev ? { ...prev, email_verified: true } : prev
+                        );
+                        setEmailOtpCode("");
+                        setEmailOtpSent(false);
+                        showToast(res.message);
+                      } catch (err: unknown) {
+                        showToast(
+                          err instanceof Error ? err.message : "Invalid code"
+                        );
+                      } finally {
+                        setEmailOtpBusy(false);
+                      }
+                    }}
+                    className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 transition disabled:opacity-50"
+                  >
+                    Verify Email ✓
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Invite Friends & Referral Rewards (+100 Flame Coins) */}
       {user && (
         <section className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-white to-rose-50 p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">

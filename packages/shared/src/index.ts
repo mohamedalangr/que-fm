@@ -909,5 +909,30 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify(payload),
       });
     },
+    getEmailVerificationStatus(): Promise<{
+      email: string;
+      email_verified: boolean;
+    }> {
+      return request('/users/me/email-verification');
+    },
+    sendEmailVerificationCode(): Promise<{
+      sent: boolean;
+      configured?: boolean;
+      already_verified?: boolean;
+      message: string;
+    }> {
+      return request('/users/me/email-verification/send', {
+        method: 'POST',
+      });
+    },
+    confirmEmailVerificationCode(code: string): Promise<{
+      verified: boolean;
+      message: string;
+    }> {
+      return request('/users/me/email-verification/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      });
+    },
   };
 }

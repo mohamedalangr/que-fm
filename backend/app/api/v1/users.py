@@ -933,3 +933,63 @@ async def submit_my_verification_request(
         social_link=social_link or None,
     )
     return {"submitted": True, "request": req}
+
+
+@router.get("/me/email-verification")
+async def get_my_email_verification_status(
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    from app.services.email_otp_service import is_email_verified
+
+    return {
+        "email": getattr(current_user, "email", ""),
+        "email_verified": is_email_verified(current_user.id),
+    }
+
+
+@router.post("/me/email-verification/send")
+async def send_my_email_verification_code(
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    from app.core.rate_limiter import rate_limiter
+    from app.services.email_otp_service import is_email_verified, send_email_otp
+
+    if is_email_verified(current_user.id):
+        return {"sent": False, "already_verified": True, "message": "Your email is already verified!"}
+
+    allowed, retry_after = rate_limiter.check_rate_limit(
+        f"email_otp:{current_user.id}", max_requests=3, window_seconds=600
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Please wait {retry_after}s before requesting another code.",
+        )
+
+    email = getattr(current_user, "email", "")
+    if not email or "@" not in email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No valid email address is linked to this account.",
+        )
+    try:
+        return send_email_otp(current_user.id, email, current_user.display_name)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not send verification email right now. ({type(exc).__name__})",
+        ) from exc
+
+
+@router.post("/me/email-verification/confirm")
+async def confirm_my_email_verification_code(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    from app.services.email_otp_service import verify_email_otp
+
+    code = str(payload.get("code") or "").strip()
+    ok, msg = verify_email_otp(current_user.id, code)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+    return {"verified": True, "message": msg}

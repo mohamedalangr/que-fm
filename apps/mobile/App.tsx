@@ -295,6 +295,9 @@ export default function VoxaMobileApp() {
   const [verifReason, setVerifReason] = useState("");
   const [verifSocialLink, setVerifSocialLink] = useState("");
   const [submittingVerif, setSubmittingVerif] = useState(false);
+  const [emailOtpCode, setEmailOtpCode] = useState("");
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpVerified, setEmailOtpVerified] = useState(false);
 
   // Mobile Guest/User Support Inquiry State
   const [inqName, setInqName] = useState("");
@@ -2210,6 +2213,74 @@ export default function VoxaMobileApp() {
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          {/* Email Verification (6-Digit OTP) Card */}
+          <View style={styles.card}>
+            <Text style={styles.pageHeading}>✉️ Email Verification</Text>
+            {emailOtpVerified ? (
+              <Text style={{ color: "#059669", fontSize: 13, fontWeight: "800" }}>
+                ✓ Your email is verified!
+              </Text>
+            ) : (
+              <>
+                <Text style={[styles.anonLabel, { marginBottom: 8 }]}>
+                  Send a 6-digit verification code to your registered email address.
+                </Text>
+                <TouchableOpacity
+                  onPress={async () => {
+                    triggerHaptic("light");
+                    try {
+                      const res = await client.sendEmailVerificationCode();
+                      if (res.sent) setEmailOtpSent(true);
+                      Alert.alert("Email Verification", res.message);
+                    } catch (err: unknown) {
+                      Alert.alert(
+                        "Error",
+                        err instanceof Error ? err.message : "Could not send code"
+                      );
+                    }
+                  }}
+                  style={[styles.primaryFullBtn, { marginBottom: 10 }]}
+                >
+                  <Text style={styles.primaryFullBtnText}>
+                    {emailOtpSent ? "Resend 6-Digit Code" : "Send 6-Digit Code to Email"}
+                  </Text>
+                </TouchableOpacity>
+                {emailOtpSent && (
+                  <View style={styles.rowGap}>
+                    <TextInput
+                      style={[styles.textInput, { flex: 1, marginBottom: 0, minHeight: 40 }]}
+                      placeholder="6-digit code"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      value={emailOtpCode}
+                      onChangeText={setEmailOtpCode}
+                    />
+                    <TouchableOpacity
+                      onPress={async () => {
+                        try {
+                          const res = await client.confirmEmailVerificationCode(emailOtpCode);
+                          setEmailOtpVerified(true);
+                          setEmailOtpCode("");
+                          triggerHaptic("success");
+                          Alert.alert("Verified ✓", res.message);
+                        } catch (err: unknown) {
+                          Alert.alert(
+                            "Invalid Code",
+                            err instanceof Error ? err.message : "Try again"
+                          );
+                        }
+                      }}
+                      style={[styles.coralPillBtn, { backgroundColor: "#059669" }]}
+                    >
+                      <Text style={styles.coralPillBtnText}>Verify ✓</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+
           {/* Custom Profile Accent & Share My Voxa Stats */}
           <View style={styles.card}>
             <Text style={styles.pageHeading}>🎨 Profile Accent &amp; Vibe Stats</Text>
