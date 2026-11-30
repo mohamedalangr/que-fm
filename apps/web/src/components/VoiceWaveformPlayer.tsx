@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { AudioLines, Pause, Play } from "lucide-react";
 import { voxaApi } from "@/lib/api";
 
 interface VoiceWaveformPlayerProps {
@@ -156,18 +156,21 @@ export function VoiceWaveformPlayer({
         </div>
       </div>
 
-      {/* Feature 5: Voice Disguise / Pitch Filter Switcher */}
+      {/* Voice FX Switcher */}
       <button
         type="button"
         onClick={cycleVoiceDisguise}
-        title="Switch Voice FX (Normal / Deep Incognito / Chipmunk)"
-        className="rounded-full border border-orange-200 bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] shrink-0 transition"
+        title="Switch Voice FX (Normal / Deep / High)"
+        className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] shrink-0 transition"
       >
-        {voiceMode === "normal"
-          ? "🎙️ Normal"
-          : voiceMode === "deep"
-          ? "🕵️ Deep FX"
-          : "🐿️ High FX"}
+        <AudioLines className="h-3 w-3 text-[#FF5A36]" />
+        <span>
+          {voiceMode === "normal"
+            ? "Normal"
+            : voiceMode === "deep"
+            ? "Deep FX"
+            : "High FX"}
+        </span>
       </button>
 
       <button

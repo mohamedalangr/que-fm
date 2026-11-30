@@ -866,16 +866,23 @@ async def unlock_secret_answer_with_coins(
 @router.post("/answers/{answer_id}/vote")
 async def vote_on_versus_poll(
     answer_id: str,
+    request: Request,
     option: str = Query(..., pattern="^(a|b)$"),
     db: Session = Depends(get_db),
+    current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> dict:
     """
     Interactive 1-tap voting on Versus Poll Q&A cards ('Option A vs Option B').
-    Returns live updated vote counts and percentages.
+    Enforces 1 vote per user per poll (allowing switching between A and B).
     """
     if settings.FIREBASE_USER_STORE_ENABLED:
+        actor_key, _ = _reaction_actor(request, current_user)
         try:
-            return firebase_answer_store.vote_on_answer(answer_id, option)
+            return firebase_answer_store.vote_on_answer(
+                answer_id,
+                option,
+                actor_key=actor_key,
+            )
         except LookupError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

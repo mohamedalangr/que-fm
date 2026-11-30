@@ -7,9 +7,12 @@ import {
   Bookmark,
   CheckCircle2,
   Copy,
+  Crown,
   ExternalLink,
+  EyeOff,
   Flag,
   Heart,
+  Megaphone,
   MessageCircle,
   MoreHorizontal,
   Pin,
@@ -346,13 +349,15 @@ export function QACard({
                 </Link>
               )}
               {item.is_super_ask && (
-                <span className="rounded-full bg-gradient-to-r from-amber-400 to-[#FF5A36] px-2 py-0.5 text-[10px] font-black text-white shadow-2xs">
-                  👑 VIP Super Ask
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                  <Crown className="h-3 w-3" />
+                  <span>VIP Super Ask</span>
                 </span>
               )}
               {item.question_mode === "shoutout" && (
-                <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-[#FF5A36]">
-                  👋 Shoutout
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-[#FF5A36]">
+                  <Megaphone className="h-3 w-3" />
+                  <span>Shoutout</span>
                 </span>
               )}
               {(item.question_mode === "versus" || hasVersusPoll) && (
@@ -813,9 +818,16 @@ export function QACard({
               <button
                 type="button"
                 onClick={() => setReplyAnon(!replyAnon)}
-                className="rounded-full bg-slate-200/70 px-2.5 py-1 text-[10px] font-extrabold text-slate-600"
+                className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 px-2.5 py-1 text-[10px] font-semibold text-slate-600"
               >
-                {replyAnon ? "🕵️ Anon" : "Public"}
+                {replyAnon ? (
+                  <>
+                    <EyeOff className="h-3 w-3" />
+                    <span>{lang === "ar" ? "مجهول" : "Anon"}</span>
+                  </>
+                ) : (
+                  <span>{lang === "ar" ? "علني" : "Public"}</span>
+                )}
               </button>
               <button
                 type="submit"

@@ -424,16 +424,48 @@ def list_answer_reactors(answer_id: str) -> list[dict[str, Any]]:
     return reactors
 
 
-def vote_on_answer(answer_id: str, option: str) -> dict[str, Any]:
-    def add_vote(answer: Any) -> Any:
+def vote_on_answer(
+    answer_id: str,
+    option: str,
+    actor_key: Optional[str] = None,
+) -> dict[str, Any]:
+    prev_option: Optional[str] = None
+    if actor_key:
+        safe_key = _safe_actor_key(actor_key)
+        vote_ref = db.reference(f"/answerPollVotes/{answer_id}/{safe_key}", app=_app())
+        existing = vote_ref.get()
+        if existing in ("a", "b"):
+            prev_option = str(existing)
+        if prev_option == option:
+            # Already voted for this option — return current totals without inflating
+            answer = get_answer_record(answer_id)
+            if answer is None:
+                raise LookupError("Answer not found.")
+            votes_a = int(answer.get("poll_votes_a", 1))
+            votes_b = int(answer.get("poll_votes_b", 1))
+            total = max(1, votes_a + votes_b)
+            return {
+                "answer_id": answer_id,
+                "poll_votes_a": votes_a,
+                "poll_votes_b": votes_b,
+                "percent_a": round((votes_a / total) * 100),
+                "percent_b": round((votes_b / total) * 100),
+            }
+        vote_ref.set(option)
+
+    def apply_vote(answer: Any) -> Any:
         if not isinstance(answer, dict):
             return answer
         updated = dict(answer)
+        if prev_option == "a":
+            updated["poll_votes_a"] = max(0, int(updated.get("poll_votes_a", 1)) - 1)
+        elif prev_option == "b":
+            updated["poll_votes_b"] = max(0, int(updated.get("poll_votes_b", 1)) - 1)
         vote_key = "poll_votes_a" if option == "a" else "poll_votes_b"
         updated[vote_key] = int(updated.get(vote_key, 1)) + 1
         return updated
 
-    answer = _mutate_answer(answer_id, add_vote)
+    answer = _mutate_answer(answer_id, apply_vote)
     votes_a = int(answer.get("poll_votes_a", 1))
     votes_b = int(answer.get("poll_votes_b", 1))
     total = max(1, votes_a + votes_b)

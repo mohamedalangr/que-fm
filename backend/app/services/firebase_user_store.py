@@ -326,10 +326,17 @@ def get_user_by_id(user_id: str) -> Optional[FirebaseUser]:
 
 def get_user_by_username(username: str) -> Optional[FirebaseUser]:
     normalized = username.strip().lstrip("@").lower()
+    cached_id = _USERNAME_TO_ID_CACHE.get(normalized)
+    if cached_id is not None and (time.monotonic() - cached_id[0]) < _USERNAME_TO_ID_TTL_SEC:
+        return get_user_by_id(cached_id[1])
     user_id = db.reference(
         f"/userIndexes/usernames/{normalized}", app=_app()
     ).get()
-    return get_user_by_id(str(user_id)) if user_id else None
+    if not user_id:
+        return None
+    uid = str(user_id)
+    _USERNAME_TO_ID_CACHE[normalized] = (time.monotonic(), uid)
+    return get_user_by_id(uid)
 
 
 def get_user_by_login(identifier: str) -> Optional[FirebaseUser]:
@@ -358,12 +365,15 @@ _USERS_CACHE: tuple[float, list[FirebaseUser]] | None = None
 _USERS_CACHE_TTL_SEC = 10.0
 _USER_BY_ID_CACHE: dict[str, tuple[float, FirebaseUser]] = {}
 _USER_BY_ID_TTL_SEC = 15.0
+_USERNAME_TO_ID_CACHE: dict[str, tuple[float, str]] = {}
+_USERNAME_TO_ID_TTL_SEC = 30.0
 
 
 def _invalidate_users_cache() -> None:
     global _USERS_CACHE
     _USERS_CACHE = None
     _USER_BY_ID_CACHE.clear()
+    _USERNAME_TO_ID_CACHE.clear()
 
 
 def list_users() -> list[FirebaseUser]:
