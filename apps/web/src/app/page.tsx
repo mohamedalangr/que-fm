@@ -84,9 +84,9 @@ export default function StandaloneLandingPage() {
           <button
             type="button"
             onClick={toggleLang}
-            className="rounded-full border border-slate-200 bg-white px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-black text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            className="rounded-full border border-slate-200 bg-white px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-700 hover:border-slate-300 hover:text-slate-900 transition"
           >
-            {lang === "en" ? "🌐 عربي" : "🌐 EN"}
+            {lang === "en" ? "عربي" : "EN"}
           </button>
           <Link
             href="/login"
@@ -105,19 +105,17 @@ export default function StandaloneLandingPage() {
 
       {/* Flagship Split Hero Section */}
       <section className="relative mx-auto w-full max-w-5xl px-0 sm:px-2 pt-8 pb-10 sm:pt-14 sm:pb-16">
-        <div className="pointer-events-none absolute -top-10 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 rounded-full bg-[#FF5A36]/15 blur-3xl" />
-
         <div className="grid items-center gap-10 lg:grid-cols-12">
           {/* Left Column: Headline + Claim Bar */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-start animate-voxa-fade-up">
-            <div className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50/90 px-4 py-1.5 text-xs font-extrabold text-[#FF5A36] shadow-2xs">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FF5A36]" />
               <span>{t.landingBadge}</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 leading-[1.06]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-slate-900 leading-[1.08]">
               {t.landingTitlePart1}{" "}
-              <span className="bg-gradient-to-r from-[#FF5A36] to-[#FF2E63] bg-clip-text text-transparent">
+              <span className="text-[#FF5A36]">
                 {t.landingTitleHighlight}
               </span>{" "}
               {t.landingTitlePart2}
@@ -148,7 +146,7 @@ export default function StandaloneLandingPage() {
 
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF5A36] to-[#FF2E63] px-6 py-3.5 text-sm font-extrabold text-white shadow-md shadow-[#FF5A36]/30 hover:opacity-95 transition shrink-0"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF5A36] px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#e94d2b] active:scale-[0.99] transition shrink-0"
                 >
                   <span>{t.getStarted}</span>
                   <ArrowRight className="h-4 w-4" />

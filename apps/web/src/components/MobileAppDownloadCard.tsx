@@ -16,28 +16,28 @@ export function MobileAppDownloadCard() {
 
   return (
     <section className="mx-auto mt-8 sm:mt-10 w-full max-w-5xl px-0 sm:px-2">
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-5 sm:p-8 text-white shadow-xl">
+      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-8 text-white shadow-sm">
         <div className="flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="space-y-3 text-center md:text-start max-w-xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold text-[#FF5A36]">
-              <Smartphone className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-slate-200">
+              <Smartphone className="h-3.5 w-3.5 text-[#FF5A36]" />
               <span>
                 {lang === "ar"
-                  ? "تطبيق أندرويد الرسمي • أحدث إصدار تلقائياً"
-                  : "Official Android App • Always Latest Version"}
+                  ? "تطبيق أندرويد"
+                  : "Android App"}
               </span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
               {lang === "ar"
-                ? "حمّل تطبيق Que.fm على هاتفك الآن"
-                : "Get the Que.fm Android App"}
+                ? "حمّل تطبيق Que.fm على هاتفك"
+                : "Download Que.fm for Android"}
             </h2>
 
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               {lang === "ar"
-                ? "امسح رمز QR بكاميرا هاتفك أو اضغط زر التحميل المباشر لتثبيت أحدث إصدار من تطبيق Que.fm مع تسجيل دخول جوجل، الإشعارات، والردود الصوتية."
-                : "Scan the QR code with your phone camera or tap Download to install the latest signed Que.fm Android app with Google login, notifications, and 60fps animations."}
+                ? "امسح رمز QR بكاميرا هاتفك أو اضغط للتحميل المباشر لتثبيت أحدث نسخة من تطبيق Que.fm."
+                : "Scan the QR code with your phone camera or tap below to install the latest Android release."}
             </p>
 
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
@@ -45,22 +45,22 @@ export function MobileAppDownloadCard() {
                 href={LATEST_APK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-[#FF5A36] px-6 py-3 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-[#FF5A36]/30 hover:bg-[#e94d2b] transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#FF5A36] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#e94d2b] transition"
               >
                 <Download className="h-4 w-4" />
                 <span>
                   {lang === "ar"
                     ? "تحميل تطبيق أندرويد (.apk)"
-                    : "Download Android App (.apk)"}
+                    : "Download Android (.apk)"}
                 </span>
               </a>
 
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-400">
-                <ShieldCheck className="h-4 w-4" />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
                 <span>
                   {lang === "ar"
-                    ? "نسخة موقّعة وآمنة • تحديث تلقائي للرابط"
-                    : "Signed APK • Auto-Updated Latest Release"}
+                    ? "نسخة رسمية • رابط محدّث دائماً"
+                    : "Direct APK • Always up to date"}
                 </span>
               </div>
             </div>

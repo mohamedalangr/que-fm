@@ -442,12 +442,12 @@ export default function PublicProfileAskPage() {
               </div>
               <div className="text-xs text-slate-400">{t.postsStat}</div>
             </div>
-            <div title="Followers are private on Voxa.fm">
-              <div className="text-base font-black text-slate-900">
+            <div title="Followers are private on Que.fm">
+              <div className="text-base font-bold text-slate-900">
                 {profile.followers_count}
               </div>
               <div className="text-xs text-slate-400">
-                🔒 {t.followersStat}
+                {t.followersStat}
               </div>
             </div>
             {isOwnProfile ? (
@@ -475,16 +475,16 @@ export default function PublicProfileAskPage() {
         </div>
       </section>
 
-      {/* Feature 3: 24-Hour Live AMA Event Topic & Countdown Banner */}
+      {/* 24-Hour Live AMA Event Topic Banner */}
       {profile.ama_topic && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-200 bg-gradient-to-r from-[#FF3B5C] to-[#FF5A36] px-5 py-3 text-white shadow-sm">
-          <div className="flex items-center gap-2 text-xs sm:text-sm font-black">
-            <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] uppercase tracking-wider">
-              ⏳ Live 24h AMA
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-900 px-4 py-3 text-white shadow-sm">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+            <span className="rounded-full bg-[#FF5A36] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              Live AMA
             </span>
             <span>{profile.ama_topic}</span>
           </div>
-          <span className="font-mono text-xs font-bold text-white/90">
+          <span className="font-mono text-xs text-slate-300">
             Ends in 23h 42m
           </span>
         </div>
@@ -493,16 +493,14 @@ export default function PublicProfileAskPage() {
       {/* Desktop 2-Column Layout (Left = One Unified Ask Box + Tabs + Feed, Right = 3 Stat Circles + About Sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-4">
-          {/* Premium Unified Ask Box */}
-          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-4 sm:p-5 text-white shadow-xl shadow-slate-950/20">
-            <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-[#FF5A36]/20 blur-3xl" />
-
-            <div className="relative flex items-center justify-between gap-2 mb-3.5">
+          {/* Unified Ask Box */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 text-white shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-3.5">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#FF3B5C] to-[#FF7A36] text-white shadow-md shadow-[#FF5A36]/30">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF5A36] text-white">
                   <MessageCircleQuestion className="h-4 w-4" />
                 </span>
-                <span className="truncate text-sm font-black tracking-tight text-white">
+                <span className="truncate text-sm font-semibold tracking-tight text-white">
                   {isOwnProfile
                     ? "Ask Yourself"
                     : `Ask ${profile.display_name}`}
@@ -512,15 +510,15 @@ export default function PublicProfileAskPage() {
               <button
                 type="button"
                 onClick={handleRollRandomPrompt}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-orange-300 hover:border-[#FF5A36]/50 hover:bg-white/10 active:scale-95 transition"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 active:scale-95 transition"
               >
-                <Shuffle className="h-3.5 w-3.5" />
+                <Shuffle className="h-3.5 w-3.5 text-[#FF5A36]" />
                 <span>Random idea</span>
               </button>
             </div>
 
-            <form onSubmit={handleAskSubmit} className="relative space-y-3">
-              <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white p-1.5 shadow-inner focus-within:ring-2 focus-within:ring-[#FF5A36]/70 transition">
+            <form onSubmit={handleAskSubmit} className="space-y-3">
+              <div className="flex items-center gap-2 rounded-xl bg-white p-1.5 focus-within:ring-2 focus-within:ring-[#FF5A36]/60 transition">
                 <input
                   type="text"
                   dir="auto"
@@ -528,13 +526,13 @@ export default function PublicProfileAskPage() {
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
                   placeholder="What, when, why... ask"
-                  className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={sending || questionText.trim().length < 2}
                   aria-label="Send question"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#FF3B5C] to-[#FF7A36] text-white shadow-md shadow-[#FF5A36]/30 hover:opacity-95 active:scale-95 disabled:opacity-40 disabled:shadow-none transition"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FF5A36] text-white hover:bg-[#e94d2b] active:scale-95 disabled:opacity-40 transition"
                 >
                   <Send className="h-4 w-4" />
                 </button>
@@ -588,8 +586,9 @@ export default function PublicProfileAskPage() {
             </form>
 
             {sentReceipt && (
-              <p className="relative mt-2.5 text-xs font-bold text-emerald-300">
-                ✅ {sentReceipt}
+              <p className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+                <Check className="h-3.5 w-3.5" />
+                <span>{sentReceipt}</span>
               </p>
             )}
           </div>

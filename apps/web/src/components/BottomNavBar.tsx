@@ -110,14 +110,14 @@ export function BottomNavBar() {
             )}
           </Link>
 
-          {/* Center Floating Coral '+' Button */}
+          {/* Center Floating '+' Button */}
           <button
             type="button"
             onClick={() => setAskModalOpen(true)}
             aria-label="Ask a question"
-            className="-mt-6 flex h-13 w-13 items-center justify-center rounded-full bg-gradient-to-tr from-[#FF3B5C] to-[#FF7A36] p-3.5 text-white shadow-lg shadow-[#FF5A36]/35 hover:scale-105 active:scale-95 transition animate-voxa-pulse-glow"
+            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#FF5A36] text-white shadow-md shadow-slate-900/15 hover:bg-[#e94d2b] active:scale-95 transition"
           >
-            <Plus className="h-6 w-6 stroke-[2.5]" />
+            <Plus className="h-5 w-5 stroke-[2.5]" />
           </button>
 
           {/* Profile */}

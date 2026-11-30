@@ -185,8 +185,8 @@ export function Navbar() {
   return (
     <>
       {globalBanner && (
-        <div className="bg-gradient-to-r from-[#FF3B5C] to-[#FF5A36] px-4 py-2 text-center text-xs font-extrabold text-white shadow-xs">
-          📢 {globalBanner}
+        <div className="bg-slate-900 px-4 py-2 text-center text-xs font-medium text-white">
+          {globalBanner}
         </div>
       )}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
@@ -398,9 +398,8 @@ export function Navbar() {
                       </div>
                     ) : notifications.length === 0 ? (
                       <div className="p-7 text-center space-y-1">
-                        <div className="text-xl">✨</div>
-                        <p className="text-xs font-bold text-slate-700">
-                          You&apos;re all caught up!
+                        <p className="text-xs font-semibold text-slate-700">
+                          No notifications yet
                         </p>
                         <p className="text-[11px] text-slate-400">
                           New questions, likes, and replies will appear here.
