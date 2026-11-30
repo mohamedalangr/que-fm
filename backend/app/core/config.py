@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
 
     SECRET_KEY: str = _DEVELOPMENT_SECRET_KEY
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 days
     CORS_ORIGINS: str = "*"
     ADMIN_INITIAL_PASSWORD: str = _DEVELOPMENT_ADMIN_PASSWORD
 

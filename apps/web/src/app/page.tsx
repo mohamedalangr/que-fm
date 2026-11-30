@@ -13,7 +13,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { voxaApi } from "@/lib/api";
+import { getStoredToken, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { SupportFaqSection } from "@/components/SupportFaqSection";
 import { MobileAppDownloadCard } from "@/components/MobileAppDownloadCard";
@@ -27,6 +27,12 @@ export default function StandaloneLandingPage() {
     available: boolean;
     reason: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (getStoredToken()) {
+      router.replace("/wall");
+    }
+  }, [router]);
 
   useEffect(() => {
     const cleaned = claimHandle

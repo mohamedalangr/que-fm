@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LogIn, MessageCircleQuestion } from "lucide-react";
-import { setStoredAuth, voxaApi } from "@/lib/api";
+import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
 import { signInWithSocialProvider } from "@/lib/firebase";
 import { useVoxaLang } from "@/lib/i18n";
 
@@ -15,6 +15,12 @@ export default function StandaloneLoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (getStoredToken()) {
+      router.replace("/wall");
+    }
+  }, [router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

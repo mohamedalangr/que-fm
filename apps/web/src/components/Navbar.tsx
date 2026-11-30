@@ -202,7 +202,7 @@ export function Navbar() {
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2">
+            <Link href={currentUser ? "/wall" : "/"} className="flex items-center gap-2">
               <img
                 src="/voxa-mark.svg"
                 alt="Que.fm logo"

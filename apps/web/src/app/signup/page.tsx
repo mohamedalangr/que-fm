@@ -11,7 +11,7 @@ import {
   UserPlus,
   XCircle,
 } from "lucide-react";
-import { setStoredAuth, voxaApi } from "@/lib/api";
+import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
 import { signInWithSocialProvider } from "@/lib/firebase";
 import { useVoxaLang } from "@/lib/i18n";
 
@@ -32,6 +32,10 @@ export default function StandaloneSignupPage() {
   } | null>(null);
 
   useEffect(() => {
+    if (getStoredToken()) {
+      router.replace("/wall");
+      return;
+    }
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const prefill = params.get("username");
