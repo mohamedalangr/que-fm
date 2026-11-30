@@ -74,8 +74,15 @@ export function Navbar() {
   const [globalBanner, setGlobalBanner] = useState<string | null>(null);
 
   useEffect(() => {
-    setAccentHex(initAccentTheme(currentUser?.accent_color));
-  }, [currentUser?.accent_color]);
+    const isPublicAuthOrLanding =
+      pathname === "/" || pathname === "/login" || pathname === "/signup";
+    if (isPublicAuthOrLanding || !currentUser) {
+      setAccentHex("#FF5A36");
+      applyAccentTheme("#FF5A36");
+      return;
+    }
+    setAccentHex(initAccentTheme(currentUser.accent_color || "#FF5A36"));
+  }, [currentUser, pathname]);
 
   const handleSelectAccent = async (hex: string) => {
     setAccentHex(hex);
