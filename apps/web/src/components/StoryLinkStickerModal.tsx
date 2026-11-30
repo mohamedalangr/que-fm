@@ -96,7 +96,7 @@ export function StoryLinkStickerModal({
       ctx.font = "bold 40px sans-serif";
       ctx.fillText("🔗 PASTE LINK STICKER HERE", 540, 1355);
       ctx.font = "32px sans-serif";
-      ctx.fillText(`voxa.fm/@${user.username}`, 540, 1415);
+      ctx.fillText(`que.fm/@${user.username}`, 540, 1415);
 
       const a = document.createElement("a");
       a.download = `voxa-instagram-story-${user.username}.png`;
@@ -158,7 +158,7 @@ export function StoryLinkStickerModal({
         <div className="mx-auto max-w-[270px] rounded-3xl bg-gradient-to-b from-[#FF3B5C] via-[#FF5A36] to-slate-950 p-5 text-center text-white shadow-xl">
           <div className="rounded-2xl bg-white p-4 text-slate-900 shadow-lg mb-5">
             <div className="text-[11px] font-black uppercase tracking-wider text-[#FF5A36] mb-1">
-              @{user.username} • VOXA.FM
+              @{user.username} • QUE.FM
             </div>
             <p className="text-base font-black leading-snug mb-2">
               {promptHeadline}
@@ -171,7 +171,7 @@ export function StoryLinkStickerModal({
           <div className="rounded-2xl border-2 border-dashed border-white/80 bg-white/15 py-3 px-3 backdrop-blur-xs">
             <div className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-black text-[#FF5A36] shadow">
               <LinkIcon className="h-3.5 w-3.5" />
-              <span>VOXA.FM/@{user.username.toUpperCase()}</span>
+              <span>QUE.FM/@{user.username.toUpperCase()}</span>
             </div>
             <p className="text-[10px] font-bold text-white/90 mt-1.5">
               Paste your Link Sticker right here on Instagram/WhatsApp

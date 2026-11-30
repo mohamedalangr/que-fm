@@ -23,7 +23,7 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
   const profileUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/@${user.username}`
-      : `https://voxa.fm/@${user.username}`;
+      : `https://que-fm.vercel.app/u/${user.username}`;
 
   const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&color=0F172A&bgcolor=FFFFFF&data=${encodeURIComponent(
     profileUrl
@@ -60,7 +60,7 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
 
     ctx.fillStyle = "#FF5A36";
     ctx.font = "bold 32px sans-serif";
-    ctx.fillText(`voxa.fm/@${user.username}`, 400, 235);
+    ctx.fillText(`que.fm/@${user.username}`, 400, 235);
 
     // Draw deterministic high-contrast QR matrix block on canvas so it works 100% offline too
     drawDeterministicQrMatrix(ctx, profileUrl, 210, 290, 380);
@@ -104,7 +104,7 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
           {user.display_name}
         </h3>
         <p className="text-xs font-extrabold text-[#FF5A36] mb-4">
-          voxa.fm/@{user.username}
+          que.fm/@{user.username}
         </p>
 
         {/* QR Code Frame with Creator Avatar Badge */}

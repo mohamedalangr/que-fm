@@ -14,7 +14,7 @@ export default function NotFoundPage() {
         <p className="text-xs text-slate-500 leading-relaxed">
           That Voxa link or page doesn&apos;t exist. Head back to the Community
           Wall or claim your own{" "}
-          <span className="font-bold text-[#FF5A36]">voxa.fm/@username</span>.
+          <span className="font-bold text-[#FF5A36]">que.fm/@username</span>.
         </p>
         <div className="flex items-center justify-center gap-2.5 pt-2">
           <Link

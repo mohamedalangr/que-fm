@@ -17,6 +17,7 @@ import { getStoredToken, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { SupportFaqSection } from "@/components/SupportFaqSection";
 import { MobileAppDownloadCard } from "@/components/MobileAppDownloadCard";
+import { VerifiedBadge } from "@/components/QueBadges";
 
 export default function StandaloneLandingPage() {
   const router = useRouter();
@@ -215,11 +216,9 @@ export default function StandaloneLandingPage() {
                   V
                 </div>
                 <div>
-                  <div className="flex items-center gap-1 text-xs font-black text-slate-900">
+                  <div className="flex items-center gap-1 text-xs font-bold text-slate-900">
                     <span>Que.fm Creator</span>
-                    <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] text-white">
-                      ✓
-                    </span>
+                    <VerifiedBadge size="sm" />
                   </div>
                   <div className="text-[10px] font-semibold text-slate-400">
                     Just now • 15s Voice Note

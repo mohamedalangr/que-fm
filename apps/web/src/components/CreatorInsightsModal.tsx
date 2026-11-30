@@ -50,7 +50,7 @@ export function CreatorInsightsModal({
                 Creator Insights & Performance
               </h3>
               <p className="text-[11px] font-semibold text-slate-400">
-                voxa.fm/@{username} • Live Wall Analytics
+                que.fm/@{username} • Live Wall Analytics
               </p>
             </div>
           </div>
