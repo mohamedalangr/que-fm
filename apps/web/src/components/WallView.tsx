@@ -327,7 +327,7 @@ export function WallView() {
                 id: "weekly-challenge",
                 prompt_body: weeklyChallenge.prompt,
                 category: weeklyChallenge.title,
-                author_name: "Voxa Official",
+                author_name: "Que.fm Official",
                 author_avatar: "",
                 bg_image: "",
                 answers_count: 1,
@@ -348,7 +348,7 @@ export function WallView() {
           <div className="flex items-start justify-between gap-2 mb-2.5">
             <div>
               <h3 className="text-sm font-black text-slate-900">
-                {lang === "ar" ? "✨ مرحباً بك في Voxa.fm!" : "✨ Welcome to Voxa.fm — Quick Start"}
+                {lang === "ar" ? "✨ مرحباً بك في Que.fm!" : "✨ Welcome to Que.fm — Quick Start"}
               </h3>
               <p className="text-[11px] font-medium text-slate-500">
                 {lang === "ar"
@@ -397,7 +397,7 @@ export function WallView() {
                   2
                 </span>
                 <span className="truncate">
-                  {copiedMyLink ? "Link Copied ✓" : "Copy My Voxa Link"}
+                  {copiedMyLink ? "Link Copied ✓" : "Copy My Que.fm Link"}
                 </span>
               </span>
               <span className="shrink-0 text-slate-400">🔗</span>
@@ -903,7 +903,7 @@ export function WallView() {
                 <Trophy className="h-5 w-5 text-[#FF5A36]" />
                 <div>
                   <h3 className="text-base font-black text-slate-900">
-                    🏆 Voxa Creator Leaderboard
+                    🏆 Que.fm Creator Leaderboard
                   </h3>
                   <p className="text-[11px] font-semibold text-slate-400">
                     Ranked by VIP Boost, Daily Streak & Flame Coins

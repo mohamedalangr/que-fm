@@ -57,7 +57,7 @@ const MOBILE_I18N = {
     landingTag: "✨ ASK. VOICE. REPEAT. ANONYMOUSLY.",
     landingTitle: "Curious what people really want to ask you?",
     landingSub:
-      "Claim your personal voxa.fm/@username link. Reply with text, photos, or 15-second voice notes.",
+      "Claim your personal que.fm/@username link. Reply with text, photos, or 15-second voice notes.",
     login: "Log in",
     signup: "Sign up",
     wall: "Wall",
@@ -80,13 +80,13 @@ const MOBILE_I18N = {
     unpin: "Unpin",
     chatAnon: "💬 Chat Anonymously",
     qrCode: "📱 QR Code",
-    logout: "Log out of Voxa.fm",
+    logout: "Log out of Que.fm",
   },
   ar: {
     landingTag: "✨ اسأل. سجّل صوتك. كرر. بمجهولية.",
     landingTitle: "هل لديك فضول لمعرفة ما يريد الناس سؤالك عنه؟",
     landingSub:
-      "احجز رابطك الشخصي voxa.fm/@username وأجب بالنص أو الصور أو الملاحظات الصوتية (15 ثانية).",
+      "احجز رابطك الشخصي que.fm/@username وأجب بالنص أو الصور أو الملاحظات الصوتية (15 ثانية).",
     login: "تسجيل الدخول",
     signup: "إنشاء حساب",
     wall: "الحائط",
@@ -551,7 +551,7 @@ export default function VoxaMobileApp() {
       const res = await client.register({
         username: cleanUname,
         display_name: authDisplayName.trim() || cleanUname,
-        email: authEmail.trim() || `${cleanUname}@voxa.fm`,
+        email: authEmail.trim() || `${cleanUname}@que.fm`,
         password: authPassword,
       });
       setToken(res.access_token);
@@ -790,7 +790,7 @@ export default function VoxaMobileApp() {
       <SafeAreaView style={[styles.container, styles.centerBox]}>
         <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
         <Text style={[styles.brandTitle, { fontSize: 30, marginBottom: 14 }]}>
-          voxa<Text style={styles.brandCoral}>.fm</Text>
+          que<Text style={styles.brandCoral}>.fm</Text>
         </Text>
         <ActivityIndicator size="large" color="#FF5A36" />
       </SafeAreaView>
@@ -809,7 +809,7 @@ export default function VoxaMobileApp() {
         <View style={styles.publicHeader}>
           <TouchableOpacity onPress={() => setScreenMode("landing")}>
             <Text style={styles.brandTitle}>
-              voxa<Text style={styles.brandCoral}>.fm</Text>
+              que<Text style={styles.brandCoral}>.fm</Text>
             </Text>
           </TouchableOpacity>
 
@@ -869,7 +869,7 @@ export default function VoxaMobileApp() {
               </View>
 
               <View style={styles.claimRow}>
-                <Text style={styles.claimPrefix}>voxa.fm/@</Text>
+                <Text style={styles.claimPrefix}>que.fm/@</Text>
                 <TextInput
                   style={styles.claimInput}
                   placeholder="yourname"
@@ -901,7 +901,7 @@ export default function VoxaMobileApp() {
             <View style={[styles.card, { marginTop: 14 }]}>
               <Text style={styles.pageHeading}>📩 Contact Admin & FAQ</Text>
               <Text style={[styles.anonLabel, { marginBottom: 8 }]}>
-                Questions about Voxa.fm? Send an inquiry (even without an account) or track an Admin reply.
+                Questions about Que.fm? Send an inquiry (even without an account) or track an Admin reply.
               </Text>
               <TextInput
                 style={styles.textInput}
@@ -1100,7 +1100,7 @@ export default function VoxaMobileApp() {
                 </TouchableOpacity>
               </View>
               <Text style={styles.coralTag}>
-                voxa.fm/@{authUsername || "yourname"}
+                que.fm/@{authUsername || "yourname"}
               </Text>
               <TextInput
                 style={styles.textInput}
@@ -1331,7 +1331,7 @@ export default function VoxaMobileApp() {
                     text: "🔗 Share Permalink",
                     onPress: () =>
                       Share.share({
-                        message: `${item.question_body}\n— @${item.author.username} on Voxa.fm\n${PUBLIC_WEB_ORIGIN}/q/${item.answer_id}`,
+                        message: `${item.question_body}\n— @${item.author.username} on Que.fm\n${PUBLIC_WEB_ORIGIN}/q/${item.answer_id}`,
                       }),
                   },
                 ];
@@ -1421,7 +1421,7 @@ export default function VoxaMobileApp() {
         ]}
       >
         <Text style={[styles.brandTitle, darkMode && { color: "#F8FAFC" }]}>
-          voxa<Text style={styles.brandCoral}>.fm</Text>
+          que<Text style={styles.brandCoral}>.fm</Text>
         </Text>
 
         <View style={styles.rowGap}>
@@ -1554,7 +1554,7 @@ export default function VoxaMobileApp() {
             >
               <View style={styles.cardTop}>
                 <Text style={[styles.pageHeading, { marginBottom: 4, fontSize: 15 }]}>
-                  ✨ Quick Start on Voxa.fm
+                  ✨ Quick Start on Que.fm
                 </Text>
                 <TouchableOpacity onPress={() => setShowMobileOnboarding(false)}>
                   <Text style={styles.deleteText}>✕</Text>
@@ -1568,7 +1568,7 @@ export default function VoxaMobileApp() {
                   onPress={() => {
                     triggerHaptic("light");
                     Share.share({
-                      message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                      message: `Ask me anything anonymously on Que.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
                     });
                   }}
                   style={styles.coralPillBtn}
@@ -1812,7 +1812,7 @@ export default function VoxaMobileApp() {
             >
               <View style={styles.cardTop}>
                 <Text style={[styles.pageHeading, { marginBottom: 4, fontSize: 15 }]}>
-                  ✨ Quick Start on Voxa.fm
+                  ✨ Quick Start on Que.fm
                 </Text>
                 <TouchableOpacity onPress={() => setShowMobileOnboarding(false)}>
                   <Text style={styles.deleteText}>✕</Text>
@@ -1826,7 +1826,7 @@ export default function VoxaMobileApp() {
                   onPress={() => {
                     triggerHaptic("light");
                     Share.share({
-                      message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                      message: `Ask me anything anonymously on Que.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
                     });
                   }}
                   style={styles.coralPillBtn}
@@ -1858,7 +1858,7 @@ export default function VoxaMobileApp() {
               <TouchableOpacity
                 onPress={() =>
                   Share.share({
-                    message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/@${currentUser?.username}`,
+                    message: `Ask me anything anonymously on Que.fm! ${PUBLIC_WEB_ORIGIN}/@${currentUser?.username}`,
                   })
                 }
                 style={styles.switchChip}
@@ -2197,13 +2197,13 @@ export default function VoxaMobileApp() {
               <TouchableOpacity
                 onPress={() =>
                   Share.share({
-                    message: `Ask me anything anonymously on Voxa.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                    message: `Ask me anything anonymously on Que.fm! ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
                   })
                 }
                 style={styles.coralPillBtn}
               >
                 <Text style={styles.coralPillBtnText}>
-                  {lang === "ar" ? "🔗 مشاركة رابطي" : "🔗 Share My Voxa Link"}
+                  {lang === "ar" ? "🔗 مشاركة رابطي" : "🔗 Share My Que.fm Link"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -2281,7 +2281,7 @@ export default function VoxaMobileApp() {
             )}
           </View>
 
-          {/* Custom Profile Accent & Share My Voxa Stats */}
+          {/* Custom Profile Accent & Share My Que.fm Stats */}
           <View style={styles.card}>
             <Text style={styles.pageHeading}>🎨 Profile Accent &amp; Vibe Stats</Text>
             <View style={[styles.rowGap, { flexWrap: "wrap", marginBottom: 12 }]}>
@@ -2332,7 +2332,7 @@ export default function VoxaMobileApp() {
               onPress={() => {
                 triggerHaptic("success");
                 Share.share({
-                  message: `Join me on Voxa.fm & we BOTH get +100 🔥 Flame Coins! ${PUBLIC_WEB_ORIGIN}/signup?ref=${currentUser?.username}`,
+                  message: `Join me on Que.fm & we BOTH get +100 🔥 Flame Coins! ${PUBLIC_WEB_ORIGIN}/signup?ref=${currentUser?.username}`,
                 });
               }}
               style={[styles.primaryFullBtn, { backgroundColor: "#FF5A36", marginBottom: 10 }]}
@@ -2343,12 +2343,12 @@ export default function VoxaMobileApp() {
               onPress={() => {
                 triggerHaptic("success");
                 Share.share({
-                  message: `My Voxa.fm Vibe Stats 🔥\n• ${currentUser?.answered_count || 0} Q&As Answered\n• ${currentUser?.streak_days || 3}d Flame Streak\nAsk me anything: ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
+                  message: `My Que.fm Vibe Stats 🔥\n• ${currentUser?.answered_count || 0} Q&As Answered\n• ${currentUser?.streak_days || 3}d Flame Streak\nAsk me anything: ${PUBLIC_WEB_ORIGIN}/u/${currentUser?.username}`,
                 });
               }}
               style={[styles.primaryFullBtn, { backgroundColor: "#0F172A" }]}
             >
-              <Text style={styles.primaryFullBtnText}>📊 Share My Voxa Stats</Text>
+              <Text style={styles.primaryFullBtnText}>📊 Share My Que.fm Stats</Text>
             </TouchableOpacity>
           </View>
 
@@ -2357,12 +2357,12 @@ export default function VoxaMobileApp() {
             <Text style={styles.pageHeading}>Verified Profile Badge ✓</Text>
             {currentUser?.is_verified ? (
               <Text style={{ color: "#0284C7", fontSize: 13, fontWeight: "800" }}>
-                ✓ Your profile is officially verified on Voxa.fm!
+                ✓ Your profile is officially verified on Que.fm!
               </Text>
             ) : (
               <>
                 <Text style={[styles.anonLabel, { marginBottom: 8 }]}>
-                  Request an official blue checkmark reviewed by the Voxa Admin team.
+                  Request an official blue checkmark reviewed by the Que.fm Admin team.
                 </Text>
                 <TextInput
                   style={styles.textInput}
@@ -2763,7 +2763,7 @@ export default function VoxaMobileApp() {
             style={[styles.modalCard, { alignItems: "center" }]}
           >
             <Text style={styles.pageHeading}>
-              voxa.fm/@{currentUser?.username}
+              que.fm/@{currentUser?.username}
             </Text>
             <Text style={[styles.anonLabel, { marginBottom: 16 }]}>
               Scan to ask @{currentUser?.username} anonymously
@@ -2845,7 +2845,7 @@ export default function VoxaMobileApp() {
               Creators You Follow ({followingList.length})
             </Text>
             <Text style={[styles.anonLabel, { marginBottom: 10 }]}>
-              🔒 Who follows you remains strictly private on Voxa.fm
+              🔒 Who follows you remains strictly private on Que.fm
             </Text>
             {followingList.length === 0 ? (
               <Text style={styles.answerText}>

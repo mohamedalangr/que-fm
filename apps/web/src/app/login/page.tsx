@@ -74,7 +74,7 @@ export default function StandaloneLoginPage() {
               <MessageCircleQuestion className="h-4 w-4" />
             </div>
             <span className="text-lg font-black text-slate-900">
-              voxa<span className="text-[#FF5A36]">.fm</span>
+              que<span className="text-[#FF5A36]">.fm</span>
             </span>
           </Link>
         </div>

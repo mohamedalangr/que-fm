@@ -31,7 +31,7 @@ export default function PoliciesPage() {
       <div className="rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-sm space-y-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-            {isAr ? "سياسات ومعايير منصة Voxa.fm" : "Voxa.fm Policies & Guidelines"}
+            {isAr ? "سياسات ومعايير منصة Que.fm" : "Que.fm Policies & Guidelines"}
           </h1>
           <p className="mt-1 text-xs font-semibold text-slate-500">
             {isAr

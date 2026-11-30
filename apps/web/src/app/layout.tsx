@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Voxa — Ask. Voice. Repeat. Anonymously.",
+  title: "Que.fm — Ask. Voice. Repeat. Anonymously.",
   description:
     "Ask anything anonymously or openly. Reply with text, photos, or a 15-second voice note.",
   manifest: "/manifest.json",
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Voxa",
+    title: "Que.fm",
   },
 };
 

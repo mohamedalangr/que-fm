@@ -126,8 +126,8 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
       ctx.font = "bold 28px sans-serif";
       ctx.fillText(
         card.is_super_ask
-          ? "👑 VIP SUPER ASK • VOXA.FM"
-          : "ASKED ANONYMOUSLY • VOXA.FM",
+          ? "👑 VIP SUPER ASK • QUE.FM"
+          : "ASKED ANONYMOUSLY • QUE.FM",
         150,
         cardTop + 85
       );
@@ -204,7 +204,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
       ctx.fillStyle = palette.accentHex;
       ctx.font = "bold 28px sans-serif";
       ctx.fillText(
-        `Ask me anything → voxa.fm/@${card.author.username}`,
+        `Ask me anything → que.fm/@${card.author.username}`,
         150,
         footerY + 46
       );
@@ -346,7 +346,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
               @{card.author.username}
             </span>
             <span className="font-semibold" style={{ color: palette.accentHex }}>
-              voxa.fm/@{card.author.username}
+              que.fm/@{card.author.username}
             </span>
           </div>
         </div>

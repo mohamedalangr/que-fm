@@ -417,7 +417,7 @@ export default function CtrlAdminPortalPage() {
           </div>
           <div>
             <h1 className="text-lg font-black tracking-tight">
-              voxa<span className="text-[#FF5A36]">.fm</span> • Platform
+              que<span className="text-[#FF5A36]">.fm</span> • Platform
               Controller
             </h1>
             <p className="text-[11px] font-semibold text-slate-400">
@@ -1496,7 +1496,7 @@ export default function CtrlAdminPortalPage() {
                   </p>
                   {inq.email && (
                     <a
-                      href={`mailto:${inq.email}?subject=Re: Voxa.fm Inquiry ${inq.tracking_code}`}
+                      href={`mailto:${inq.email}?subject=Re: Que.fm Inquiry ${inq.tracking_code}`}
                       className="inline-block text-[11px] font-bold text-sky-600 hover:underline"
                     >
                       ✉️ {inq.email}

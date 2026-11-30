@@ -66,11 +66,11 @@ export default function StandaloneLandingPage() {
         <Link href="/" className="flex items-center gap-2.5">
           <img
             src="/voxa-mark.svg"
-            alt="Voxa logo"
+            alt="Que.fm logo"
             className="h-10 w-10 rounded-2xl shadow-md shadow-flame/25"
           />
           <span className="text-2xl font-black tracking-tight text-ink">
-            voxa<span className="text-flame">.fm</span>
+            que<span className="text-flame">.fm</span>
           </span>
         </Link>
 
@@ -129,7 +129,7 @@ export default function StandaloneLandingPage() {
               >
                 <div className="flex flex-1 items-center px-3.5 py-2" dir="ltr">
                   <span className="text-base font-extrabold text-slate-400 select-none">
-                    voxa.fm/@
+                    que.fm/@
                   </span>
                   <input
                     type="text"
@@ -161,7 +161,7 @@ export default function StandaloneLandingPage() {
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                       <span>
-                        voxa.fm/@{availability.username}{" "}
+                        que.fm/@{availability.username}{" "}
                         {lang === "ar" ? "متاح للحجز!" : "is available!"}
                       </span>
                     </>
@@ -212,7 +212,7 @@ export default function StandaloneLandingPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-1 text-xs font-black text-slate-900">
-                    <span>Voxa Creator</span>
+                    <span>Que.fm Creator</span>
                     <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] text-white">
                       ✓
                     </span>
@@ -309,7 +309,7 @@ export default function StandaloneLandingPage() {
       <footer className="border-t border-slate-200/80 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
         <div>
           <span className="font-black text-slate-900">
-            voxa<span className="text-[#FF5A36]">.fm</span>
+            que<span className="text-[#FF5A36]">.fm</span>
           </span>{" "}
           © 2026 • {t.landingBadge}
         </div>

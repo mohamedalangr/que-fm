@@ -1,6 +1,6 @@
 {
-  "name": "Voxa — Ask. Voice. Repeat. Anonymously.",
-  "short_name": "Voxa",
+  "name": "Que.fm — Ask. Voice. Repeat. Anonymously.",
+  "short_name": "Que.fm",
   "description": "Ask anything anonymously or openly. Reply with text, photos, or a 15-second voice note.",
   "start_url": "/wall",
   "display": "standalone",

@@ -30,14 +30,14 @@ export function MobileAppDownloadCard() {
 
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
               {lang === "ar"
-                ? "حمّل تطبيق Voxa.fm على هاتفك الآن"
-                : "Get the Voxa.fm Android App"}
+                ? "حمّل تطبيق Que.fm على هاتفك الآن"
+                : "Get the Que.fm Android App"}
             </h2>
 
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               {lang === "ar"
-                ? "امسح رمز QR بكاميرا هاتفك أو اضغط زر التحميل المباشر لتثبيت أحدث إصدار من تطبيق Voxa.fm مع تسجيل دخول جوجل، الإشعارات، والردود الصوتية."
-                : "Scan the QR code with your phone camera or tap Download to install the latest signed Voxa.fm Android app with Google login, notifications, and 60fps animations."}
+                ? "امسح رمز QR بكاميرا هاتفك أو اضغط زر التحميل المباشر لتثبيت أحدث إصدار من تطبيق Que.fm مع تسجيل دخول جوجل، الإشعارات، والردود الصوتية."
+                : "Scan the QR code with your phone camera or tap Download to install the latest signed Que.fm Android app with Google login, notifications, and 60fps animations."}
             </p>
 
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1">
@@ -67,8 +67,8 @@ export function MobileAppDownloadCard() {
 
             <div className="pt-2 text-[11px] text-slate-400">
               {lang === "ar"
-                ? "التثبيت السريع: 1) حمّل الملف  ←  2) اسمح بالتثبيت من هذا المصدر  ←  3) افتح Voxa.fm"
-                : "Quick install: 1) Download APK → 2) Allow 'Install from this source' → 3) Open Voxa.fm"}
+                ? "التثبيت السريع: 1) حمّل الملف  ←  2) اسمح بالتثبيت من هذا المصدر  ←  3) افتح Que.fm"
+                : "Quick install: 1) Download APK → 2) Allow 'Install from this source' → 3) Open Que.fm"}
             </div>
           </div>
 
@@ -76,7 +76,7 @@ export function MobileAppDownloadCard() {
           <div className="shrink-0 flex flex-col items-center rounded-2xl bg-white p-4 text-slate-900 shadow-lg">
             <img
               src={qrImageUrl}
-              alt="Scan to download latest Voxa.fm Android App"
+              alt="Scan to download latest Que.fm Android App"
               className="h-40 w-40 rounded-xl"
             />
             <span className="mt-2 text-[11px] font-black text-slate-800">

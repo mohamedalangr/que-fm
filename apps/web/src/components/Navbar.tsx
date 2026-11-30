@@ -205,11 +205,11 @@ export function Navbar() {
             <Link href="/" className="flex items-center gap-2">
               <img
                 src="/voxa-mark.svg"
-                alt="Voxa logo"
+                alt="Que.fm logo"
                 className="h-8 w-8 rounded-xl shadow-sm shadow-flame/25"
               />
               <span className="text-xl font-black tracking-tight text-ink">
-                voxa<span className="text-flame">.fm</span>
+                que<span className="text-flame">.fm</span>
               </span>
             </Link>
           </div>
@@ -515,7 +515,7 @@ export function Navbar() {
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <span className="text-lg font-black text-slate-900">
-                  voxa<span className="text-[#FF5A36]">.fm</span>
+                  que<span className="text-[#FF5A36]">.fm</span>
                 </span>
                 <button
                   type="button"

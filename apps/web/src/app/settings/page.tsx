@@ -121,7 +121,7 @@ export default function SettingsPage() {
       setAvatarUrl(me.avatar_url || "");
       setCoverUrl(me.cover_url || "");
       setLocation(me.location || "Cairo • Dubai");
-      setWebsiteUrl(me.website_url || `voxa.fm/@${me.username}`);
+      setWebsiteUrl(me.website_url || `que.fm/@${me.username}`);
       setHashtags(me.hashtags || "#design #music #late_night #voxa");
       setAmaTopic(me.ama_topic || "");
       setMutedWords(me.muted_words || "");
@@ -690,7 +690,7 @@ export default function SettingsPage() {
             className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>Log out of Voxa.fm</span>
+            <span>Log out of Que.fm</span>
           </button>
         </div>
       </section>
@@ -814,7 +814,7 @@ export default function SettingsPage() {
         </section>
       )}
 
-      {/* Custom Profile Accent Color & Share My Voxa Stats */}
+      {/* Custom Profile Accent Color & Share My Que.fm Stats */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -829,13 +829,13 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => {
-                const text = `My Voxa.fm Vibe Stats 🔥\n• ${user.answered_count} Q&As Answered\n• ${user.voice_answers_count} Voice Notes\n• ${user.streak_days}d Flame Streak\nAsk me anything: ${window.location.origin}/u/${user.username}`;
+                const text = `My Que.fm Vibe Stats 🔥\n• ${user.answered_count} Q&As Answered\n• ${user.voice_answers_count} Voice Notes\n• ${user.streak_days}d Flame Streak\nAsk me anything: ${window.location.origin}/u/${user.username}`;
                 navigator.clipboard?.writeText(text).catch(() => {});
-                showToast("Voxa Stats copied — paste on Stories or WhatsApp! 📊");
+                showToast("Que.fm Stats copied — paste on Stories or WhatsApp! 📊");
               }}
               className="rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800 transition"
             >
-              📊 Share My Voxa Stats
+              📊 Share My Que.fm Stats
             </button>
           )}
         </div>

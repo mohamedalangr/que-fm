@@ -12,7 +12,7 @@ _DEVELOPMENT_ADMIN_PASSWORD = "voxa_ctrl_2026"
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "Voxa API"
+    PROJECT_NAME: str = "Que.fm API"
     VERSION: str = "1.0.0"
     ENVIRONMENT: str = "development"
     API_V1_STR: str = "/api/v1"

@@ -108,7 +108,7 @@ export default function StandaloneSignupPage() {
       const res = await voxaApi.register({
         username: cleanUname,
         display_name: displayName.trim() || cleanUname,
-        email: email.trim() || `${cleanUname}@voxa.fm`,
+        email: email.trim() || `${cleanUname}@que.fm`,
         password,
         referred_by: refCode || undefined,
       });
@@ -151,7 +151,7 @@ export default function StandaloneSignupPage() {
               <MessageCircleQuestion className="h-4 w-4" />
             </div>
             <span className="text-lg font-black text-slate-900">
-              voxa<span className="text-[#FF5A36]">.fm</span>
+              que<span className="text-[#FF5A36]">.fm</span>
             </span>
           </Link>
         </div>
@@ -204,7 +204,7 @@ export default function StandaloneSignupPage() {
             {t.yourPersonalLink}
           </div>
           <div className="text-sm font-black text-slate-900" dir="ltr">
-            voxa.fm/<span className="text-[#FF5A36]">@{previewHandle}</span>
+            que.fm/<span className="text-[#FF5A36]">@{previewHandle}</span>
           </div>
           {availability && (
             <div

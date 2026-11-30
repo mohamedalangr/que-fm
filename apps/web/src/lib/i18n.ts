@@ -28,7 +28,7 @@ export const TRANSLATIONS = {
     landingTitleHighlight: "really want to ask",
     landingTitlePart2: "you?",
     landingSubtitle:
-      "Create your personal voxa.fm/@username link in seconds. Share it on Instagram, TikTok, or WhatsApp, and reply with text, photos, or 15-second voice notes.",
+      "Create your personal que.fm/@username link in seconds. Share it on Instagram, TikTok, or WhatsApp, and reply with text, photos, or 15-second voice notes.",
     getStarted: "Get Started",
     alreadyHaveAccount: "Already have an account?",
     loginHere: "Log in here →",
@@ -107,7 +107,7 @@ export const TRANSLATIONS = {
     shareToGetQuestions: "Share your profile to get questions!",
     unclaimedTitle: (u: string) => `@${u} is available!`,
     unclaimedSub: (u: string) =>
-      `Nobody has claimed voxa.fm/@${u} yet. Want to claim this username for yourself right now?`,
+      `Nobody has claimed que.fm/@${u} yet. Want to claim this username for yourself right now?`,
     claimUsernameNow: (u: string) => `Claim @${u} Now →`,
 
     // Settings
@@ -127,7 +127,7 @@ export const TRANSLATIONS = {
     currentPasswordLabel: "Current Password",
     newPasswordLabel: "New Password (6+ chars)",
     updatePasswordBtn: "Update Password",
-    logoutBtn: "Log out of Voxa.fm",
+    logoutBtn: "Log out of Que.fm",
   },
   ar: {
     // Global & Nav
@@ -150,7 +150,7 @@ export const TRANSLATIONS = {
     landingTitleHighlight: "يريد الناس سؤالك",
     landingTitlePart2: "عنه فعلاً؟",
     landingSubtitle:
-      "أنشئ رابطك الشخصي voxa.fm/@username في ثوانٍ. شاركه على إنستغرام أو تيك توك أو واتساب، وأجب بالنص أو الصور أو بملاحظة صوتية مدتها 15 ثانية.",
+      "أنشئ رابطك الشخصي que.fm/@username في ثوانٍ. شاركه على إنستغرام أو تيك توك أو واتساب، وأجب بالنص أو الصور أو بملاحظة صوتية مدتها 15 ثانية.",
     getStarted: "ابدأ الآن",
     alreadyHaveAccount: "لديك حساب بالفعل؟",
     loginHere: "سجّل دخولك من هنا ←",
@@ -228,7 +228,7 @@ export const TRANSLATIONS = {
     shareToGetQuestions: "شارك رابط صفحتك مع أصدقائك لتلقي الأسئلة!",
     unclaimedTitle: (u: string) => `الاسم @${u} متاح للحجز!`,
     unclaimedSub: (u: string) =>
-      `لم يقم أحد بحجز الرابط voxa.fm/@${u} حتى الآن. هل تريد حجز هذا الاسم لنفسك الآن؟`,
+      `لم يقم أحد بحجز الرابط que.fm/@${u} حتى الآن. هل تريد حجز هذا الاسم لنفسك الآن؟`,
     claimUsernameNow: (u: string) => `احجز @${u} الآن ←`,
 
     // Settings
@@ -248,7 +248,7 @@ export const TRANSLATIONS = {
     currentPasswordLabel: "كلمة المرور الحالية",
     newPasswordLabel: "كلمة المرور الجديدة (6+ أحرف)",
     updatePasswordBtn: "تحديث كلمة المرور",
-    logoutBtn: "تسجيل الخروج من Voxa.fm",
+    logoutBtn: "تسجيل الخروج من Que.fm",
   },
 } as const;
 

@@ -7,8 +7,8 @@ import { useVoxaLang } from "@/lib/i18n";
 
 const FAQ_ITEMS = [
   {
-    q: "Is Voxa.fm really anonymous?",
-    qAr: "هل Voxa.fm مجهول الهوية فعلاً؟",
+    q: "Is Que.fm really anonymous?",
+    qAr: "هل Que.fm مجهول الهوية فعلاً؟",
     a: "Yes! When someone sends an anonymous question, their identity is never shown to the creator — while our Smart Vibe Shield still blocks spam bots and abusive messages automatically.",
     aAr: "نعم! عند إرسال سؤال مجهول لا تظهر هوية المرسل لصاحب الحساب، بينما يحمي درع Vibe Shield الذكي صندوق الوارد من البوتات والرسائل المسيئة.",
   },
@@ -120,7 +120,7 @@ export function SupportFaqSection() {
         <div className="flex items-center gap-2 mb-2">
           <HelpCircle className="h-5 w-5 text-[#FF5A36]" />
           <h2 className="text-lg font-black text-slate-900">
-            {lang === "ar" ? "الأسئلة الشائعة عن Voxa.fm" : "Frequently Asked Questions"}
+            {lang === "ar" ? "الأسئلة الشائعة عن Que.fm" : "Frequently Asked Questions"}
           </h2>
         </div>
 

@@ -65,19 +65,19 @@ def send_email_otp(user_id: str, email: str, display_name: str) -> dict[str, Any
 
     msg = EmailMessage()
     sender = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
-    msg["Subject"] = f"Your Voxa verification code: {code}"
-    msg["From"] = f"Voxa <{sender}>"
+    msg["Subject"] = f"Your Que.fm verification code: {code}"
+    msg["From"] = f"Que.fm <{sender}>"
     msg["To"] = email
     msg.set_content(
         f"Hi {display_name},\n\n"
         f"Your 6-digit Voxa email verification code is: {code}\n\n"
         f"This code expires in 10 minutes.\n\n"
-        f"— Voxa Team"
+        f"— Que.fm Team"
     )
     msg.add_alternative(
         f"""
         <div style="font-family:system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
-          <h2 style="margin:0 0 8px;color:#14121F;">voxa<span style="color:#FF5A36;">.fm</span></h2>
+          <h2 style="margin:0 0 8px;color:#14121F;">que<span style="color:#FF5A36;">.fm</span></h2>
           <p style="color:#475569;font-size:14px;">Hi <strong>{display_name}</strong>, use the code below to verify your email address:</p>
           <div style="margin:20px 0;padding:16px;background:#FFF8F3;border:1px solid #FED7AA;border-radius:12px;text-align:center;font-size:28px;font-weight:900;letter-spacing:6px;color:#FF5A36;">
             {code}
