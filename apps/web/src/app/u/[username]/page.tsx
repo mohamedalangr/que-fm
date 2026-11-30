@@ -30,6 +30,7 @@ import {
 import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { playVoxaSfx } from "@/lib/sfx";
+import { resolveProfileMode } from "@/lib/theme";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { QrCodeModal } from "@/components/QrCodeModal";
@@ -399,19 +400,32 @@ export default function PublicProfileAskPage() {
                     {profile.display_name}
                   </h1>
                   {profile.is_verified && <VerifiedBadge size="md" />}
-                  {profile.is_online !== false && (
-                    <span
-                      title="Online now"
-                      className="h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-slate-900"
-                    />
-                  )}
+                  <span
+                    title={profile.is_online !== false ? "Active now" : "Offline"}
+                    className={`h-3 w-3 rounded-full ring-2 ring-slate-900 ${
+                      profile.is_online !== false
+                        ? "bg-emerald-400"
+                        : "bg-slate-500"
+                    }`}
+                  />
                 </div>
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
-                  <span className="inline-flex items-center gap-1 me-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                    Online
+                  <span className="inline-flex items-center gap-1.5 me-1">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        profile.is_online !== false
+                          ? "bg-emerald-400"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                    {profile.is_online !== false ? "Active" : "Offline"}
                   </span>
+                  {resolveProfileMode(profile.mood_emoji) && (
+                    <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                      {resolveProfileMode(profile.mood_emoji)?.label}
+                    </span>
+                  )}
                   <EarnedBadgesRow profile={profile} variant="dark" />
                 </div>
               </div>

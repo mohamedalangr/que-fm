@@ -79,3 +79,27 @@ export function initAccentTheme(userAccent?: string | null): string {
   applyAccentTheme(chosen);
   return chosen;
 }
+
+export interface QueProfileMode {
+  id: string;
+  label: string;
+}
+
+export const QUE_PROFILE_MODES: QueProfileMode[] = [
+  { id: "open", label: "Open to Talk" },
+  { id: "ama", label: "Ask Me Anything" },
+  { id: "music", label: "Listening to Music" },
+  { id: "busy", label: "Busy / Studying" },
+  { id: "night", label: "Late Night" },
+  { id: "chilling", label: "Chilling" },
+];
+
+export function resolveProfileMode(raw?: string | null): QueProfileMode | null {
+  if (!raw) return null;
+  const clean = raw.trim().toLowerCase();
+  return (
+    QUE_PROFILE_MODES.find(
+      (m) => m.id === clean || m.label.toLowerCase() === clean
+    ) || null
+  );
+}

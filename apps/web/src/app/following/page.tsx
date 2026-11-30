@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { getStoredToken, voxaApi } from "@/lib/api";
+import { resolveProfileMode } from "@/lib/theme";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { VerifiedBadge } from "@/components/QueBadges";
@@ -175,14 +176,24 @@ export default function FollowingPage() {
                   href={`/u/${person.username}`}
                   className="flex items-center gap-2.5 min-w-0 flex-1"
                 >
-                  <img
-                    src={
-                      voxaApi.resolveMediaUrl(person.avatar_url) ||
-                      `https://api.dicebear.com/9.x/glass/svg?seed=${person.username}`
-                    }
-                    alt={person.display_name}
-                    className="h-10 w-10 rounded-full border border-slate-200 object-cover shrink-0"
-                  />
+                  <div className="relative shrink-0">
+                    <img
+                      src={
+                        voxaApi.resolveMediaUrl(person.avatar_url) ||
+                        `https://api.dicebear.com/9.x/glass/svg?seed=${person.username}`
+                      }
+                      alt={person.display_name}
+                      className="h-10 w-10 rounded-full border border-slate-200 object-cover"
+                    />
+                    <span
+                      title={person.is_online !== false ? "Active" : "Offline"}
+                      className={`absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-white ${
+                        person.is_online !== false
+                          ? "bg-emerald-500"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                  </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1">
                       <span className="truncate text-sm font-semibold text-slate-900">
@@ -190,8 +201,13 @@ export default function FollowingPage() {
                       </span>
                       {person.is_verified && <VerifiedBadge size="sm" />}
                     </div>
-                    <div className="truncate text-xs text-slate-400">
-                      @{person.username}
+                    <div className="flex items-center gap-1.5 truncate text-xs text-slate-400">
+                      <span>@{person.username}</span>
+                      {resolveProfileMode(person.mood_emoji) && (
+                        <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          {resolveProfileMode(person.mood_emoji)?.label}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </Link>

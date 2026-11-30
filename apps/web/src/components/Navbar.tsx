@@ -42,11 +42,13 @@ import { useVoxaLang } from "@/lib/i18n";
 import { isSfxMuted, playVoxaSfx, toggleSfxMuted } from "@/lib/sfx";
 import {
   QUE_ACCENT_PALETTES,
+  QUE_PROFILE_MODES,
   VoxaTheme,
   applyAccentTheme,
   applyVoxaTheme,
   getVoxaTheme,
   initAccentTheme,
+  resolveProfileMode,
   toggleVoxaTheme,
 } from "@/lib/theme";
 import { AskComposerModal } from "./AskComposerModal";
@@ -86,6 +88,35 @@ export function Navbar() {
       } catch {
         // local theme already applied
       }
+    }
+  };
+
+  const handleToggleOnlineStatus = async () => {
+    if (!currentUser || !getStoredToken()) return;
+    const nextOnline = currentUser.is_online === false;
+    setCurrentUser({ ...currentUser, is_online: nextOnline });
+    playVoxaSfx("pop");
+    try {
+      const updated = await voxaApi.updateProfile({ is_online: nextOnline });
+      window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+      setCurrentUser(updated);
+      window.dispatchEvent(new Event("voxa-auth-change"));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectMode = async (modeId: string) => {
+    if (!currentUser || !getStoredToken()) return;
+    setCurrentUser({ ...currentUser, mood_emoji: modeId });
+    playVoxaSfx("pop");
+    try {
+      const updated = await voxaApi.updateProfile({ mood_emoji: modeId });
+      window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+      setCurrentUser(updated);
+      window.dispatchEvent(new Event("voxa-auth-change"));
+    } catch {
+      // ignore
     }
   };
 
@@ -713,6 +744,66 @@ export function Navbar() {
                     ))}
                   </div>
                 </div>
+
+                {currentUser && (
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            currentUser.is_online !== false
+                              ? "bg-emerald-500"
+                              : "bg-slate-400"
+                          }`}
+                        />
+                        <span className="text-xs font-semibold text-slate-700">
+                          Status:{" "}
+                          {currentUser.is_online !== false ? "Active" : "Offline"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleToggleOnlineStatus}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                          currentUser.is_online !== false
+                            ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+                            : "bg-slate-200 text-slate-600 hover:bg-slate-300"
+                        }`}
+                      >
+                        {currentUser.is_online !== false
+                          ? "Set Offline"
+                          : "Set Active"}
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Profile Mode
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {QUE_PROFILE_MODES.map((m) => {
+                          const isCurrent =
+                            resolveProfileMode(currentUser.mood_emoji)?.id ===
+                            m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => handleSelectMode(m.id)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                                isCurrent
+                                  ? "bg-slate-900 text-white"
+                                  : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
