@@ -64,6 +64,7 @@ _EDITABLE_PROFILE_FIELDS = {
     "vibe_filter_level",
     "active_prompt_deck",
     "theme_preference",
+    "accent_color",
     "ama_topic",
     "muted_words",
     "notification_prefs",
@@ -90,6 +91,7 @@ class FirebaseUser:
     vibe_filter_level: str = "balanced"
     active_prompt_deck: str = "general"
     theme_preference: str = "midnight"
+    accent_color: Optional[str] = None
     coins_balance: int = 150
     streak_days: int = 3
     ama_topic: Optional[str] = None
@@ -149,6 +151,7 @@ def _decode_user(user_id: str, record: Any) -> Optional[FirebaseUser]:
             vibe_filter_level=str(record.get("vibe_filter_level", "balanced")),
             active_prompt_deck=str(record.get("active_prompt_deck", "general")),
             theme_preference=str(record.get("theme_preference", "midnight")),
+            accent_color=record.get("accent_color"),
             coins_balance=int(record.get("coins_balance", 150)),
             streak_days=int(record.get("streak_days", 3)),
             ama_topic=record.get("ama_topic"),
@@ -196,7 +199,7 @@ def _user_record(
         "active_prompt_deck": active_prompt_deck,
         "vibe_filter_level": vibe_filter_level,
         "avatar_url": f"https://api.dicebear.com/9.x/glass/svg?seed={username}",
-        "website_url": f"voxa.fm/@{username}",
+        "website_url": f"que.fm/@{username}",
         "created_at": now,
         "answered_count": 0,
         "total_likes_count": 0,

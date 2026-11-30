@@ -54,6 +54,7 @@ class UserUpdateProfileRequest(BaseModel):
     vibe_filter_level: Optional[VibeFilterLevel] = None
     active_prompt_deck: Optional[str] = None
     theme_preference: Optional[CardTheme] = None
+    accent_color: Optional[str] = Field(default=None, max_length=24)
     ama_topic: Optional[str] = Field(default=None, max_length=120)
     muted_words: Optional[str] = Field(default=None, max_length=500)
     notification_prefs: Optional[dict[str, bool]] = None
@@ -107,10 +108,11 @@ class UserPublicProfile(BaseModel):
     bio: Optional[str] = None
     avatar_url: Optional[str] = None
     cover_url: Optional[str] = None
+    accent_color: Optional[str] = None
     mood_emoji: str = "😂"
     location: Optional[str] = "Cairo • Dubai"
-    website_url: Optional[str] = "voxa.fm"
-    hashtags: Optional[str] = "#design #music #late_night #voxa"
+    website_url: Optional[str] = "que.fm"
+    hashtags: Optional[str] = "#design #music #late_night #quefm"
     is_online: bool = True
     allow_anonymous: bool
     vibe_filter_level: VibeFilterLevel
