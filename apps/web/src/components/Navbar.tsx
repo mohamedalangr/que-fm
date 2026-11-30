@@ -338,22 +338,128 @@ export function Navbar() {
               </span>
             </Link>
 
-            {/* Live Activity / Notifications Lightning Bolt (Image 2 & 4) */}
-            <button
-              type="button"
-              onClick={() => setNotifOpen(!notifOpen)}
-              title="Notifications & Alerts"
-              className={`relative rounded-full p-2 transition ${
-                notifOpen
-                  ? "bg-orange-50 text-[#FF5A36]"
-                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              <Zap className="h-4 w-4" />
-              {currentUser && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FF3B5C]" />
+            {/* Anchored Notifications Bell & Popover */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen(!notifOpen)}
+                title="Notifications & Alerts"
+                aria-label="Notifications"
+                className={`relative rounded-full p-2 transition ${
+                  notifOpen
+                    ? "bg-orange-50 text-flame"
+                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <Bell className="h-4 w-4" />
+                {currentUser && notifications.length > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF3B5C] px-1 text-[9px] font-black text-white ring-2 ring-white">
+                    {notifications.length > 9 ? "9+" : notifications.length}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setNotifOpen(false)}
+                  />
+                  <div className="absolute end-0 mt-2.5 z-40 w-80 sm:w-96 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl animate-voxa-pop">
+                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Bell className="h-4 w-4 text-flame" />
+                        <h3 className="text-xs font-black text-slate-900">
+                          Notifications &amp; Activity
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        aria-label="Close notifications"
+                        className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {!currentUser ? (
+                      <div className="p-6 text-center space-y-3">
+                        <p className="text-xs text-slate-500">
+                          Log in or create an account to see your questions, likes, and replies.
+                        </p>
+                        <Link
+                          href="/login"
+                          onClick={() => setNotifOpen(false)}
+                          className="inline-block rounded-full bg-flame px-5 py-2 text-xs font-extrabold text-white"
+                        >
+                          Log in / Sign up
+                        </Link>
+                      </div>
+                    ) : notifications.length === 0 ? (
+                      <div className="p-7 text-center space-y-1">
+                        <div className="text-xl">✨</div>
+                        <p className="text-xs font-bold text-slate-700">
+                          You&apos;re all caught up!
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          New questions, likes, and replies will appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 px-2 py-1.5">
+                        {notifications.map((n) => (
+                          <Link
+                            key={n.id}
+                            href={n.link}
+                            onClick={() => setNotifOpen(false)}
+                            className="flex items-start gap-3 rounded-2xl px-2.5 py-2.5 hover:bg-slate-50 transition"
+                          >
+                            <div
+                              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                                n.kind === "like"
+                                  ? "bg-rose-50 text-[#FF3B5C]"
+                                  : n.kind === "comment"
+                                  ? "bg-sky-50 text-sky-500"
+                                  : "bg-orange-50 text-flame"
+                              }`}
+                            >
+                              {n.kind === "like" ? (
+                                <Heart className="h-4 w-4 fill-current" />
+                              ) : n.kind === "comment" ? (
+                                <MessageCircle className="h-4 w-4" />
+                              ) : (
+                                <Inbox className="h-4 w-4" />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-slate-900">
+                                {n.title}
+                              </p>
+                              <p className="truncate text-[11px] text-slate-500">
+                                {n.subtitle}
+                              </p>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+
+                    {currentUser && (
+                      <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-center">
+                        <Link
+                          href="/inbox"
+                          onClick={() => setNotifOpen(false)}
+                          className="text-xs font-extrabold text-flame hover:underline"
+                        >
+                          Open Full Inbox →
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </>
               )}
-            </button>
+            </div>
 
             <Link
               href="/settings"
