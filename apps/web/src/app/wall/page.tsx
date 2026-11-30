@@ -10,6 +10,7 @@ import {
   getStoredAccentTheme,
 } from "@/lib/theme";
 import { WallView } from "@/components/WallView";
+import { WeeklyRecapModal } from "@/components/WeeklyRecapModal";
 
 const WELCOME_DISMISSED_KEY = "que_welcome_card_dismissed";
 
@@ -18,6 +19,7 @@ export default function DedicatedWallPage() {
   const [dismissed, setDismissed] = useState(true);
   const [copied, setCopied] = useState(false);
   const [accent, setAccent] = useState("#FF5A36");
+  const [recapOpen, setRecapOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -91,24 +93,34 @@ export default function DedicatedWallPage() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              style={{ backgroundColor: "var(--que-accent, #FF5A36)" }}
-              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 transition"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5" />
-                  <span>Copied que.fm/@{user.username}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Copy my link</span>
-                </>
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                style={{ backgroundColor: "var(--que-accent, #FF5A36)" }}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 transition"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Copied que.fm/@{user.username}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Copy my link</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setRecapOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+              >
+                <span>My Recap Card</span>
+              </button>
+            </div>
 
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] font-medium text-slate-500 me-1">
@@ -134,6 +146,12 @@ export default function DedicatedWallPage() {
       )}
 
       <WallView />
+
+      <WeeklyRecapModal
+        isOpen={recapOpen}
+        onClose={() => setRecapOpen(false)}
+        user={user}
+      />
     </div>
   );
 }
