@@ -10,12 +10,14 @@ import {
   Users,
 } from "lucide-react";
 import { getStoredToken, voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 import { resolveProfileMode } from "@/lib/theme";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { VerifiedBadge } from "@/components/QueBadges";
 
 export default function FollowingPage() {
+  const { lang } = useVoxaLang();
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [following, setFollowing] = useState<UserPublicProfile[]>([]);
   const [feed, setFeed] = useState<QACardItem[]>([]);
@@ -110,13 +112,15 @@ export default function FollowingPage() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-slate-900">
-                Following{" "}
+                {lang === "ar" ? "المتابَعون" : "Following"}{" "}
                 <span className="text-sm font-semibold text-slate-400">
                   ({following.length})
                 </span>
               </h1>
               <p className="text-xs text-slate-500">
-                Quickly ask, visit, or unfollow people you follow
+                {lang === "ar"
+                  ? "اسأل أو زُر أو ألغِ متابعة الأشخاص بسهولة"
+                  : "Quickly ask, visit, or unfollow people you follow"}
               </p>
             </div>
           </div>
@@ -205,7 +209,9 @@ export default function FollowingPage() {
                       <span>@{person.username}</span>
                       {resolveProfileMode(person.mood_emoji) && (
                         <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                          {resolveProfileMode(person.mood_emoji)?.label}
+                          {lang === "ar"
+                            ? resolveProfileMode(person.mood_emoji)?.labelAr
+                            : resolveProfileMode(person.mood_emoji)?.label}
                         </span>
                       )}
                     </div>
@@ -219,7 +225,7 @@ export default function FollowingPage() {
                     className="inline-flex items-center gap-1 rounded-lg bg-[#FF5A36] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#e94d2b] transition"
                   >
                     <MessageCircleQuestion className="h-3.5 w-3.5" />
-                    <span>Ask</span>
+                    <span>{lang === "ar" ? "اسأل" : "Ask"}</span>
                   </Link>
                   <button
                     type="button"
@@ -241,13 +247,13 @@ export default function FollowingPage() {
       <section className="space-y-4">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-sm font-bold text-slate-900">
-            Latest from Following
+            {lang === "ar" ? "أحدث إجابات المتابَعين" : "Latest from Following"}
           </h2>
           <Link
             href="/wall"
             className="text-xs font-semibold text-slate-500 hover:text-[#FF5A36] transition"
           >
-            View Everyone on Wall →
+            {lang === "ar" ? "تصفح الحائط العام ←" : "View Everyone on Wall →"}
           </Link>
         </div>
 

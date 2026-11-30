@@ -386,7 +386,9 @@ export function Navbar() {
               }`}
             >
               <Users className="h-4 w-4" />
-              <span className="hidden md:inline">Following</span>
+              <span className="hidden md:inline">
+                {lang === "ar" ? "المتابَعون" : "Following"}
+              </span>
             </Link>
 
             <Link
@@ -478,10 +480,12 @@ export function Navbar() {
                     ) : notifications.length === 0 ? (
                       <div className="p-7 text-center space-y-1">
                         <p className="text-xs font-semibold text-slate-700">
-                          No notifications yet
+                          {lang === "ar" ? "لا توجد إشعارات بعد" : "No notifications yet"}
                         </p>
                         <p className="text-[11px] text-slate-400">
-                          New questions, likes, and replies will appear here.
+                          {lang === "ar"
+                            ? "ستظهر الأسئلة الجديدة والتفاعلات والردود هنا."
+                            : "New questions, likes, and replies will appear here."}
                         </p>
                       </div>
                     ) : (
@@ -725,11 +729,11 @@ export function Navbar() {
               {/* Clean Preferences Strip (Language, Dark Mode, Sound FX, App Color) */}
               <div className="pt-4 border-t border-slate-100 space-y-3">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Preferences
+                  {lang === "ar" ? "التفضيلات" : "Preferences"}
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
                   <span className="text-xs font-semibold text-slate-700">
-                    App Color
+                    {lang === "ar" ? "لون التطبيق" : "App Color"}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {QUE_ACCENT_PALETTES.map((p) => (
@@ -762,8 +766,14 @@ export function Navbar() {
                           }`}
                         />
                         <span className="text-xs font-semibold text-slate-700">
-                          Status:{" "}
-                          {currentUser.is_online !== false ? "Active" : "Offline"}
+                          {lang === "ar" ? "الحالة: " : "Status: "}
+                          {currentUser.is_online !== false
+                            ? lang === "ar"
+                              ? "نشط"
+                              : "Active"
+                            : lang === "ar"
+                            ? "غير متصل"
+                            : "Offline"}
                         </span>
                       </div>
                       <button
@@ -776,14 +786,18 @@ export function Navbar() {
                         }`}
                       >
                         {currentUser.is_online !== false
-                          ? "Set Offline"
+                          ? lang === "ar"
+                            ? "تحويل لغير متصل"
+                            : "Set Offline"
+                          : lang === "ar"
+                          ? "تحويل لنشط"
                           : "Set Active"}
                       </button>
                     </div>
 
                     <div className="space-y-1.5">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        Profile Mode
+                        {lang === "ar" ? "وضع الملف الشخصي" : "Profile Mode"}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {QUE_PROFILE_MODES.map((m) => {
@@ -801,7 +815,7 @@ export function Navbar() {
                                   : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"
                               }`}
                             >
-                              {m.label}
+                              {lang === "ar" ? m.labelAr : m.label}
                             </button>
                           );
                         })}

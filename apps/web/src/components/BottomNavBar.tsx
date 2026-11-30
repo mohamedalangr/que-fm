@@ -11,7 +11,7 @@ import { AskComposerModal } from "./AskComposerModal";
 
 export function BottomNavBar() {
   const pathname = usePathname();
-  const { t } = useVoxaLang();
+  const { lang, t } = useVoxaLang();
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [askModalOpen, setAskModalOpen] = useState(false);
@@ -158,7 +158,7 @@ export function BottomNavBar() {
             }`}
           >
             <Users className="h-5 w-5" />
-            <span>Following</span>
+            <span>{lang === "ar" ? "المتابَعون" : "Following"}</span>
             {pathname?.startsWith("/following") && (
               <span className="h-1 w-4 rounded-full bg-[#FF5A36]" />
             )}

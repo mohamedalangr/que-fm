@@ -42,7 +42,7 @@ import { EarnedBadgesRow, VerifiedBadge } from "@/components/QueBadges";
 export default function PublicProfileAskPage() {
   const params = useParams<{ username: string }>();
   const rawUsername = (params?.username || "layla").replace(/^@/, "");
-  const { t } = useVoxaLang();
+  const { lang, t } = useVoxaLang();
 
   const [profile, setProfile] = useState<UserPublicProfile | null>(null);
   const [answers, setAnswers] = useState<QACardItem[]>([]);
@@ -419,11 +419,19 @@ export default function PublicProfileAskPage() {
                           : "bg-slate-400"
                       }`}
                     />
-                    {profile.is_online !== false ? "Active" : "Offline"}
+                    {profile.is_online !== false
+                      ? lang === "ar"
+                        ? "نشط"
+                        : "Active"
+                      : lang === "ar"
+                      ? "غير متصل"
+                      : "Offline"}
                   </span>
                   {resolveProfileMode(profile.mood_emoji) && (
                     <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                      {resolveProfileMode(profile.mood_emoji)?.label}
+                      {lang === "ar"
+                        ? resolveProfileMode(profile.mood_emoji)?.labelAr
+                        : resolveProfileMode(profile.mood_emoji)?.label}
                     </span>
                   )}
                   <EarnedBadgesRow profile={profile} variant="dark" />
@@ -508,7 +516,11 @@ export default function PublicProfileAskPage() {
                 </span>
                 <span className="truncate text-sm font-semibold tracking-tight text-white">
                   {isOwnProfile
-                    ? "Ask Yourself"
+                    ? lang === "ar"
+                      ? "اسأل نفسك"
+                      : "Ask Yourself"
+                    : lang === "ar"
+                    ? `اسأل ${profile.display_name}`
                     : `Ask ${profile.display_name}`}
                 </span>
               </div>
@@ -519,7 +531,7 @@ export default function PublicProfileAskPage() {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 active:scale-95 transition"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[#FF5A36]" />
-                <span>Random idea</span>
+                <span>{lang === "ar" ? "فكرة عشوائية" : "Random idea"}</span>
               </button>
             </div>
 
@@ -566,7 +578,11 @@ export default function PublicProfileAskPage() {
                     )}
                     <span>
                       {isAnonymous
-                        ? "Asking Anonymously"
+                        ? lang === "ar"
+                          ? "سؤال مجهول"
+                          : "Asking Anonymously"
+                        : lang === "ar"
+                        ? `علني باسم @${currentUser?.username || "guest"}`
                         : `Public as @${currentUser?.username || "guest"}`}
                     </span>
                   </button>
@@ -595,11 +611,18 @@ export default function PublicProfileAskPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                {[
-                  "Unpopular opinion?",
-                  "Song on repeat right now?",
-                  "Best advice you've ever received?",
-                ].map((chip) => (
+                {(lang === "ar"
+                  ? [
+                      "رأي غير شائع تؤمن به؟",
+                      "أغنية تسمعها كثيراً الآن؟",
+                      "أفضل نصيحة سمعتها في حياتك؟",
+                    ]
+                  : [
+                      "Unpopular opinion?",
+                      "Song on repeat right now?",
+                      "Best advice you've ever received?",
+                    ]
+                ).map((chip) => (
                   <button
                     key={chip}
                     type="button"

@@ -92,15 +92,16 @@ export function initAccentTheme(userAccent?: string | null): string {
 export interface QueProfileMode {
   id: string;
   label: string;
+  labelAr: string;
 }
 
 export const QUE_PROFILE_MODES: QueProfileMode[] = [
-  { id: "open", label: "Open to Talk" },
-  { id: "ama", label: "Ask Me Anything" },
-  { id: "music", label: "Listening to Music" },
-  { id: "busy", label: "Busy / Studying" },
-  { id: "night", label: "Late Night" },
-  { id: "chilling", label: "Chilling" },
+  { id: "open", label: "Open to Talk", labelAr: "متاح للدردشة" },
+  { id: "ama", label: "Ask Me Anything", labelAr: "اسألني أي شيء" },
+  { id: "music", label: "Listening to Music", labelAr: "أستمع للموسيقى" },
+  { id: "busy", label: "Busy / Studying", labelAr: "مشغول / أذاكر" },
+  { id: "night", label: "Late Night", labelAr: "سهران" },
+  { id: "chilling", label: "Chilling", labelAr: "مسترخي" },
 ];
 
 export function resolveProfileMode(raw?: string | null): QueProfileMode | null {
@@ -108,7 +109,10 @@ export function resolveProfileMode(raw?: string | null): QueProfileMode | null {
   const clean = raw.trim().toLowerCase();
   return (
     QUE_PROFILE_MODES.find(
-      (m) => m.id === clean || m.label.toLowerCase() === clean
+      (m) =>
+        m.id === clean ||
+        m.label.toLowerCase() === clean ||
+        m.labelAr === raw.trim()
     ) || null
   );
 }

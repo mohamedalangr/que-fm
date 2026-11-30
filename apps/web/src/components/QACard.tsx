@@ -39,7 +39,7 @@ export function QACard({
   onPinChange,
   onTopicSelect,
 }: QACardProps) {
-  const { t } = useVoxaLang();
+  const { lang, t } = useVoxaLang();
   const [likes, setLikes] = useState(item.likes_count);
   const [hasLiked, setHasLiked] = useState(false);
   const [isPinned, setIsPinned] = useState<boolean>(Boolean(item.is_pinned));
@@ -342,7 +342,7 @@ export function QACard({
                   href={`/u/${item.question_sender.username}`}
                   className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-orange-50 hover:text-[#FF5A36] transition"
                 >
-                  Ask back →
+                  {lang === "ar" ? "اسأله أيضاً ←" : "Ask back →"}
                 </Link>
               )}
               {item.is_super_ask && (
@@ -640,7 +640,9 @@ export function QACard({
             className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-[#FF5A36] transition"
           >
             <Repeat2 className="h-4 w-4" />
-            <span className="hidden sm:inline">Quote</span>
+            <span className="hidden sm:inline">
+              {lang === "ar" ? "اقتباس" : "Quote"}
+            </span>
           </button>
 
           {onOpenStoryModal && (
@@ -769,7 +771,7 @@ export function QACard({
                       onClick={() => handleApproveComment(c.id)}
                       className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-200 transition"
                     >
-                      Pending · Approve
+                      {lang === "ar" ? "معلّق · موافقة" : "Pending · Approve"}
                     </button>
                   )}
                 </div>
@@ -790,7 +792,9 @@ export function QACard({
 
           {pendingCommentNotice && (
             <p className="text-[11px] font-medium text-slate-500 px-1">
-              Sent — it will appear in this thread once @{item.author.username} replies or approves it.
+              {lang === "ar"
+                ? `تم الإرسال — سيظهر في المحادثة بمجرد رد أو موافقة @${item.author.username}.`
+                : `Sent — it will appear in this thread once @${item.author.username} replies or approves it.`}
             </p>
           )}
 
