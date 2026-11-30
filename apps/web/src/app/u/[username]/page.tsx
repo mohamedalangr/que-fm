@@ -507,8 +507,7 @@ export default function PublicProfileAskPage() {
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
                   style={{
-                    backgroundColor:
-                      profile.accent_color || "var(--que-accent, #FF5A36)",
+                    backgroundColor: "var(--que-accent, #FF5A36)",
                   }}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white"
                 >
@@ -551,8 +550,7 @@ export default function PublicProfileAskPage() {
                   disabled={sending || questionText.trim().length < 2}
                   aria-label="Send question"
                   style={{
-                    backgroundColor:
-                      profile.accent_color || "var(--que-accent, #FF5A36)",
+                    backgroundColor: "var(--que-accent, #FF5A36)",
                   }}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white hover:opacity-90 active:scale-95 disabled:opacity-40 transition"
                 >

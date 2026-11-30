@@ -396,6 +396,7 @@ def update_admin_user_fields(
     if reference.get() is None:
         raise KeyError("User not found.")
     reference.update(fields)
+    _invalidate_users_cache()
     user = get_user_by_id(user_id)
     if user is None:
         raise RuntimeError("Updated Firebase user could not be read.")
@@ -409,6 +410,7 @@ def update_user(user_id: str, fields: dict[str, Any]) -> FirebaseUser:
     if reference.get() is None:
         raise KeyError("User not found.")
     reference.update(fields)
+    _invalidate_users_cache()
     user = get_user_by_id(user_id)
     if user is None:
         raise RuntimeError("Updated Firebase user could not be read.")
@@ -420,6 +422,7 @@ def update_password_hash(user_id: str, password_hash: str) -> FirebaseUser:
     if reference.get() is None:
         raise KeyError("User not found.")
     reference.update({"password_hash": password_hash})
+    _invalidate_users_cache()
     user = get_user_by_id(user_id)
     if user is None:
         raise RuntimeError("Password-updated Firebase user could not be read.")
