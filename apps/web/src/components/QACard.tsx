@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { VoiceWaveformPlayer } from "./VoiceWaveformPlayer";
 import { IncognitoAvatar } from "./IncognitoAvatar";
+import { VerifiedBadge } from "./QueBadges";
 import { UserAvatar } from "./UserAvatar";
 import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
@@ -802,11 +803,7 @@ export function QACard({
                             <span className="truncate text-xs font-semibold text-slate-900">
                               {r.display_name}
                             </span>
-                            {r.is_verified && (
-                              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] font-bold text-white">
-                                ✓
-                              </span>
-                            )}
+                            {r.is_verified && <VerifiedBadge size="sm" />}
                           </div>
                           <div className="text-[11px] text-slate-400">
                             @{r.username}

@@ -12,6 +12,7 @@ import {
 import { getStoredToken, voxaApi } from "@/lib/api";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
+import { VerifiedBadge } from "@/components/QueBadges";
 
 export default function FollowingPage() {
   const [isSignedIn, setIsSignedIn] = useState(false);
@@ -187,11 +188,7 @@ export default function FollowingPage() {
                       <span className="truncate text-sm font-semibold text-slate-900">
                         {person.display_name}
                       </span>
-                      {person.is_verified && (
-                        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-sky-500 text-[10px] font-bold text-white">
-                          ✓
-                        </span>
-                      )}
+                      {person.is_verified && <VerifiedBadge size="sm" />}
                     </div>
                     <div className="truncate text-xs text-slate-400">
                       @{person.username}

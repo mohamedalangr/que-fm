@@ -36,6 +36,7 @@ import { QrCodeModal } from "@/components/QrCodeModal";
 import { CreatorInsightsModal } from "@/components/CreatorInsightsModal";
 import { ProfileMediaModal } from "@/components/ProfileMediaModal";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
+import { EarnedBadgesRow, VerifiedBadge } from "@/components/QueBadges";
 
 export default function PublicProfileAskPage() {
   const params = useParams<{ username: string }>();
@@ -397,14 +398,7 @@ export default function PublicProfileAskPage() {
                   <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                     {profile.display_name}
                   </h1>
-                  {profile.is_verified && (
-                    <span
-                      title="Verified Creator"
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-500 text-[11px] font-black text-white shadow-sm ring-2 ring-white/20"
-                    >
-                      ✓
-                    </span>
-                  )}
+                  {profile.is_verified && <VerifiedBadge size="md" />}
                   {profile.is_online !== false && (
                     <span
                       title="Online now"
@@ -413,20 +407,12 @@ export default function PublicProfileAskPage() {
                   )}
                 </div>
 
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
-                  <span className="inline-flex items-center gap-1">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
+                  <span className="inline-flex items-center gap-1 me-1">
                     <span className="h-2 w-2 rounded-full bg-emerald-400" />
                     Online
                   </span>
-                  {/* Feature 4: Collectible Profile Achievement Badges */}
-                  {(profile.badges || []).slice(0, 3).map((b, bi) => (
-                    <span
-                      key={bi}
-                      className="rounded-full bg-white/15 border border-white/20 px-2 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-xs"
-                    >
-                      {b}
-                    </span>
-                  ))}
+                  <EarnedBadgesRow profile={profile} variant="dark" />
                 </div>
               </div>
             </div>
