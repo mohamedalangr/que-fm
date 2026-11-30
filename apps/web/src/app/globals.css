@@ -138,35 +138,104 @@ html.voxa-dark textarea::placeholder {
   line-height: 1.7;
 }
 
-/* Midnight Late-Night Dark Mode Overrides (☀️ ↔ 🌙) */
+/* Midnight Ink Dark Mode Overrides (☀️ ↔ 🌙) — Complete Cohesive Palette */
 html.voxa-dark {
   color-scheme: dark;
 }
 
-html.voxa-dark body {
-  background-color: #0b0f19 !important;
+html.voxa-dark body,
+html.voxa-dark .bg-cream {
+  background-color: #14121f !important;
   color: #f8fafc !important;
 }
 
 html.voxa-dark header,
 html.voxa-dark .bg-white,
-html.voxa-dark .bg-white\/95 {
-  background-color: #111827 !important;
+html.voxa-dark .bg-white\/95,
+html.voxa-dark .bg-white\/80,
+html.voxa-dark .hover\:bg-white:hover {
+  background-color: #1c192b !important;
   color: #f8fafc !important;
 }
 
 html.voxa-dark .bg-slate-50,
 html.voxa-dark .bg-slate-50\/70,
-html.voxa-dark .bg-slate-100 {
-  background-color: #1e293b !important;
+html.voxa-dark .bg-slate-50\/80,
+html.voxa-dark .bg-slate-100,
+html.voxa-dark .hover\:bg-slate-50:hover,
+html.voxa-dark .hover\:bg-slate-100:hover,
+html.voxa-dark .hover\:bg-slate-200:hover {
+  background-color: #262238 !important;
+}
+
+/* Deep Translucent Tints for Pastel Cards & Gradients in Dark Mode */
+html.voxa-dark .bg-orange-50,
+html.voxa-dark .bg-orange-50\/90,
+html.voxa-dark .bg-orange-100,
+html.voxa-dark .from-orange-50 {
+  background-color: rgba(255, 90, 54, 0.14) !important;
+  --tw-gradient-from: rgba(255, 90, 54, 0.16) var(--tw-gradient-from-position) !important;
+}
+
+html.voxa-dark .via-white {
+  --tw-gradient-via: #1c192b var(--tw-gradient-via-position) !important;
+}
+
+html.voxa-dark .bg-rose-50,
+html.voxa-dark .bg-rose-100,
+html.voxa-dark .to-rose-50 {
+  background-color: rgba(255, 46, 99, 0.14) !important;
+  --tw-gradient-to: rgba(255, 46, 99, 0.14) var(--tw-gradient-to-position) !important;
+}
+
+html.voxa-dark .bg-amber-50,
+html.voxa-dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html.voxa-dark .bg-emerald-50,
+html.voxa-dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html.voxa-dark .bg-sky-50,
+html.voxa-dark .bg-sky-50\/70,
+html.voxa-dark .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.16) !important;
 }
 
 html.voxa-dark .border-slate-200,
 html.voxa-dark .border-slate-200\/80,
-html.voxa-dark .border-slate-100 {
-  border-color: #273248 !important;
+html.voxa-dark .border-slate-100,
+html.voxa-dark .border-slate-300,
+html.voxa-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #312c47 !important;
 }
 
+html.voxa-dark .border-orange-200,
+html.voxa-dark .border-orange-200\/80 {
+  border-color: rgba(255, 90, 54, 0.35) !important;
+}
+
+html.voxa-dark .border-amber-200,
+html.voxa-dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+html.voxa-dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.voxa-dark .border-sky-200,
+html.voxa-dark .border-sky-100 {
+  border-color: rgba(14, 165, 233, 0.35) !important;
+}
+
+html.voxa-dark .border-rose-200 {
+  border-color: rgba(255, 46, 99, 0.35) !important;
+}
+
+html.voxa-dark .text-ink,
 html.voxa-dark .text-slate-900,
 html.voxa-dark .text-slate-800 {
   color: #f8fafc !important;
@@ -182,12 +251,39 @@ html.voxa-dark .text-slate-400 {
   color: #94a3b8 !important;
 }
 
+html.voxa-dark .text-amber-800,
+html.voxa-dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+html.voxa-dark .text-emerald-800,
+html.voxa-dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.voxa-dark .text-sky-800,
+html.voxa-dark .text-sky-700 {
+  color: #7dd3fc !important;
+}
+
+html.voxa-dark .text-rose-700,
+html.voxa-dark .text-rose-600 {
+  color: #fda4af !important;
+}
+
 html.voxa-dark input,
 html.voxa-dark textarea,
 html.voxa-dark select {
-  background-color: #0f172a !important;
+  background-color: #14121f !important;
   color: #f8fafc !important;
-  border-color: #334155 !important;
+  border-color: #312c47 !important;
+}
+
+html.voxa-dark ::-webkit-scrollbar-track {
+  background: #14121f;
+}
+html.voxa-dark ::-webkit-scrollbar-thumb {
+  background: #312c47;
 }
 .voxa-btn-spring:active {
   transform: scale(0.96);
