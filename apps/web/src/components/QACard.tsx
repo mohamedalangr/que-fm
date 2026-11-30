@@ -285,6 +285,14 @@ export function QACard({
                   ? "Anonymous"
                   : `@${item.question_sender?.username}`}
               </span>
+              {!item.question_is_anonymous && item.question_sender?.username && (
+                <Link
+                  href={`/u/${item.question_sender.username}`}
+                  className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-orange-50 hover:text-[#FF5A36] transition"
+                >
+                  Ask back →
+                </Link>
+              )}
               {item.is_super_ask && (
                 <span className="rounded-full bg-gradient-to-r from-amber-400 to-[#FF5A36] px-2 py-0.5 text-[10px] font-black text-white shadow-2xs">
                   👑 VIP Super Ask

@@ -593,6 +593,23 @@ export default function PublicProfileAskPage() {
                   {300 - questionText.length} chars left
                 </span>
               </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {[
+                  "Unpopular opinion?",
+                  "Song on repeat right now?",
+                  "Best advice you've ever received?",
+                ].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => setQuestionText(chip)}
+                    className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-white/25 hover:bg-white/10 hover:text-white transition"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
             </form>
 
             {sentReceipt && (

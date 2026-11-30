@@ -27,6 +27,7 @@ export function VoiceWaveformPlayer({
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("normal");
+  const [speed, setSpeed] = useState<1 | 1.5>(1);
 
   const resolvedUrl = voxaApi.resolveMediaUrl(audioUrl) || "";
   const barPeaks = peaks && peaks.length >= 12 ? peaks : DEFAULT_PEAKS;
@@ -57,7 +58,7 @@ export function VoiceWaveformPlayer({
     };
   }, [totalSec]);
 
-  const applyPitchMode = (mode: VoiceMode) => {
+  const applyPitchMode = (mode: VoiceMode, nextSpeed: 1 | 1.5 = speed) => {
     setVoiceMode(mode);
     const audio = audioRef.current as
       | (HTMLAudioElement & {
@@ -68,18 +69,24 @@ export function VoiceWaveformPlayer({
       | null;
     if (!audio) return;
 
-    // Disable pitch preservation so changing playbackRate shifts voice pitch (Deep Incognito vs Chipmunk)
-    audio.preservesPitch = false;
-    audio.mozPreservesPitch = false;
-    audio.webkitPreservesPitch = false;
+    const keepPitch = mode === "normal";
+    audio.preservesPitch = keepPitch;
+    audio.mozPreservesPitch = keepPitch;
+    audio.webkitPreservesPitch = keepPitch;
 
     if (mode === "deep") {
       audio.playbackRate = 0.78;
     } else if (mode === "chipmunk") {
       audio.playbackRate = 1.32;
     } else {
-      audio.playbackRate = 1.0;
+      audio.playbackRate = nextSpeed;
     }
+  };
+
+  const toggleSpeed = () => {
+    const next: 1 | 1.5 = speed === 1 ? 1.5 : 1;
+    setSpeed(next);
+    applyPitchMode("normal", next);
   };
 
   const togglePlay = () => {
@@ -161,6 +168,15 @@ export function VoiceWaveformPlayer({
           : voiceMode === "deep"
           ? "🕵️ Deep FX"
           : "🐿️ High FX"}
+      </button>
+
+      <button
+        type="button"
+        onClick={toggleSpeed}
+        title="Toggle playback speed"
+        className="rounded-full border border-orange-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] shrink-0 transition"
+      >
+        {speed}×
       </button>
 
       <span className="text-xs font-mono font-bold text-[#FF5A36] shrink-0">
