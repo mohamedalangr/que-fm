@@ -77,6 +77,7 @@ export function QACard({
   const [replyText, setReplyText] = useState("");
   const [replyAnon, setReplyAnon] = useState(true);
   const [sendingComment, setSendingComment] = useState(false);
+  const [pendingCommentNotice, setPendingCommentNotice] = useState(false);
 
   const triggerBurst = (emojiChar: string) => {
     playVoxaSfx("pop");
@@ -227,19 +228,38 @@ export function QACard({
     e.preventDefault();
     if (!replyText.trim()) return;
     setSendingComment(true);
+    setPendingCommentNotice(false);
     try {
       const created = await voxaApi.addAnswerComment(
         item.answer_id,
         replyText.trim(),
         replyAnon
       );
-      setComments((prev) => [...prev, created]);
+      if (created.is_approved === false && !isAuthor) {
+        setPendingCommentNotice(true);
+      } else {
+        setComments((prev) => [
+          ...prev.map((c) => (isAuthor ? { ...c, is_approved: true } : c)),
+          created,
+        ]);
+      }
       setReplyText("");
       setShowThread(true);
     } catch {
       // ignore
     } finally {
       setSendingComment(false);
+    }
+  };
+
+  const handleApproveComment = async (commentId: string) => {
+    try {
+      await voxaApi.approveAnswerComment(item.answer_id, commentId);
+      setComments((prev) =>
+        prev.map((c) => (c.id === commentId ? { ...c, is_approved: true } : c))
+      );
+    } catch {
+      // ignore
     }
   };
 
@@ -739,14 +759,27 @@ export function QACard({
                   isCreator ? "items-start" : "items-end"
                 }`}
               >
-                <span className="text-[10px] font-bold text-slate-400 mb-0.5 px-1">
-                  {c.author_label}
-                </span>
+                <div className="flex items-center gap-1.5 mb-0.5 px-1">
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {c.author_label}
+                  </span>
+                  {c.is_approved === false && isAuthor && (
+                    <button
+                      type="button"
+                      onClick={() => handleApproveComment(c.id)}
+                      className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-200 transition"
+                    >
+                      Pending · Approve
+                    </button>
+                  )}
+                </div>
                 <div
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs font-semibold ${
                     isCreator
                       ? "bg-white border border-slate-200 text-slate-800"
-                      : "bg-[#FF3B5C] text-white"
+                      : c.is_approved === false
+                      ? "bg-slate-200 text-slate-700 border border-dashed border-slate-400"
+                      : "bg-[#FF5A36] text-white"
                   }`}
                 >
                   {c.body}
@@ -754,6 +787,12 @@ export function QACard({
               </div>
             );
           })}
+
+          {pendingCommentNotice && (
+            <p className="text-[11px] font-medium text-slate-500 px-1">
+              Sent — it will appear in this thread once @{item.author.username} replies or approves it.
+            </p>
+          )}
 
           {showThread && (
             <form

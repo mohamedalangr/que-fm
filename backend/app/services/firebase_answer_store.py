@@ -483,6 +483,7 @@ def add_comment(
     bundle = get_answer_bundle(answer_id)
     if bundle is None:
         raise LookupError("Answer not found.")
+    is_author = sender_id is not None and str(sender_id) == str(bundle["author"].id)
     comment_id = str(uuid.uuid4())
     comment = {
         "id": comment_id,
@@ -491,13 +492,35 @@ def add_comment(
         "is_anonymous": is_anonymous,
         "author_label": author_label,
         "body": body,
+        "is_approved": is_author,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
-    db.reference(
-        f"/answerComments/{answer_id}/{comment_id}",
-        app=_app(),
-    ).set(comment)
+    comments_ref = db.reference(f"/answerComments/{answer_id}", app=_app())
+    if is_author:
+        existing = comments_ref.get() or {}
+        if isinstance(existing, dict):
+            for cid, cdata in existing.items():
+                if isinstance(cdata, dict) and cdata.get("is_approved") is False:
+                    comments_ref.child(str(cid)).update({"is_approved": True})
+    comments_ref.child(comment_id).set(comment)
     return comment
+
+
+def approve_comment(
+    *,
+    answer_id: str,
+    comment_id: str,
+    author_id: str,
+) -> dict[str, Any]:
+    bundle = get_answer_bundle(answer_id)
+    if bundle is None or str(bundle["author"].id) != str(author_id):
+        raise LookupError("Answer not found on your profile.")
+    ref = db.reference(f"/answerComments/{answer_id}/{comment_id}", app=_app())
+    existing = ref.get()
+    if not isinstance(existing, dict):
+        raise LookupError("Comment not found.")
+    ref.update({"is_approved": True})
+    return {**existing, "is_approved": True}
 
 
 def toggle_pin(user_id: str, answer_id: str) -> bool:

@@ -238,6 +238,7 @@ export interface AnswerCommentItem {
   is_anonymous: boolean;
   author_label: string;
   body: string;
+  is_approved?: boolean;
   created_at: string;
 }
 
@@ -686,6 +687,11 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       return request<AnswerCommentItem>(`/answers/${answerId}/comments`, {
         method: 'POST',
         body: JSON.stringify({ body, is_anonymous }),
+      });
+    },
+    approveAnswerComment(answerId: string, commentId: string): Promise<AnswerCommentItem> {
+      return request<AnswerCommentItem>(`/answers/${answerId}/comments/${commentId}/approve`, {
+        method: 'POST',
       });
     },
     likeAnswer(answerId: string): Promise<{

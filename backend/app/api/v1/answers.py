@@ -616,6 +616,33 @@ async def add_comment_to_answer(
     )
 
 
+@router.post("/answers/{answer_id}/comments/{comment_id}/approve", response_model=AnswerCommentItem)
+async def approve_answer_comment(
+    answer_id: str,
+    comment_id: str,
+    current_user: User | FirebaseUser = Depends(get_current_user),
+) -> AnswerCommentItem:
+    if isinstance(current_user, FirebaseUser):
+        try:
+            updated = firebase_answer_store.approve_comment(
+                answer_id=answer_id,
+                comment_id=comment_id,
+                author_id=current_user.id,
+            )
+            return AnswerCommentItem(**updated)
+        except LookupError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "comment") from exc
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Comment approval is only available with Firebase storage.",
+    )
+
+
 def _reaction_actor(
     request: Request,
     current_user: Optional[User | FirebaseUser],

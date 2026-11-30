@@ -221,6 +221,7 @@ class AnswerCommentItem(BaseModel):
     is_anonymous: bool
     author_label: str
     body: str
+    is_approved: bool = True
     created_at: datetime
 
 

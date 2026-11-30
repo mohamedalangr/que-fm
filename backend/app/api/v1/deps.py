@@ -343,6 +343,7 @@ def build_firebase_qa_card_item(
             is_anonymous=bool(comment.get("is_anonymous", True)),
             author_label=str(comment.get("author_label", "Anonymous")),
             body=str(comment["body"]),
+            is_approved=bool(comment.get("is_approved", True)),
             created_at=datetime.fromisoformat(
                 str(comment["created_at"]).replace("Z", "+00:00")
             ),
@@ -351,6 +352,8 @@ def build_firebase_qa_card_item(
             bundle["comments"].values(),
             key=lambda item: str(item.get("created_at", "")),
         )
+        if bool(comment.get("is_approved", True))
+        or (viewer_id is not None and str(viewer_id) == str(author.id))
     ]
     opt_a, opt_b = extract_versus_options(question)
     return QACardItem(
