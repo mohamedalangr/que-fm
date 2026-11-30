@@ -190,9 +190,9 @@ export function Navbar() {
         </div>
       )}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-3.5 sm:px-4 py-2.5 sm:py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3">
           {/* Left: Hamburger Menu + Logo */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -202,11 +202,14 @@ export function Navbar() {
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href={currentUser ? "/wall" : "/"} className="flex items-center gap-2">
+            <Link
+              href={currentUser ? "/wall" : "/"}
+              className="flex items-center gap-2 shrink-0 whitespace-nowrap"
+            >
               <img
                 src="/voxa-mark.svg"
                 alt="Que.fm logo"
-                className="h-8 w-8 rounded-xl shadow-sm shadow-flame/25"
+                className="h-8 w-8 rounded-xl shadow-sm shadow-flame/25 shrink-0"
               />
               <span className="text-xl font-black tracking-tight text-ink">
                 que<span className="text-flame">.fm</span>
@@ -215,9 +218,9 @@ export function Navbar() {
           </div>
 
           {/* Center/Right Icon Bar */}
-          <nav className="flex items-center gap-1.5 sm:gap-2">
+          <nav className="flex items-center gap-1 sm:gap-1.5 min-w-0">
             {/* Live Global User Search Bar */}
-            <div className="relative hidden sm:block">
+            <div className="relative hidden lg:block">
               <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 focus-within:border-[#FF5A36] focus-within:bg-white transition">
                 <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                 <input
@@ -229,7 +232,7 @@ export function Navbar() {
                     setNavSearchOpen(true);
                   }}
                   placeholder={t.searchPeople}
-                  className="w-32 md:w-44 bg-transparent text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+                  className="w-32 xl:w-44 bg-transparent text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
                 />
                 {searchQuery && (
                   <button
@@ -345,8 +348,8 @@ export function Navbar() {
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
-              <User className="h-4 w-4" />
-              <span className="hidden md:inline">
+              <User className="h-4 w-4 shrink-0" />
+              <span className="hidden md:inline max-w-[96px] truncate">
                 {currentUser ? `@${currentUser.username}` : t.profile}
               </span>
             </Link>
