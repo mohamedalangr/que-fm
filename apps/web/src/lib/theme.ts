@@ -58,6 +58,13 @@ export function applyAccentTheme(hex?: string | null): void {
   const resolvedSoft = match ? match.soft : "rgba(255, 90, 54, 0.12)";
   document.documentElement.style.setProperty("--que-accent", resolvedHex);
   document.documentElement.style.setProperty("--que-accent-soft", resolvedSoft);
+  let metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!metaTheme) {
+    metaTheme = document.createElement("meta");
+    metaTheme.name = "theme-color";
+    document.head.appendChild(metaTheme);
+  }
+  metaTheme.content = resolvedHex;
   try {
     window.localStorage.setItem(ACCENT_STORAGE_KEY, resolvedHex);
   } catch {
