@@ -15,8 +15,8 @@ export function MobileAppDownloadCard() {
   )}`;
 
   return (
-    <section className="mx-auto mt-10 max-w-5xl px-4">
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-6 sm:p-8 text-white shadow-xl">
+    <section className="mx-auto mt-8 sm:mt-10 w-full max-w-5xl px-0 sm:px-2">
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-5 sm:p-8 text-white shadow-xl">
         <div className="flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="space-y-3 text-center md:text-start max-w-xl">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-extrabold text-[#FF5A36]">

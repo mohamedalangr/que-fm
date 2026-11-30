@@ -69,8 +69,8 @@ export function BottomNavBar() {
 
   return (
     <>
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-md items-center justify-around px-4 py-2">
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto flex w-full max-w-md items-center justify-around px-3 sm:px-4 py-2">
           {/* Wall */}
           <Link
             href="/wall"

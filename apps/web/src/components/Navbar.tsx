@@ -190,7 +190,7 @@ export function Navbar() {
         </div>
       )}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-3.5 sm:px-4 py-2.5 sm:py-3">
           {/* Left: Hamburger Menu + Logo */}
           <div className="flex items-center gap-3">
             <button
@@ -365,7 +365,7 @@ export function Navbar() {
                     className="fixed inset-0 z-30"
                     onClick={() => setNotifOpen(false)}
                   />
-                  <div className="absolute end-0 mt-2.5 z-40 w-80 sm:w-96 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl animate-voxa-pop">
+                  <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2.5 z-40 sm:w-96 max-h-[75dvh] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl animate-voxa-pop">
                     <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                       <div className="flex items-center gap-2">
                         <Bell className="h-4 w-4 text-flame" />

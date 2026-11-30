@@ -62,35 +62,35 @@ export default function StandaloneLandingPage() {
   return (
     <div className="min-h-screen flex flex-col justify-between py-2">
       {/* Clean Minimal Landing Header */}
-      <header className="flex items-center justify-between py-4 border-b border-slate-200/80">
-        <Link href="/" className="flex items-center gap-2.5">
+      <header className="flex items-center justify-between gap-2 py-3 sm:py-4 border-b border-slate-200/80">
+        <Link href="/" className="flex items-center gap-2 shrink-0">
           <img
             src="/voxa-mark.svg"
             alt="Que.fm logo"
-            className="h-10 w-10 rounded-2xl shadow-md shadow-flame/25"
+            className="h-9 w-9 sm:h-10 sm:w-10 rounded-2xl shadow-md shadow-flame/25"
           />
-          <span className="text-2xl font-black tracking-tight text-ink">
+          <span className="text-xl sm:text-2xl font-black tracking-tight text-ink">
             que<span className="text-flame">.fm</span>
           </span>
         </Link>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button
             type="button"
             onClick={toggleLang}
-            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            className="rounded-full border border-slate-200 bg-white px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-black text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
           >
             {lang === "en" ? "🌐 عربي" : "🌐 EN"}
           </button>
           <Link
             href="/login"
-            className="rounded-full px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 transition"
+            className="rounded-full px-2.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100 transition"
           >
             {t.login}
           </Link>
           <Link
             href="/signup"
-            className="rounded-full bg-[#FF5A36] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
+            className="rounded-full bg-[#FF5A36] px-3.5 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
           >
             {t.signup}
           </Link>
@@ -98,7 +98,7 @@ export default function StandaloneLandingPage() {
       </header>
 
       {/* Flagship Split Hero Section */}
-      <section className="relative mx-auto w-full max-w-5xl px-4 pt-10 pb-12 sm:pt-14 sm:pb-16">
+      <section className="relative mx-auto w-full max-w-5xl px-0 sm:px-2 pt-8 pb-10 sm:pt-14 sm:pb-16">
         <div className="pointer-events-none absolute -top-10 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 rounded-full bg-[#FF5A36]/15 blur-3xl" />
 
         <div className="grid items-center gap-10 lg:grid-cols-12">

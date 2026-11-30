@@ -113,10 +113,10 @@ export function SupportFaqSection() {
   return (
     <section
       id="support-faq"
-      className="mx-auto mt-14 max-w-5xl px-4 pb-16 grid gap-6 md:grid-cols-2"
+      className="mx-auto mt-10 sm:mt-14 w-full max-w-5xl px-0 sm:px-2 pb-12 sm:pb-16 grid gap-5 sm:gap-6 md:grid-cols-2"
     >
       {/* Left: Platform FAQ Accordion */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-3">
         <div className="flex items-center gap-2 mb-2">
           <HelpCircle className="h-5 w-5 text-[#FF5A36]" />
           <h2 className="text-lg font-black text-slate-900">

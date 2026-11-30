@@ -29,6 +29,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -61,9 +62,11 @@ export default function RootLayout({
       lang="en"
       className={`${jakarta.variable} ${spaceGrotesk.variable} ${ibmArabic.variable}`}
     >
-      <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-24">
+      <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-x-clip">
         <Navbar />
-        <main className="mx-auto max-w-4xl px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-4xl px-3.5 sm:px-4 py-5 sm:py-6">
+          {children}
+        </main>
         <BottomNavBar />
       </body>
     </html>
