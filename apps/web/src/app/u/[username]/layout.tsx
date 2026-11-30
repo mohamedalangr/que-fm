@@ -1,51 +1,58 @@
 import type { Metadata } from "next";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "https://que-fm-api.vercel.app/api/v1";
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ username: string }>;
 }): Promise<Metadata> {
-  const resolved = await params;
-  const rawUsername = (resolved?.username || "layla").replace(/^@/, "");
+  const { username } = await params;
+  const clean = (username || "").replace(/^@/, "");
+  const fallbackTitle = `Ask @${clean} anonymously on Que.fm`;
+  const fallbackDesc = `Send @${clean} an anonymous question or voice prompt on Que.fm.`;
 
   try {
     const res = await fetch(
-      `${API_BASE_URL}/users/${encodeURIComponent(rawUsername)}`,
-      { next: { revalidate: 15 } }
+      `${API_BASE}/users/${encodeURIComponent(clean)}`,
+      { next: { revalidate: 60 } }
     );
-    if (res.ok) {
-      const user = await res.json();
-      const title = `Ask ${user.display_name} (@${user.username}) anonymously on Voxa.fm`;
-      const description =
-        user.bio ||
-        `Send @${user.username} an anonymous question on Voxa.fm — reply with text, photo, or a 15-second voice note!`;
-      return {
+    if (!res.ok) {
+      return { title: fallbackTitle, description: fallbackDesc };
+    }
+    const user = (await res.json()) as {
+      display_name?: string;
+      username?: string;
+      bio?: string | null;
+      avatar_url?: string | null;
+    };
+    const displayName = user.display_name || `@${clean}`;
+    const title = `Ask ${displayName} (@${user.username || clean}) on Que.fm`;
+    const description =
+      user.bio?.trim() ||
+      `Ask ${displayName} anything anonymously. Replies with text, photos, or 15s voice notes.`;
+    const images = user.avatar_url ? [user.avatar_url] : undefined;
+
+    return {
+      title,
+      description,
+      openGraph: {
         title,
         description,
-        openGraph: {
-          title,
-          description,
-          type: "profile",
-          siteName: "Voxa.fm",
-        },
-        twitter: {
-          card: "summary_large_image",
-          title,
-          description,
-        },
-      };
-    }
+        type: "profile",
+        images,
+      },
+      twitter: {
+        card: "summary",
+        title,
+        description,
+        images,
+      },
+    };
   } catch {
-    // fallback if backend is offline during static generation
+    return { title: fallbackTitle, description: fallbackDesc };
   }
-
-  return {
-    title: `Ask @${rawUsername} anonymously on Voxa.fm`,
-    description: `Drop an anonymous question for @${rawUsername} on Voxa.fm — text, photo, and 15-second voice replies.`,
-  };
 }
 
 export default function UserProfileLayout({

@@ -50,9 +50,15 @@ export function BottomNavBar() {
     sync();
     window.addEventListener("voxa-auth-change", sync);
     window.addEventListener("voxa-inbox-change", sync);
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === "visible" && getStoredToken()) {
+        sync();
+      }
+    }, 30000);
     return () => {
       window.removeEventListener("voxa-auth-change", sync);
       window.removeEventListener("voxa-inbox-change", sync);
+      window.clearInterval(pollId);
     };
   }, [pathname]);
 

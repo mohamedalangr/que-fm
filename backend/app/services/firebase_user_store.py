@@ -311,8 +311,14 @@ def create_user(
 
 
 def get_user_by_id(user_id: str) -> Optional[FirebaseUser]:
+    cached = _USER_BY_ID_CACHE.get(user_id)
+    if cached is not None and (time.monotonic() - cached[0]) < _USER_BY_ID_TTL_SEC:
+        return cached[1]
     record = db.reference(f"/users/{user_id}", app=_app()).get()
-    return _decode_user(user_id, record)
+    user = _decode_user(user_id, record)
+    if user is not None:
+        _USER_BY_ID_CACHE[user_id] = (time.monotonic(), user)
+    return user
 
 
 def get_user_by_username(username: str) -> Optional[FirebaseUser]:
@@ -347,11 +353,14 @@ def username_available(username: str) -> bool:
 
 _USERS_CACHE: tuple[float, list[FirebaseUser]] | None = None
 _USERS_CACHE_TTL_SEC = 10.0
+_USER_BY_ID_CACHE: dict[str, tuple[float, FirebaseUser]] = {}
+_USER_BY_ID_TTL_SEC = 15.0
 
 
 def _invalidate_users_cache() -> None:
     global _USERS_CACHE
     _USERS_CACHE = None
+    _USER_BY_ID_CACHE.clear()
 
 
 def list_users() -> list[FirebaseUser]:
