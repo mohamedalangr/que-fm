@@ -3,7 +3,7 @@ import logging
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from firebase_admin.exceptions import FirebaseError
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
@@ -617,7 +617,23 @@ async def add_comment_to_answer(
 
 
 @router.post("/answers/{answer_id}/like")
-async def like_answer_card(answer_id: str, db: Session = Depends(get_db)) -> dict:
+async def like_answer_card(
+    answer_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.core.rate_limiter import rate_limiter
+
+    xff = request.headers.get("x-forwarded-for", "")
+    client_ip = (xff.split(",")[0].strip() if xff else None) or (request.client.host if request.client else "unknown")
+    allowed, retry_after = rate_limiter.check_rate_limit(
+        f"like:{answer_id}:{client_ip}", max_requests=1, window_seconds=3600
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"You already liked this answer. Try again in {retry_after}s.",
+        )
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:
             return firebase_answer_store.like_answer(answer_id)

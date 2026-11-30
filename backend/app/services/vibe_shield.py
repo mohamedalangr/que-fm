@@ -52,6 +52,35 @@ SPAM_BOT_PATTERNS = [
     r"\bairdrop\b",
 ]
 
+ARABIC_SEVERE_TERMS = [
+    "اقتل نفسك",
+    "انتحر",
+    "موت نفسك",
+    "كسم",
+    "ابن الكلب",
+    "يا كلب",
+    "يا حمار",
+    "kosom",
+    "ya kalb",
+    "ya 7omar",
+]
+
+ARABIC_SPAM_TERMS = [
+    "ربح سريع",
+    "كريبتو مجاني",
+    "رابط التليجرام",
+    "اربح دولار",
+]
+
+_ARABIC_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
+
+
+def _normalize_arabic(text: str) -> str:
+    cleaned = _ARABIC_DIACRITICS_RE.sub("", text)
+    cleaned = re.sub(r"[إأآا]", "ا", cleaned)
+    cleaned = cleaned.replace("ى", "ي").replace("ة", "ه")
+    return cleaned.lower().strip()
+
 THRESHOLDS = {
     "chill": 0.78,      # Blocks only severe hate speech, self-harm, and obvious bot spam
     "balanced": 0.55,   # Blocks harassment, toxicity, and spam while allowing spicy debates
@@ -61,7 +90,26 @@ THRESHOLDS = {
 
 def _heuristic_evaluate(body: str, vibe_filter_level: str) -> VibeEvaluation:
     text_lower = body.lower().strip()
+    text_ar = _normalize_arabic(body)
     threshold = THRESHOLDS.get(vibe_filter_level, 0.55)
+
+    # 0. Check Arabic / Franco-Arabic severe harassment & spam
+    for term in ARABIC_SEVERE_TERMS:
+        if term in text_ar:
+            return VibeEvaluation(
+                toxicity_score=0.95,
+                vibe_label="toxic",
+                allowed=False,
+                reason="Blocked by Smart Vibe Shield (abusive language).",
+            )
+    for term in ARABIC_SPAM_TERMS:
+        if term in text_ar:
+            return VibeEvaluation(
+                toxicity_score=0.85,
+                vibe_label="spam",
+                allowed=False,
+                reason="Blocked by Smart Vibe Shield (spam detected).",
+            )
 
     # 1. Check for bot/link spam
     for pattern in SPAM_BOT_PATTERNS:
