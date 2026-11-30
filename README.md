@@ -1,45 +1,44 @@
-# Voxa (`voxa.fm`) — Social Q&A, 15s Voice Notes & Story Cards Platform
+# Que.fm — Ask. Voice. Repeat. Anonymously.
 
-**Voxa.fm** is a modern, cross-platform social Q&A and voice-card platform inspired by ASKfm—rebuilt for 2026 with a **Zero-Bot Smart Vibe Shield**, **15-Second Voice & Photo Replies**, **Interactive Versus Polls**, **Community Broadcast Shoutouts**, **Free Safe Sender Hints**, **One-Tap 9:16 Story Cards**, and **English + Arabic (`EN | عربي`) RTL/LTR support**.
+**Que.fm** is a modern, full-stack social Q&A and 15-second voice-card platform built for **Web (Next.js 15)**, **Mobile (Expo React Native Android)**, and **Serverless API (FastAPI + Firebase RTDB + Cloudinary)**.
+
+- **Live Web App**: https://que-fm.vercel.app
+- **Android App (.apk)**: [Download Latest Release](https://github.com/mohamedalangr/que-fm/releases/latest)
+- **Policies & Guidelines**: https://que-fm.vercel.app/policies
 
 ---
 
-## 1. Quick Start on Localhost
+## Core Features
+- **Anonymous & Public Q&A**: Send anonymous or open questions, Versus Polls, and VIP Super Asks (`25 🔥`).
+- **15-Second Voice Notes & Story Cards**: Reply with rich text, photos, or 15s voice notes with animated waveforms and 1-tap 9:16 PNG Story Card export.
+- **Smart Vibe Shield (EN + Arabic + Franco-Arabic)**: Automated anti-bot and harassment filter (`chill`, `balanced`, `strict`) plus Firebase-backed sliding-window rate limiting.
+- **Verified Profile Badges (`✓`)**: 4-milestone eligibility progress gate + Admin Controller approval queue.
+- **Bilingual English & Arabic (`IBM Plex Sans Arabic`)**: Native RTL support and cohesive Warm Cream Light Mode + Midnight Ink Dark Mode.
+- **Google & Facebook Social Login + 6-Digit Email OTP Verification**: Fast frictionless signup with optional in-profile email verification.
+- **Executive Admin Controller (`/ctrl-admin`)**: Sidebar dashboard with 7-day analytics, User Inspector, Verification Queue, Guest/User Support Inquiries (`VOXA-XXXX` tracker), Reported Content Queue, Weekly Hot Take Challenge editor, 1-Click DB JSON Backup, and Audit Log.
 
-### Start the FastAPI Backend (`http://localhost:8000`)
-```powershell
-$env:PYTHONPATH="backend"
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+---
+
+## Monorepo Structure
+```text
+├── apps/
+│   ├── web/        # Next.js 15 App Router (Tailwind CSS, PWA, Dark Mode, RTL)
+│   └── mobile/     # Expo SDK 52 React Native (Android APK, AsyncStorage, Haptics)
+├── backend/        # FastAPI (Firebase RTDB production store, SQLite local dev, Cloudinary)
+└── packages/
+    └── shared/     # Shared TypeScript SDK & types
 ```
-- Interactive Swagger API Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
-- Health Check: [http://localhost:8000/health](http://localhost:8000/health)
 
-### Start the Next.js Web Application (`http://localhost:3000`)
-```powershell
+---
+
+## Local Development
+```bash
+# 1. Install JS workspaces
+npm install --legacy-peer-deps
+
+# 2. Start Backend (http://localhost:8000)
+PYTHONPATH=backend python -m uvicorn app.main:app --reload --port 8000
+
+# 3. Start Web App (http://localhost:3000)
 npm run dev:web
 ```
-
-### Run the Automated End-to-End Backend Test Suite
-```powershell
-$env:PYTHONPATH="backend"
-pytest backend/tests/test_api.py -v
-```
-
----
-
-## 2. Live Application Routes (`http://localhost:3000`)
-
-| Route | Description |
-| :--- | :--- |
-| **`/`** | **Standalone Landing Page** — Claim your `voxa.fm/@username` link, switch `EN \| عربي`, and enter Sign Up or Log In (no app bars). |
-| **`/signup`** | **Standalone Sign Up Page** — Creates your profile and automatically seeds your inbox with **3 starter questions + 150 🔥 Flame Coins**. |
-| **`/login`** | **Standalone Log In Page** — Sign in with username/email + password (or 1-click demo accounts `@layla`, `@zaid`, `@noor` with password `voxa2026`). |
-| **`/wall`** | **Community Wall** — Top Questions horizontal carousel with instant `[ Answer ]` buttons, **Top Creators Streak Leaderboard (`🔥 3d`)**, and **`All \| Voice \| Following`** feed tabs. |
-| **`/inbox`** | **Creator Inbox** — `"You have X new questions :)"` banner, `[ All \| 👋 Questions \| 💬 Shoutouts \| ❓ Personal \| 🛡️ Filtered ]` tabs, **Free Safe Sender Hints (`👁️`)**, **Random Question Generator (`🎲`)**, **Instagram/WhatsApp Story Link Sticker Kit**, and inline **Text + Photo Upload + 15s Voice Recorder**. |
-| **`/@username`** | **Public Q&A Profile** (e.g. `/@layla`) — Cover banner, Avatar + Mood Emoji badge, `● Online` status, **Scannable QR Code Badge Modal**, unified Ask box, **`📌 Pinned Answer`**, **Interactive Versus Polls (`Option A vs Option B`)**, **Emoji Reactions (`❤️ 😂 🔥 😮`)**, and **Anonymous Chat Threads**. |
-| **`/settings`** | **Account & Privacy Settings** — Upload real Avatar & Cover photos, choose Mood Emoji, toggle all 11 push/email notification coral switches, update password, or log out. |
-
----
-
-## 3. Cloud Deployment
-See [LAUNCH_GUIDE.md](./LAUNCH_GUIDE.md) for the Firebase-first deployment configuration, emulator verification, and remaining production launch gates for **Render** (FastAPI) and **Vercel** (Next.js Web + Mobile PWA).
