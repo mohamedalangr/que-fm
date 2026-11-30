@@ -140,6 +140,7 @@ export interface UserPublicProfile {
   bio?: string | null;
   avatar_url?: string | null;
   cover_url?: string | null;
+  accent_color?: string | null;
   mood_emoji?: string;
   location?: string | null;
   website_url?: string | null;
@@ -503,6 +504,7 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       vibe_filter_level: VibeFilterLevel;
       active_prompt_deck: string;
       theme_preference: CardTheme;
+      accent_color: string | null;
       ama_topic: string | null;
       muted_words: string | null;
       notification_prefs: Record<string, boolean>;

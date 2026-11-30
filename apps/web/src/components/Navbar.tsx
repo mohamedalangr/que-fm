@@ -40,7 +40,15 @@ import {
 } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { isSfxMuted, playVoxaSfx, toggleSfxMuted } from "@/lib/sfx";
-import { applyVoxaTheme, getVoxaTheme, toggleVoxaTheme, VoxaTheme } from "@/lib/theme";
+import {
+  QUE_ACCENT_PALETTES,
+  VoxaTheme,
+  applyAccentTheme,
+  applyVoxaTheme,
+  getVoxaTheme,
+  initAccentTheme,
+  toggleVoxaTheme,
+} from "@/lib/theme";
 import { AskComposerModal } from "./AskComposerModal";
 
 export function Navbar() {
@@ -58,8 +66,28 @@ export function Navbar() {
   const [notifications, setNotifications] = useState<NotificationActivityItem[]>([]);
   const [sfxMuted, setSfxMuted] = useState(false);
   const [theme, setTheme] = useState<VoxaTheme>("light");
+  const [accentHex, setAccentHex] = useState("#FF5A36");
   const [liveToast, setLiveToast] = useState<string | null>(null);
   const [globalBanner, setGlobalBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAccentHex(initAccentTheme(currentUser?.accent_color));
+  }, [currentUser?.accent_color]);
+
+  const handleSelectAccent = async (hex: string) => {
+    setAccentHex(hex);
+    applyAccentTheme(hex);
+    playVoxaSfx("pop");
+    if (getStoredToken()) {
+      try {
+        const updated = await voxaApi.updateProfile({ accent_color: hex });
+        window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+        setCurrentUser(updated);
+      } catch {
+        // local theme already applied
+      }
+    }
+  };
 
   const isStandalonePublicPage =
     pathname === "/" ||
@@ -658,10 +686,32 @@ export function Navbar() {
                 </div>
               </div>
 
-              {/* Clean Preferences Strip (Language, Dark Mode, Sound FX) */}
-              <div className="pt-4 border-t border-slate-100 space-y-2">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+              {/* Clean Preferences Strip (Language, Dark Mode, Sound FX, App Color) */}
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Preferences
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
+                  <span className="text-xs font-semibold text-slate-700">
+                    App Color
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {QUE_ACCENT_PALETTES.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        title={p.name}
+                        aria-label={`Set theme color to ${p.name}`}
+                        onClick={() => handleSelectAccent(p.hex)}
+                        style={{ backgroundColor: p.hex }}
+                        className={`h-5 w-5 rounded-full transition hover:scale-110 ${
+                          accentHex.toLowerCase() === p.hex.toLowerCase()
+                            ? "ring-2 ring-offset-2 ring-slate-900 scale-110"
+                            : "opacity-80 hover:opacity-100"
+                        }`}
+                      />
+                    ))}
+                  </div>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   <button

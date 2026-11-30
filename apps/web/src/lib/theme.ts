@@ -1,30 +1,81 @@
-"use client";
-
 export type VoxaTheme = "light" | "dark";
 
-const THEME_KEY = "voxa_theme";
+const THEME_STORAGE_KEY = "voxa_theme";
 
 export function getVoxaTheme(): VoxaTheme {
   if (typeof window === "undefined") return "light";
-  return window.localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === "dark" || stored === "light") return stored;
+  } catch {
+    // ignore
+  }
+  return "light";
 }
 
-export function applyVoxaTheme(theme: VoxaTheme) {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  if (theme === "dark") {
-    root.classList.add("voxa-dark");
-  } else {
-    root.classList.remove("voxa-dark");
+export function applyVoxaTheme(theme: VoxaTheme): void {
+  if (typeof window === "undefined") return;
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  document.documentElement.setAttribute("data-theme", theme);
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // ignore
   }
 }
 
 export function toggleVoxaTheme(): VoxaTheme {
   const next: VoxaTheme = getVoxaTheme() === "dark" ? "light" : "dark";
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(THEME_KEY, next);
-    applyVoxaTheme(next);
-    window.dispatchEvent(new Event("voxa-theme-change"));
-  }
+  applyVoxaTheme(next);
   return next;
+}
+
+export interface QueAccentPalette {
+  id: string;
+  name: string;
+  hex: string;
+  soft: string;
+}
+
+export const QUE_ACCENT_PALETTES: QueAccentPalette[] = [
+  { id: "flame", name: "Flame", hex: "#FF5A36", soft: "rgba(255, 90, 54, 0.12)" },
+  { id: "violet", name: "Violet", hex: "#7C3AED", soft: "rgba(124, 58, 237, 0.12)" },
+  { id: "ocean", name: "Ocean", hex: "#0284C7", soft: "rgba(2, 132, 199, 0.12)" },
+  { id: "emerald", name: "Emerald", hex: "#059669", soft: "rgba(5, 150, 105, 0.12)" },
+  { id: "rose", name: "Rose", hex: "#E11D48", soft: "rgba(225, 29, 72, 0.12)" },
+  { id: "amber", name: "Amber", hex: "#D97706", soft: "rgba(217, 119, 6, 0.12)" },
+];
+
+export const ACCENT_STORAGE_KEY = "que_accent_color";
+
+export function applyAccentTheme(hex?: string | null): void {
+  if (typeof window === "undefined") return;
+  const clean = (hex || "#FF5A36").trim();
+  const match = QUE_ACCENT_PALETTES.find(
+    (p) => p.hex.toLowerCase() === clean.toLowerCase()
+  );
+  const resolvedHex = match ? match.hex : clean.startsWith("#") ? clean : "#FF5A36";
+  const resolvedSoft = match ? match.soft : "rgba(255, 90, 54, 0.12)";
+  document.documentElement.style.setProperty("--que-accent", resolvedHex);
+  document.documentElement.style.setProperty("--que-accent-soft", resolvedSoft);
+  try {
+    window.localStorage.setItem(ACCENT_STORAGE_KEY, resolvedHex);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getStoredAccentTheme(): string {
+  if (typeof window === "undefined") return "#FF5A36";
+  try {
+    return window.localStorage.getItem(ACCENT_STORAGE_KEY) || "#FF5A36";
+  } catch {
+    return "#FF5A36";
+  }
+}
+
+export function initAccentTheme(userAccent?: string | null): string {
+  const chosen = userAccent || getStoredAccentTheme();
+  applyAccentTheme(chosen);
+  return chosen;
 }

@@ -4,6 +4,8 @@
 
 :root {
   color-scheme: light;
+  --que-accent: #FF5A36;
+  --que-accent-soft: rgba(255, 90, 54, 0.12);
 }
 
 html {

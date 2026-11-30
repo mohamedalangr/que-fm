@@ -115,7 +115,8 @@ export function BottomNavBar() {
             type="button"
             onClick={() => setAskModalOpen(true)}
             aria-label="Ask a question"
-            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#FF5A36] text-white shadow-md shadow-slate-900/15 hover:bg-[#e94d2b] active:scale-95 transition"
+            style={{ backgroundColor: "var(--que-accent, #FF5A36)" }}
+            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full text-white shadow-md shadow-slate-900/15 hover:opacity-95 active:scale-95 transition"
           >
             <Plus className="h-5 w-5 stroke-[2.5]" />
           </button>

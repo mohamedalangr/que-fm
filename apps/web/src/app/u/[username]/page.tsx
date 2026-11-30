@@ -483,7 +483,13 @@ export default function PublicProfileAskPage() {
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 text-white shadow-sm">
             <div className="flex items-center justify-between gap-2 mb-3.5">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF5A36] text-white">
+                <span
+                  style={{
+                    backgroundColor:
+                      profile.accent_color || "var(--que-accent, #FF5A36)",
+                  }}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white"
+                >
                   <MessageCircleQuestion className="h-4 w-4" />
                 </span>
                 <span className="truncate text-sm font-semibold tracking-tight text-white">
@@ -518,7 +524,11 @@ export default function PublicProfileAskPage() {
                   type="submit"
                   disabled={sending || questionText.trim().length < 2}
                   aria-label="Send question"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FF5A36] text-white hover:bg-[#e94d2b] active:scale-95 disabled:opacity-40 transition"
+                  style={{
+                    backgroundColor:
+                      profile.accent_color || "var(--que-accent, #FF5A36)",
+                  }}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white hover:opacity-90 active:scale-95 disabled:opacity-40 transition"
                 >
                   <Send className="h-4 w-4" />
                 </button>
