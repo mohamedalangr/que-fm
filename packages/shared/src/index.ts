@@ -686,18 +686,41 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify({ body, is_anonymous }),
       });
     },
-    likeAnswer(answerId: string): Promise<{ answer_id: string; likes_count: number }> {
-      return request<{ answer_id: string; likes_count: number }>(`/answers/${answerId}/like`, {
+    likeAnswer(answerId: string): Promise<{
+      answer_id: string;
+      likes_count: number;
+      reactions?: Record<string, number>;
+      user_reaction?: string | null;
+    }> {
+      return request(`/answers/${answerId}/like`, {
         method: 'POST',
       });
     },
     reactToAnswer(
       answerId: string,
       reaction: 'heart' | 'laugh' | 'fire' | 'wow'
-    ): Promise<{ answer_id: string; likes_count: number; reactions: Record<string, number> }> {
+    ): Promise<{
+      answer_id: string;
+      likes_count: number;
+      reactions: Record<string, number>;
+      user_reaction?: string | null;
+    }> {
       return request(`/answers/${answerId}/react?reaction=${reaction}`, {
         method: 'POST',
       });
+    },
+    getAnswerReactors(answerId: string): Promise<
+      Array<{
+        user_id: string;
+        username: string;
+        display_name: string;
+        avatar_url?: string | null;
+        is_verified?: boolean;
+        reaction: string;
+        updated_at: string;
+      }>
+    > {
+      return request(`/answers/${answerId}/reactors`);
     },
     togglePinAnswer(answerId: string): Promise<{ answer_id: string; is_pinned: boolean }> {
       return request(`/answers/${answerId}/pin`, {

@@ -303,56 +303,125 @@ def _mutate_answer(answer_id: str, mutation: Any) -> dict[str, Any]:
     return result
 
 
-def like_answer(answer_id: str) -> dict[str, Any]:
-    def add_like(answer: Any) -> Any:
-        if not isinstance(answer, dict):
-            return answer
-        updated = dict(answer)
-        reactions = dict(updated.get("reactions") or DEFAULT_REACTIONS)
-        updated["likes_count"] = int(updated.get("likes_count", 0)) + 1
-        reactions["heart"] = int(reactions.get("heart", 0)) + 1
-        updated["reactions"] = reactions
-        return updated
+def _safe_actor_key(raw: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in raw)[:120]
 
-    answer = _mutate_answer(answer_id, add_like)
-    _change_user_record(
-        str(answer["author_id"]),
-        lambda user: {
-            **user,
-            "total_likes_count": int(user.get("total_likes_count", 0)) + 1,
-        },
+
+def react_to_answer(
+    answer_id: str,
+    reaction: str,
+    actor_key: Optional[str] = None,
+    user_id: Optional[str] = None,
+) -> dict[str, Any]:
+    safe_key = _safe_actor_key(actor_key or user_id or "anonymous")
+    reactor_ref = db.reference(f"/answerReactors/{answer_id}/{safe_key}", app=_app())
+    existing = reactor_ref.get()
+    prev_reaction = (
+        str(existing.get("reaction"))
+        if isinstance(existing, dict) and existing.get("reaction")
+        else None
     )
-    return {"answer_id": answer_id, "likes_count": answer["likes_count"]}
 
+    if prev_reaction == reaction:
+        # Toggle OFF
+        reactor_ref.delete()
+        next_reaction: Optional[str] = None
+        likes_delta = -1
+    elif prev_reaction:
+        # Switch reaction
+        reactor_ref.set(
+            {
+                "reaction": reaction,
+                "user_id": user_id,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        next_reaction = reaction
+        likes_delta = 0
+    else:
+        # New reaction
+        reactor_ref.set(
+            {
+                "reaction": reaction,
+                "user_id": user_id,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        next_reaction = reaction
+        likes_delta = 1
 
-def react_to_answer(answer_id: str, reaction: str) -> dict[str, Any]:
-    def add_reaction(answer: Any) -> Any:
+    def apply_reaction(answer: Any) -> Any:
         if not isinstance(answer, dict):
             return answer
         updated = dict(answer)
         reactions = {**DEFAULT_REACTIONS, **(updated.get("reactions") or {})}
-        reactions[reaction] = int(reactions.get(reaction, 0)) + 1
-        updated["likes_count"] = int(updated.get("likes_count", 0)) + 1
-        reactions["heart"] = max(
-            int(reactions.get("heart", 0)),
-            int(updated["likes_count"]),
-        )
+        if prev_reaction:
+            reactions[prev_reaction] = max(0, int(reactions.get(prev_reaction, 0)) - 1)
+        if next_reaction:
+            reactions[next_reaction] = int(reactions.get(next_reaction, 0)) + 1
+        updated["likes_count"] = max(0, int(updated.get("likes_count", 0)) + likes_delta)
         updated["reactions"] = reactions
         return updated
 
-    answer = _mutate_answer(answer_id, add_reaction)
-    _change_user_record(
-        str(answer["author_id"]),
-        lambda user: {
-            **user,
-            "total_likes_count": int(user.get("total_likes_count", 0)) + 1,
-        },
-    )
+    answer = _mutate_answer(answer_id, apply_reaction)
+    if likes_delta != 0:
+        _change_user_record(
+            str(answer["author_id"]),
+            lambda user: {
+                **user,
+                "total_likes_count": max(
+                    0, int(user.get("total_likes_count", 0)) + likes_delta
+                ),
+            },
+        )
     return {
         "answer_id": answer_id,
         "likes_count": answer["likes_count"],
         "reactions": answer.get("reactions", DEFAULT_REACTIONS),
+        "user_reaction": next_reaction,
     }
+
+
+def like_answer(
+    answer_id: str,
+    actor_key: Optional[str] = None,
+    user_id: Optional[str] = None,
+) -> dict[str, Any]:
+    return react_to_answer(
+        answer_id,
+        "heart",
+        actor_key=actor_key,
+        user_id=user_id,
+    )
+
+
+def list_answer_reactors(answer_id: str) -> list[dict[str, Any]]:
+    raw = _record(f"/answerReactors/{answer_id}") or {}
+    if not isinstance(raw, dict):
+        return []
+    reactors: list[dict[str, Any]] = []
+    for entry in raw.values():
+        if not isinstance(entry, dict):
+            continue
+        uid = entry.get("user_id")
+        reaction = str(entry.get("reaction") or "heart")
+        updated_at = str(entry.get("updated_at") or "")
+        if uid:
+            user = get_user_by_id(str(uid))
+            if user:
+                reactors.append(
+                    {
+                        "user_id": user.id,
+                        "username": user.username,
+                        "display_name": user.display_name,
+                        "avatar_url": user.avatar_url,
+                        "is_verified": bool(user.is_verified),
+                        "reaction": reaction,
+                        "updated_at": updated_at,
+                    }
+                )
+    reactors.sort(key=lambda r: r.get("updated_at", ""), reverse=True)
+    return reactors
 
 
 def vote_on_answer(answer_id: str, option: str) -> dict[str, Any]:

@@ -82,35 +82,72 @@ export function QACard({
     setTimeout(() => setBurstEmoji(null), 750);
   };
 
-  const handleLike = async () => {
-    setLikes((prev) => prev + 1);
-    setHasLiked(true);
-    triggerBurst("❤️");
+  const [showReactors, setShowReactors] = useState(false);
+  const [reactorsLoading, setReactorsLoading] = useState(false);
+  const [reactors, setReactors] = useState<
+    Array<{
+      user_id: string;
+      username: string;
+      display_name: string;
+      avatar_url?: string | null;
+      is_verified?: boolean;
+      reaction: string;
+    }>
+  >([]);
+
+  const handleOpenReactors = async () => {
+    setShowReactors(true);
+    setReactorsLoading(true);
     try {
-      const res = await voxaApi.likeAnswer(item.answer_id);
-      setLikes(res.likes_count);
+      const list = await voxaApi.getAnswerReactors(item.answer_id);
+      setReactors(list);
     } catch {
-      // keep optimistic count
+      setReactors([]);
+    } finally {
+      setReactorsLoading(false);
     }
+  };
+
+  const handleLike = async () => {
+    await handleEmojiReact("heart");
   };
 
   const handleEmojiReact = async (reactionKey: "heart" | "laugh" | "fire" | "wow") => {
     const emojiMap = { heart: "❤️", laugh: "😂", fire: "🔥", wow: "😮" };
-    triggerBurst(emojiMap[reactionKey]);
-    setActiveReaction(reactionKey);
-    setReactions((prev) => ({
-      ...prev,
-      [reactionKey]: (prev[reactionKey] || 0) + 1,
-    }));
-    setLikes((prev) => prev + 1);
-    if (reactionKey === "heart") setHasLiked(true);
+    const prevReaction = activeReaction;
+    const isTogglingOff = prevReaction === reactionKey;
+
+    if (!isTogglingOff) {
+      triggerBurst(emojiMap[reactionKey]);
+    }
+
+    setActiveReaction(isTogglingOff ? null : reactionKey);
+    setHasLiked(!isTogglingOff && reactionKey === "heart");
+    setReactions((prev) => {
+      const next = { ...prev };
+      if (prevReaction) {
+        next[prevReaction] = Math.max(0, (next[prevReaction] || 0) - 1);
+      }
+      if (!isTogglingOff) {
+        next[reactionKey] = (next[reactionKey] || 0) + 1;
+      }
+      return next;
+    });
+    setLikes((prev) => {
+      if (isTogglingOff) return Math.max(0, prev - 1);
+      if (prevReaction) return prev;
+      return prev + 1;
+    });
 
     try {
       const res = await voxaApi.reactToAnswer(item.answer_id, reactionKey);
       setLikes(res.likes_count);
-      setReactions(res.reactions);
+      if (res.reactions) setReactions(res.reactions);
+      const serverRx = (res.user_reaction ?? null) as "heart" | "laugh" | "fire" | "wow" | null;
+      setActiveReaction(serverRx);
+      setHasLiked(serverRx === "heart");
     } catch {
-      // keep optimistic reaction
+      // keep optimistic state
     }
   };
 
@@ -467,7 +504,14 @@ export function QACard({
                 hasLiked ? "fill-[#FF3B5C] text-[#FF3B5C]" : ""
               }`}
             />
-            <span>{likes}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenReactors}
+            title="See who reacted"
+            className="text-xs font-semibold text-slate-500 hover:text-slate-900 hover:underline transition"
+          >
+            {likes}
           </button>
 
           {/* Feature 5: Quick Emoji Reactions Bar (😂 🔥 😮) */}
@@ -695,6 +739,89 @@ export function QACard({
               </button>
             </form>
           )}
+        </div>
+      )}
+
+      {/* Who Reacted Modal */}
+      {showReactors && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+          onClick={() => setShowReactors(false)}
+        >
+          <div
+            className="w-full max-w-sm max-h-[75dvh] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <h4 className="text-sm font-bold text-slate-900">
+                Reactions ({likes})
+              </h4>
+              <button
+                type="button"
+                onClick={() => setShowReactors(false)}
+                className="rounded-full px-2 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-3 space-y-2">
+              {reactorsLoading ? (
+                <p className="py-6 text-center text-xs text-slate-400">
+                  Loading reactions...
+                </p>
+              ) : reactors.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-400">
+                  No signed-in reactions yet.
+                </p>
+              ) : (
+                reactors.map((r) => {
+                  const emojiMap: Record<string, string> = {
+                    heart: "❤️",
+                    laugh: "😂",
+                    fire: "🔥",
+                    wow: "😮",
+                  };
+                  return (
+                    <Link
+                      key={r.user_id}
+                      href={`/u/${r.username}`}
+                      onClick={() => setShowReactors(false)}
+                      className="flex items-center justify-between rounded-xl px-2.5 py-2 hover:bg-slate-50 transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={
+                            voxaApi.resolveMediaUrl(r.avatar_url) ||
+                            `https://api.dicebear.com/9.x/glass/svg?seed=${r.username}`
+                          }
+                          alt={r.display_name}
+                          className="h-8 w-8 rounded-full border border-slate-200 object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1">
+                            <span className="truncate text-xs font-semibold text-slate-900">
+                              {r.display_name}
+                            </span>
+                            {r.is_verified && (
+                              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-500 text-[9px] font-bold text-white">
+                                ✓
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            @{r.username}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-base">
+                        {emojiMap[r.reaction] || "❤️"}
+                      </span>
+                    </Link>
+                  );
+                })
+              )}
+            </div>
+          </div>
         </div>
       )}
     </article>

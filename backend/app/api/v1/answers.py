@@ -616,27 +616,34 @@ async def add_comment_to_answer(
     )
 
 
+def _reaction_actor(
+    request: Request,
+    current_user: Optional[User | FirebaseUser],
+) -> tuple[str, Optional[str]]:
+    if current_user is not None:
+        return f"u_{current_user.id}", str(current_user.id)
+    xff = request.headers.get("x-forwarded-for", "")
+    client_ip = (xff.split(",")[0].strip() if xff else None) or (
+        request.client.host if request.client else "unknown"
+    )
+    return f"ip_{client_ip}", None
+
+
 @router.post("/answers/{answer_id}/like")
 async def like_answer_card(
     answer_id: str,
     request: Request,
     db: Session = Depends(get_db),
+    current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> dict:
-    from app.core.rate_limiter import rate_limiter
-
-    xff = request.headers.get("x-forwarded-for", "")
-    client_ip = (xff.split(",")[0].strip() if xff else None) or (request.client.host if request.client else "unknown")
-    allowed, retry_after = rate_limiter.check_rate_limit(
-        f"like:{answer_id}:{client_ip}", max_requests=1, window_seconds=3600
-    )
-    if not allowed:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"You already liked this answer. Try again in {retry_after}s.",
-        )
+    actor_key, user_id = _reaction_actor(request, current_user)
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:
-            return firebase_answer_store.like_answer(answer_id)
+            return firebase_answer_store.like_answer(
+                answer_id,
+                actor_key=actor_key,
+                user_id=user_id,
+            )
         except LookupError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -650,21 +657,30 @@ async def like_answer_card(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer card not found.")
     answer.likes_count += 1
     db.commit()
-    return {"answer_id": answer.id, "likes_count": answer.likes_count}
+    return {"answer_id": answer.id, "likes_count": answer.likes_count, "user_reaction": "heart"}
 
 
 @router.post("/answers/{answer_id}/react")
 async def react_to_answer_card(
     answer_id: str,
+    request: Request,
     reaction: str = Query(..., pattern="^(heart|laugh|fire|wow)$"),
     db: Session = Depends(get_db),
+    current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> dict:
     """
-    Feature 5: Quick Emoji Reactions ('heart' ❤️, 'laugh' 😂, 'fire' 🔥, 'wow' 😮) on Q&A cards.
+    Quick Emoji Reactions ('heart', 'laugh', 'fire', 'wow') on Q&A cards.
+    Enforces 1 reaction per user per answer (toggle off or switch).
     """
+    actor_key, user_id = _reaction_actor(request, current_user)
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:
-            return firebase_answer_store.react_to_answer(answer_id, reaction)
+            return firebase_answer_store.react_to_answer(
+                answer_id,
+                reaction,
+                actor_key=actor_key,
+                user_id=user_id,
+            )
         except LookupError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -699,7 +715,23 @@ async def react_to_answer_card(
         "answer_id": answer.id,
         "likes_count": answer.likes_count,
         "reactions": counts,
+        "user_reaction": reaction,
     }
+
+
+@router.get("/answers/{answer_id}/reactors")
+async def get_answer_reactors(
+    answer_id: str,
+) -> list[dict]:
+    """
+    Returns the list of signed-in users who reacted to this answer.
+    """
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            return firebase_answer_store.list_answer_reactors(answer_id)
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "reactors") from exc
+    return []
 
 
 @router.post("/answers/{answer_id}/pin")
