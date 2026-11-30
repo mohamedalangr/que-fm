@@ -48,7 +48,7 @@ export const QUE_ACCENT_PALETTES: QueAccentPalette[] = [
 
 export const ACCENT_STORAGE_KEY = "que_accent_color";
 
-export function applyAccentTheme(hex?: string | null): void {
+export function applyAccentTheme(hex?: string | null, persist = true): void {
   if (typeof window === "undefined") return;
   const clean = (hex || "#FF5A36").trim();
   const match = QUE_ACCENT_PALETTES.find(
@@ -65,10 +65,12 @@ export function applyAccentTheme(hex?: string | null): void {
     document.head.appendChild(metaTheme);
   }
   metaTheme.content = resolvedHex;
-  try {
-    window.localStorage.setItem(ACCENT_STORAGE_KEY, resolvedHex);
-  } catch {
-    // ignore storage errors
+  if (persist) {
+    try {
+      window.localStorage.setItem(ACCENT_STORAGE_KEY, resolvedHex);
+    } catch {
+      // ignore storage errors
+    }
   }
 }
 

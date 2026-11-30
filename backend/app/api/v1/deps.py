@@ -205,6 +205,7 @@ def build_user_public_profile(
         vibe_filter_level=user.vibe_filter_level,  # type: ignore[arg-type]
         active_prompt_deck=user.active_prompt_deck,
         theme_preference=user.theme_preference,
+        accent_color=getattr(user, "accent_color", None),
         answered_count=int(answered_count),
         total_likes_count=int(total_likes_count),
         voice_answers_count=int(voice_answers_count),
@@ -269,6 +270,7 @@ def build_firebase_user_public_profile(
         vibe_filter_level=user.vibe_filter_level,
         active_prompt_deck=user.active_prompt_deck,
         theme_preference=user.theme_preference,
+        accent_color=getattr(user, "accent_color", None),
         answered_count=user.answered_count,
         total_likes_count=user.total_likes_count,
         voice_answers_count=user.voice_answers_count,

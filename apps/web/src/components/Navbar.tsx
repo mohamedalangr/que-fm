@@ -78,10 +78,10 @@ export function Navbar() {
       pathname === "/" || pathname === "/login" || pathname === "/signup";
     if (isPublicAuthOrLanding || !currentUser) {
       setAccentHex("#FF5A36");
-      applyAccentTheme("#FF5A36");
+      applyAccentTheme("#FF5A36", false);
       return;
     }
-    setAccentHex(initAccentTheme(currentUser.accent_color || "#FF5A36"));
+    setAccentHex(initAccentTheme(currentUser.accent_color));
   }, [currentUser, pathname]);
 
   const handleSelectAccent = async (hex: string) => {
