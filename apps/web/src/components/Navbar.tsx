@@ -215,40 +215,7 @@ export function Navbar() {
           </div>
 
           {/* Center/Right Icon Bar */}
-          <nav className="flex items-center gap-1 sm:gap-1.5">
-            {/* Feature 1: 1-Tap Arabic / English (EN | عربي) RTL/LTR Toggle */}
-            <button
-              type="button"
-              onClick={toggleLang}
-              title="Switch Language (English / العربية)"
-              className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-black text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
-            >
-              {lang === "en" ? "عربي" : "EN"}
-            </button>
-
-            {/* Late-Night Dark Mode Toggle (☀️ / 🌙) */}
-            <button
-              type="button"
-              onClick={() => {
-                const next = toggleVoxaTheme();
-                setTheme(next);
-                playVoxaSfx("pop");
-              }}
-              title={
-                theme === "dark"
-                  ? "Switch to Daylight White"
-                  : "Switch to Late-Night Dark Mode"
-              }
-              aria-label="Toggle dark mode"
-              className="rounded-full p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
-            >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4 text-slate-500" />
-              )}
-            </button>
-
+          <nav className="flex items-center gap-1.5 sm:gap-2">
             {/* Live Global User Search Bar */}
             <div className="relative hidden sm:block">
               <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 focus-within:border-[#FF5A36] focus-within:bg-white transition">
@@ -329,25 +296,6 @@ export function Navbar() {
                 </>
               )}
             </div>
-
-            {/* Tactile Sound FX Mute/Unmute Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                const muted = toggleSfxMuted();
-                setSfxMuted(muted);
-                if (!muted) playVoxaSfx("pop");
-              }}
-              title={sfxMuted ? "Unmute UI Sound FX" : "Mute UI Sound FX"}
-              aria-label="Toggle sound effects"
-              className="rounded-full p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
-            >
-              {sfxMuted ? (
-                <VolumeX className="h-4 w-4 text-slate-400" />
-              ) : (
-                <Volume2 className="h-4 w-4 text-[#FF5A36]" />
-              )}
-            </button>
 
             <Link
               href="/wall"
@@ -667,6 +615,44 @@ export function Navbar() {
                       </span>
                     </Link>
                   ))}
+                </div>
+              </div>
+
+              {/* Clean Preferences Strip (Language, Dark Mode, Sound FX) */}
+              <div className="pt-4 border-t border-slate-100 space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  Preferences
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleLang}
+                    className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-extrabold text-slate-700 hover:border-flame hover:text-flame transition"
+                  >
+                    {lang === "en" ? "🌐 عربي" : "🌐 EN"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = toggleVoxaTheme();
+                      setTheme(next);
+                      playVoxaSfx("pop");
+                    }}
+                    className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-extrabold text-slate-700 hover:border-flame hover:text-flame transition"
+                  >
+                    {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const muted = toggleSfxMuted();
+                      setSfxMuted(muted);
+                      if (!muted) playVoxaSfx("pop");
+                    }}
+                    className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-extrabold text-slate-700 hover:border-flame hover:text-flame transition"
+                  >
+                    {sfxMuted ? "🔇 Muted" : "🔊 SFX"}
+                  </button>
                 </div>
               </div>
             </div>
