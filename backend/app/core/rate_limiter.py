@@ -1,10 +1,16 @@
+import logging
 import re
 import time
 from collections import defaultdict, deque
 from threading import Lock
 from typing import Tuple
 
+from firebase_admin import db as firebase_db
+
 from app.core.config import settings
+from app.services.firebase_admin_app import get_firebase_admin_app
+
+logger = logging.getLogger(__name__)
 
 
 def _safe_rtdb_key(key: str) -> str:
@@ -13,7 +19,7 @@ def _safe_rtdb_key(key: str) -> str:
 
 class SlidingWindowRateLimiter:
     """
-    Sliding-window rate limiter keyed by sender_fingerprint + action.
+    Sliding-window rate limiter keyed by sender_fingerprint / IP + action.
     Uses Firebase RTDB when FIREBASE_USER_STORE_ENABLED is active (so limits
     persist across Vercel serverless cold starts), with fast thread-safe
     in-memory fallback for local development and tests.
@@ -29,13 +35,16 @@ class SlidingWindowRateLimiter:
         max_requests: int,
         window_seconds: int,
     ) -> Tuple[bool, int]:
-        from app.services.firebase_admin import get_firebase_rtdb_reference
-
         now = time.time()
         cutoff = now - window_seconds
-        ref = get_firebase_rtdb_reference(f"rate_limits/{_safe_rtdb_key(key)}")
+        app = get_firebase_admin_app(feature_enabled=settings.FIREBASE_USER_STORE_ENABLED)
+        ref = firebase_db.reference(f"rate_limits/{_safe_rtdb_key(key)}", app=app)
         raw = ref.get() or []
-        timestamps = [float(ts) for ts in raw if isinstance(ts, (int, float)) and float(ts) > cutoff]
+        timestamps = [
+            float(ts)
+            for ts in raw
+            if isinstance(ts, (int, float)) and float(ts) > cutoff
+        ]
 
         if len(timestamps) >= max_requests:
             retry_after = max(1, int(window_seconds - (now - timestamps[0])))
@@ -57,9 +66,8 @@ class SlidingWindowRateLimiter:
         if settings.FIREBASE_USER_STORE_ENABLED:
             try:
                 return self._check_firebase_rate_limit(key, max_requests, window_seconds)
-            except Exception:
-                # Fall back to in-memory limiter if RTDB is momentarily unreachable
-                pass
+            except Exception as exc:
+                logger.warning("Firebase rate limiter fallback to in-memory: %s", exc)
 
         now = time.monotonic()
         cutoff = now - window_seconds

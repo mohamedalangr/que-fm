@@ -119,7 +119,7 @@ async def social_login_with_firebase(
         logger.warning("Firebase social-login verify_id_token failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid or expired Google/Facebook sign-in token ({type(exc).__name__}: {exc})",
+            detail="Invalid or expired Google/Facebook sign-in token.",
         ) from exc
 
     uid = str(decoded.get("uid") or "")
@@ -350,7 +350,17 @@ async def register_user(payload: UserRegisterRequest, db: Session = Depends(get_
 
 @router.post("/login", response_model=AuthTokenResponse)
 async def login_user(payload: UserLoginRequest, db: Session = Depends(get_db)) -> AuthTokenResponse:
+    from app.core.rate_limiter import rate_limiter
+
     ident = payload.username_or_email.strip().lower()
+    allowed, retry_after = rate_limiter.check_rate_limit(
+        f"login:{ident}", max_requests=10, window_seconds=300
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many login attempts. Please wait {retry_after}s and try again.",
+        )
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:
             user = get_user_by_login(ident)
@@ -376,19 +386,6 @@ async def login_user(payload: UserLoginRequest, db: Session = Depends(get_db)) -
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This account has been suspended by platform administration.",
             )
-        # Referral Reward: +100 Flame Coins for both referrer and new user
-        if payload.referred_by:
-            ref_handle = payload.referred_by.strip().lstrip("@").lower()
-            if ref_handle and ref_handle != user.username:
-                try:
-                    referrer = get_user_by_username(ref_handle)
-                    if referrer is not None:
-                        from app.services.firebase_user_store import update_admin_user_fields
-                        update_admin_user_fields(referrer.id, {"coins_balance": referrer.coins_balance + 100})
-                        user = update_admin_user_fields(user.id, {"coins_balance": user.coins_balance + 100})
-                except Exception:
-                    pass
-
         token = create_access_token(user.id, {"username": user.username})
         return AuthTokenResponse(
             access_token=token,
