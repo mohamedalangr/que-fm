@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="voxaGrad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5A36"/>
+      <stop offset="100%" stop-color="#FF2E63"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#voxaGrad)"/>
+  <path d="M28 58C28 39.2 44.1 24 64 24C83.9 24 100 39.2 100 58C100 76.8 83.9 92 64 92C58.8 92 53.9 91 49.4 89.1L32 98L36.8 81.8C31.3 75.4 28 67.1 28 58Z" fill="#FFFFFF"/>
+  <!-- Signature V-shaped 3 sound bars (tall, short, tall) -->
+  <rect x="47" y="42" width="8" height="32" rx="4" fill="url(#voxaGrad)"/>
+  <rect x="60" y="51" width="8" height="18" rx="4" fill="url(#voxaGrad)"/>
+  <rect x="73" y="42" width="8" height="32" rx="4" fill="url(#voxaGrad)"/>
+</svg>

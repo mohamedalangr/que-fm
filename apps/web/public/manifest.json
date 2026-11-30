@@ -1,10 +1,24 @@
 {
-  "name": "Voxa.fm — Ask. Voice. Repeat. Anonymously.",
-  "short_name": "Voxa.fm",
+  "name": "Voxa — Ask. Voice. Repeat. Anonymously.",
+  "short_name": "Voxa",
   "description": "Ask anything anonymously or openly. Reply with text, photos, or a 15-second voice note.",
   "start_url": "/wall",
   "display": "standalone",
-  "background_color": "#F8FAFC",
+  "background_color": "#FFF8F3",
   "theme_color": "#FF5A36",
-  "orientation": "portrait"
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

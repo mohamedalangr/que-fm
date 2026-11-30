@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import {
+  IBM_Plex_Sans_Arabic,
+  Plus_Jakarta_Sans,
+  Space_Grotesk,
+} from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { BottomNavBar } from "@/components/BottomNavBar";
@@ -14,6 +18,12 @@ const spaceGrotesk = Space_Grotesk({
   variable: "--font-space",
 });
 
+const ibmArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-arabic",
+});
+
 export const viewport: Viewport = {
   themeColor: "#FF5A36",
   width: "device-width",
@@ -22,14 +32,22 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Voxa.fm — Ask. Chat. Repeat. Anonymously.",
+  title: "Voxa — Ask. Voice. Repeat. Anonymously.",
   description:
     "Ask anything anonymously or openly. Reply with text, photos, or a 15-second voice note.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/voxa-mark.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Voxa.fm",
+    title: "Voxa",
   },
 };
 
@@ -39,8 +57,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${spaceGrotesk.variable}`}>
-      <body className="font-sans antialiased bg-[#F8FAFC] text-slate-900 selection:bg-[#FF5A36] selection:text-white pb-24">
+    <html
+      lang="en"
+      className={`${jakarta.variable} ${spaceGrotesk.variable} ${ibmArabic.variable}`}
+    >
+      <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-24">
         <Navbar />
         <main className="mx-auto max-w-4xl px-4 py-6">{children}</main>
         <BottomNavBar />
