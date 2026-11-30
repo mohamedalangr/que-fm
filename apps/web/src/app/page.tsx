@@ -64,11 +64,13 @@ export default function StandaloneLandingPage() {
       {/* Clean Minimal Landing Header */}
       <header className="flex items-center justify-between py-4 border-b border-slate-200/80">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FF5A36] text-white shadow-md shadow-[#FF5A36]/25">
-            <MessageCircleQuestion className="h-5 w-5" />
-          </div>
-          <span className="text-2xl font-black tracking-tight text-slate-900">
-            voxa<span className="text-[#FF5A36]">.fm</span>
+          <img
+            src="/voxa-mark.svg"
+            alt="Voxa logo"
+            className="h-10 w-10 rounded-2xl shadow-md shadow-flame/25"
+          />
+          <span className="text-2xl font-black tracking-tight text-ink">
+            voxa<span className="text-flame">.fm</span>
           </span>
         </Link>
 

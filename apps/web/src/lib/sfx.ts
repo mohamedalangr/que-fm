@@ -15,7 +15,7 @@ export function toggleSfxMuted(): boolean {
   return next;
 }
 
-export function playVoxaSfx(kind: "pop" | "coin" | "spin" | "success") {
+export function playVoxaSfx(kind: "pop" | "coin" | "spin" | "success" | "chime") {
   if (typeof window === "undefined" || isSfxMuted()) return;
   try {
     const AudioCtx =
@@ -54,6 +54,15 @@ export function playVoxaSfx(kind: "pop" | "coin" | "spin" | "success") {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
       osc.start(now);
       osc.stop(now + 0.06);
+    } else if (kind === "chime") {
+      // Signature 2-note Voxa brand chime (E5 -> B5)
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(659.25, now);
+      osc.frequency.setValueAtTime(987.77, now + 0.09);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.28);
     } else {
       osc.type = "sine";
       osc.frequency.setValueAtTime(587.33, now);

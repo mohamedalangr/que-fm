@@ -203,11 +203,13 @@ export function Navbar() {
             </button>
 
             <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FF5A36] text-white shadow-sm shadow-[#FF5A36]/25">
-                <MessageCircleQuestion className="h-4 w-4" />
-              </div>
-              <span className="text-xl font-black tracking-tight text-slate-900">
-                voxa<span className="text-[#FF5A36]">.fm</span>
+              <img
+                src="/voxa-mark.svg"
+                alt="Voxa logo"
+                className="h-8 w-8 rounded-xl shadow-sm shadow-flame/25"
+              />
+              <span className="text-xl font-black tracking-tight text-ink">
+                voxa<span className="text-flame">.fm</span>
               </span>
             </Link>
           </div>
