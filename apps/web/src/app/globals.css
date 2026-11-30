@@ -312,3 +312,34 @@ html.voxa-dark ::-webkit-scrollbar-thumb {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* Global Personal App Color (--que-accent) — adapts the whole platform instantaneously */
+.bg-\[\#FF5A36\],
+.bg-flame {
+  background-color: var(--que-accent, #FF5A36) !important;
+}
+
+.text-\[\#FF5A36\],
+.text-flame {
+  color: var(--que-accent, #FF5A36) !important;
+}
+
+.border-\[\#FF5A36\],
+.border-flame {
+  border-color: var(--que-accent, #FF5A36) !important;
+}
+
+.fill-\[\#FF5A36\] {
+  fill: var(--que-accent, #FF5A36) !important;
+}
+
+.bg-orange-50,
+.bg-orange-50\/70,
+.bg-orange-50\/90 {
+  background-color: var(--que-accent-soft, rgba(255, 90, 54, 0.12)) !important;
+}
+
+.border-orange-200,
+.border-orange-200\/80 {
+  border-color: var(--que-accent-soft, rgba(255, 90, 54, 0.25)) !important;
+}
