@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { UserPublicProfile } from "@voxa/shared";
@@ -13,7 +13,7 @@ interface StoryLinkStickerModalProps {
 /**
  * Feature 5: Direct Instagram / TikTok / WhatsApp Story "Link Sticker" Generator.
  * Generates a 1080x1920 vertical Story background template telling followers where to tap,
- * and copies the creator's `voxa.fm/@username` link to clipboard in 1 tap.
+ * and copies the creator's `que.fm/@username` link to clipboard in 1 tap.
  */
 export function StoryLinkStickerModal({
   isOpen,

@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Home, MessageCircleQuestion } from "lucide-react";
 
 export default function NotFoundPage() {
