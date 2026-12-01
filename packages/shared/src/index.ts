@@ -622,6 +622,11 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         { method: 'POST' }
       );
     },
+    getUserFollowers(username: string): Promise<UserPublicProfile[]> {
+      return request<UserPublicProfile[]>(
+        `/users/${encodeURIComponent(username.replace(/^@/, ''))}/followers`
+      );
+    },
     submitQuestion(payload: QuestionCreateRequest): Promise<QuestionSubmittedResponse> {
       return request<QuestionSubmittedResponse>('/questions', {
         method: 'POST',

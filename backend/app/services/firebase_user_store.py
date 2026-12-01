@@ -516,6 +516,24 @@ def list_following_users(user_id: str) -> list[FirebaseUser]:
     ]
 
 
+def list_follower_users(target_user_id: str) -> list[FirebaseUser]:
+    app = get_firebase_admin_app(feature_enabled=settings.FIREBASE_USER_STORE_ENABLED)
+    raw = firebase_db.reference("follows", app=app).get()
+    if not isinstance(raw, dict):
+        return []
+    follower_ids = [
+        str(fid)
+        for fid, targets in raw.items()
+        if isinstance(targets, dict) and bool(targets.get(target_user_id))
+    ]
+    return [
+        user
+        for fid in follower_ids
+        if (user := get_user_by_id(fid)) is not None
+        and not user.is_suspended
+    ]
+
+
 def boost_profile(user_id: str, cost: int = 50) -> tuple[bool, int]:
     can_boost = False
 

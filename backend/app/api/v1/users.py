@@ -33,6 +33,7 @@ from app.services.firebase_user_store import (
     get_following_ids,
     get_user_by_username,
     increment_profile_views,
+    list_follower_users,
     list_following_users,
     list_users as list_firebase_users,
     toggle_follow as toggle_firebase_follow,
@@ -670,13 +671,59 @@ async def get_user_followers(
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[UserPublicProfile]:
     """
-    Secret Admirers Privacy Rule: Who followed a user is strictly private on Voxa.fm.
-    No user (not even the profile owner) can inspect the identities of their followers.
+    Returns the public list of users who follow `username`.
     """
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="Followers list is strictly private on Voxa.fm — only the total follower count is visible.",
-    )
+    clean_username = username.lstrip("@").strip().lower()
+
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            target = get_user_by_username(clean_username)
+            if not target or target.is_suspended:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="User not found.",
+                )
+            viewer_following = get_following_ids(viewer.id) if viewer else set()
+            followers = list_follower_users(target.id)
+            return [
+                build_public_profile(
+                    user,
+                    db,
+                    is_followed_by_me=user.id in viewer_following,
+                )
+                for user in followers
+            ]
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("Could not load Firebase followers list.")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Followers list is temporarily unavailable.",
+            ) from exc
+
+    target_user = db.execute(
+        select(User).where(User.username == clean_username)
+    ).scalar_one_or_none()
+    if not target_user or target_user.is_suspended:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found.",
+        )
+
+    follower_rows = db.execute(
+        select(User)
+        .join(Follow, Follow.follower_id == User.id)
+        .where(Follow.following_id == target_user.id, User.is_suspended == False)
+    ).scalars().all()
+    return [
+        build_public_profile(
+            u,
+            db,
+            is_followed_by_me=is_following(db, viewer.id, u.id) if viewer else False,
+        )
+        for u in follower_rows
+    ]
 
 
 @router.get("/{username}/answers", response_model=list[QACardItem])
