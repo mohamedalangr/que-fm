@@ -96,19 +96,17 @@ export default function StandaloneLoginPage() {
             type="button"
             disabled={loading}
             onClick={() => handleSocialLogin("google")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition"
           >
-            <span className="text-sm font-black text-[#EA4335]">G</span>
-            <span>Google</span>
+            Google
           </button>
           <button
             type="button"
             disabled={loading}
             onClick={() => handleSocialLogin("facebook")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1877F2] py-2.5 text-xs font-extrabold text-white shadow-2xs hover:bg-[#166FE5] transition"
+            className="inline-flex items-center justify-center rounded-xl bg-[#1877F2] py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-[#166FE5] transition"
           >
-            <span className="text-sm font-black">f</span>
-            <span>Facebook</span>
+            Facebook
           </button>
         </div>
 
