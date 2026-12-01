@@ -894,3 +894,65 @@ async def admin_list_recent_answers(
                 }
             )
     return items
+
+
+class AdminFeatureFlagsPayload(BaseModel):
+    allow_signups: bool = True
+    maintenance_mode: bool = False
+
+
+@router.get("/feature-flags")
+async def get_admin_feature_flags(
+    admin: User = Depends(require_admin),
+) -> dict:
+    return admin_ops_store.get_feature_flags()
+
+
+@router.post("/feature-flags")
+async def update_admin_feature_flags(
+    payload: AdminFeatureFlagsPayload,
+    admin: User = Depends(require_admin),
+) -> dict:
+    updated = admin_ops_store.set_feature_flags(
+        allow_signups=payload.allow_signups,
+        maintenance_mode=payload.maintenance_mode,
+        updated_by=admin.username,
+    )
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "update_feature_flags",
+        "system",
+        f"allow_signups={updated['allow_signups']}, maintenance_mode={updated['maintenance_mode']}",
+    )
+    return updated
+
+
+@router.delete("/users/{user_id}")
+async def admin_delete_user(
+    user_id: str,
+    admin: User = Depends(require_admin),
+) -> dict:
+    if str(user_id) == str(admin.id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot delete your own administrator account.",
+        )
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        target = firebase_user_store.get_user_by_id(user_id)
+        if target is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found.",
+            )
+        firebase_user_store.delete_user_by_username(target.username)
+        admin_ops_store.record_audit_log(
+            admin.username,
+            "delete_user",
+            f"@{target.username}",
+            "Permanently deleted user account",
+        )
+        return {"deleted": True, "username": target.username}
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Permanent user deletion requires Firebase user store.",
+    )

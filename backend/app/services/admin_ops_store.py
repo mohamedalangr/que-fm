@@ -350,3 +350,45 @@ def set_weekly_challenge(
     else:
         _LOCAL_WEEKLY_CHALLENGE.update(payload)
     return payload
+
+
+_LOCAL_FEATURE_FLAGS: dict[str, Any] = {
+    "allow_signups": True,
+    "maintenance_mode": False,
+    "updated_by": "que_admin",
+    "updated_at": "",
+}
+
+
+def get_feature_flags() -> dict[str, Any]:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref("admin_config/feature_flags").get()
+            if isinstance(raw, dict):
+                return {
+                    "allow_signups": bool(raw.get("allow_signups", True)),
+                    "maintenance_mode": bool(raw.get("maintenance_mode", False)),
+                    "updated_by": str(raw.get("updated_by") or ""),
+                    "updated_at": str(raw.get("updated_at") or ""),
+                }
+        except Exception:
+            pass
+    return dict(_LOCAL_FEATURE_FLAGS)
+
+
+def set_feature_flags(
+    allow_signups: bool,
+    maintenance_mode: bool,
+    updated_by: str,
+) -> dict[str, Any]:
+    payload = {
+        "allow_signups": bool(allow_signups),
+        "maintenance_mode": bool(maintenance_mode),
+        "updated_by": updated_by,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref("admin_config/feature_flags").set(payload)
+    else:
+        _LOCAL_FEATURE_FLAGS.update(payload)
+    return payload

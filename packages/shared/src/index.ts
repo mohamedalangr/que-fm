@@ -950,6 +950,33 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       const qs = q && q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
       return request(`/admin/answers${qs}`);
     },
+    getAdminFeatureFlags(): Promise<{
+      allow_signups: boolean;
+      maintenance_mode: boolean;
+      updated_by: string;
+      updated_at: string;
+    }> {
+      return request('/admin/feature-flags');
+    },
+    updateAdminFeatureFlags(payload: {
+      allow_signups: boolean;
+      maintenance_mode: boolean;
+    }): Promise<{
+      allow_signups: boolean;
+      maintenance_mode: boolean;
+      updated_by: string;
+      updated_at: string;
+    }> {
+      return request('/admin/feature-flags', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+    adminDeleteUser(userId: string): Promise<{ deleted: boolean; username: string }> {
+      return request(`/admin/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+      });
+    },
     getWeeklyChallenge(): Promise<{
       active: boolean;
       title: string;

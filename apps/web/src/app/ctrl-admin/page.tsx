@@ -79,7 +79,7 @@ export default function CtrlAdminPortalPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "users" | "verifications" | "inquiries" | "reports" | "broadcast" | "moderation" | "audit" | "system"
+    "overview" | "users" | "verifications" | "inquiries" | "reports" | "broadcast" | "moderation" | "content" | "audit" | "system"
   >("overview");
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [systemHealth, setSystemHealth] = useState<{
@@ -91,14 +91,62 @@ export default function CtrlAdminPortalPage() {
     cors_origins: string[];
     access_token_expire_days: number;
   } | null>(null);
+  const [featureFlags, setFeatureFlags] = useState<{
+    allow_signups: boolean;
+    maintenance_mode: boolean;
+  }>({ allow_signups: true, maintenance_mode: false });
+  const [liveAnswers, setLiveAnswers] = useState<
+    Array<{
+      answer_id: string;
+      author_username: string;
+      author_display_name: string;
+      question_body: string;
+      answer_body: string;
+      answer_type: string;
+      likes_count: number;
+      created_at: string;
+    }>
+  >([]);
+  const [answerSearch, setAnswerSearch] = useState("");
+  const [loadingAnswers, setLoadingAnswers] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
 
   const handleLoadSystemHealth = async () => {
     try {
-      const h = await voxaApi.getAdminSystemHealth();
+      const [h, flags] = await Promise.all([
+        voxaApi.getAdminSystemHealth(),
+        voxaApi.getAdminFeatureFlags(),
+      ]);
       setSystemHealth(h);
+      setFeatureFlags({
+        allow_signups: flags.allow_signups,
+        maintenance_mode: flags.maintenance_mode,
+      });
     } catch {
       // ignore
+    }
+  };
+
+  const handleToggleFlag = async (key: "allow_signups" | "maintenance_mode") => {
+    const next = { ...featureFlags, [key]: !featureFlags[key] };
+    setFeatureFlags(next);
+    try {
+      await voxaApi.updateAdminFeatureFlags(next);
+      showToast("System switch updated");
+    } catch {
+      showToast("Failed to update system switch");
+    }
+  };
+
+  const handleLoadLiveAnswers = async (q = answerSearch) => {
+    setLoadingAnswers(true);
+    try {
+      const list = await voxaApi.listAdminAnswers(q);
+      setLiveAnswers(list);
+    } catch {
+      setLiveAnswers([]);
+    } finally {
+      setLoadingAnswers(false);
     }
   };
 
@@ -608,6 +656,11 @@ export default function CtrlAdminPortalPage() {
                     label: "🛡️ Spam Moderation",
                     badge: blockedQs.length,
                   },
+                  {
+                    id: "content",
+                    label: "💬 Live Answers",
+                    badge: liveAnswers.length,
+                  },
                 ],
               },
               {
@@ -633,6 +686,7 @@ export default function CtrlAdminPortalPage() {
                     onClick={() => {
                       setActiveTab(tb.id);
                       if (tb.id === "system") handleLoadSystemHealth();
+                      if (tb.id === "content") handleLoadLiveAnswers();
                     }}
                     className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-extrabold transition ${
                       isActive
@@ -1657,6 +1711,84 @@ export default function CtrlAdminPortalPage() {
         </div>
       )}
 
+          {/* LIVE ANSWERS MODERATION TAB */}
+          {activeTab === "content" && (
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    All Live Answers
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Search and moderate any published Q&amp;A across Que.fm
+                  </p>
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleLoadLiveAnswers(answerSearch);
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={answerSearch}
+                    onChange={(e) => setAnswerSearch(e.target.value)}
+                    placeholder="Search text or @username..."
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-[#FF5A36] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95"
+                  >
+                    Search
+                  </button>
+                </form>
+              </div>
+
+              {loadingAnswers ? (
+                <p className="text-xs text-slate-400 py-4">Loading live answers...</p>
+              ) : liveAnswers.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4">No matching answers found.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {liveAnswers.map((a) => (
+                    <div
+                      key={a.answer_id}
+                      className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="text-xs font-bold text-slate-900">
+                          Q: {a.question_body}
+                        </div>
+                        <div className="text-xs text-slate-700">
+                          A ({a.answer_type}): {a.answer_body || "(Voice/Photo)"}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          @{a.author_username} · {a.likes_count} reactions
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm("Delete this Q&A permanently?")) return;
+                          await voxaApi.deleteAnswer(a.answer_id);
+                          setLiveAnswers((prev) =>
+                            prev.filter((x) => x.answer_id !== a.answer_id)
+                          );
+                          showToast("Answer deleted");
+                        }}
+                        className="shrink-0 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* SYSTEM HEALTH & DATA EXPORT TAB */}
           {activeTab === "system" && (
             <div className="space-y-4">
@@ -1741,6 +1873,57 @@ export default function CtrlAdminPortalPage() {
                     Loading live system diagnostics...
                   </p>
                 )}
+
+                <div className="pt-4 border-t border-slate-100 space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Global System Switches
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div>
+                        <div className="text-xs font-bold text-slate-900">
+                          Allow New Signups
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Control whether new users can register
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFlag("allow_signups")}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          featureFlags.allow_signups
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {featureFlags.allow_signups ? "ON" : "OFF"}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div>
+                        <div className="text-xs font-bold text-slate-900">
+                          Maintenance Mode
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Pause public writes during maintenance
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFlag("maintenance_mode")}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          featureFlags.maintenance_mode
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {featureFlags.maintenance_mode ? "ON" : "OFF"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -1926,6 +2109,36 @@ export default function CtrlAdminPortalPage() {
                   className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-extrabold text-slate-800 hover:border-[#FF5A36]"
                 >
                   {inspectedUser.is_admin ? "Revoke Admin" : "Promote to Admin"}
+                </button>
+              </div>
+            )}
+
+            {/* Permanent Delete Account */}
+            {inspectedUser.id !== adminUser.id && (
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <span className="text-xs font-bold text-rose-600">
+                  Danger Zone
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        `Permanently delete @${inspectedUser.username}? This cannot be undone.`
+                      )
+                    ) {
+                      return;
+                    }
+                    await voxaApi.adminDeleteUser(inspectedUser.id);
+                    setUsersList((prev) =>
+                      prev.filter((x) => x.id !== inspectedUser.id)
+                    );
+                    showToast(`Deleted @${inspectedUser.username}`);
+                    setInspectedUser(null);
+                  }}
+                  className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100 transition"
+                >
+                  Delete Account
                 </button>
               </div>
             )}
