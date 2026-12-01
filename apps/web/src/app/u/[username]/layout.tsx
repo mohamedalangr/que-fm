@@ -26,13 +26,21 @@ export async function generateMetadata({
       username?: string;
       bio?: string | null;
       avatar_url?: string | null;
+      is_verified?: boolean;
     };
-    const displayName = user.display_name || `@${clean}`;
-    const title = `Ask ${displayName} (@${user.username || clean}) on Que.fm`;
+    const handle = user.username || clean;
+    const displayName = user.display_name || `@${handle}`;
+    const title = `Ask ${displayName} (@${handle}) on Que.fm`;
     const description =
       user.bio?.trim() ||
       `Ask ${displayName} anything anonymously. Replies with text, photos, or 15s voice notes.`;
-    const images = user.avatar_url ? [user.avatar_url] : undefined;
+    const ogParams = new URLSearchParams({
+      username: handle,
+      title: `Ask ${displayName} anything`,
+      subtitle: description,
+      verified: user.is_verified ? "1" : "0",
+    });
+    const ogImageUrl = `https://que-fm.vercel.app/api/og?${ogParams.toString()}`;
 
     return {
       title,
@@ -41,13 +49,13 @@ export async function generateMetadata({
         title,
         description,
         type: "profile",
-        images,
+        images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
       },
       twitter: {
-        card: "summary",
+        card: "summary_large_image",
         title,
         description,
-        images,
+        images: [ogImageUrl],
       },
     };
   } catch {

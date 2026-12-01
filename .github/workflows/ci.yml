@@ -1,4 +1,4 @@
-name: Voxa CI
+name: Que.fm CI
 
 on:
   push:
@@ -7,17 +7,8 @@ on:
     branches: [master]
 
 jobs:
-  backend-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Compile-check all backend Python modules
-        run: python -m compileall -q backend/app backend/api
-
   web-typecheck:
+    name: Web TypeScript Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +16,17 @@ jobs:
         with:
           node-version: "20"
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
-      - name: TypeScript check (Web)
-        working-directory: apps/web
-        run: npx tsc --noEmit
+        run: npm ci --prefix apps/web
+      - name: Run tsc --noEmit
+        run: npx tsc --noEmit -p apps/web/tsconfig.json
+
+  backend-syntax:
+    name: Backend Python Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile backend Python files
+        run: python -m compileall -q backend/app

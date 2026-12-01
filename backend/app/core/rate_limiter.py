@@ -54,6 +54,36 @@ class SlidingWindowRateLimiter:
         ref.set(timestamps[-max_requests:])
         return True, 0
 
+    def _check_redis_rate_limit(
+        self,
+        key: str,
+        max_requests: int,
+        window_seconds: int,
+    ) -> Tuple[bool, int]:
+        import redis  # optional dependency, only used when REDIS_URL is set
+
+        client = redis.Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1.5)
+        rkey = f"que:rl:{_safe_rtdb_key(key)}"
+        now = time.time()
+        cutoff = now - window_seconds
+        pipe = client.pipeline()
+        pipe.zremrangebyscore(rkey, 0, cutoff)
+        pipe.zcard(rkey)
+        pipe.zrange(rkey, 0, 0, withscores=True)
+        _, count, oldest = pipe.execute()
+
+        if int(count) >= max_requests:
+            oldest_ts = float(oldest[0][1]) if oldest else now
+            retry_after = max(1, int(window_seconds - (now - oldest_ts)))
+            return False, retry_after
+
+        member = f"{now:.6f}"
+        pipe2 = client.pipeline()
+        pipe2.zadd(rkey, {member: now})
+        pipe2.expire(rkey, window_seconds + 5)
+        pipe2.execute()
+        return True, 0
+
     def check_rate_limit(
         self,
         key: str,
@@ -63,6 +93,12 @@ class SlidingWindowRateLimiter:
         """
         Returns (allowed: bool, retry_after_seconds: int).
         """
+        if settings.REDIS_URL:
+            try:
+                return self._check_redis_rate_limit(key, max_requests, window_seconds)
+            except Exception as exc:
+                logger.warning("Redis rate limiter fallback: %s", exc)
+
         if settings.FIREBASE_USER_STORE_ENABLED:
             try:
                 return self._check_firebase_rate_limit(key, max_requests, window_seconds)

@@ -8,6 +8,7 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { BottomNavBar } from "@/components/BottomNavBar";
 import { MainContainer } from "@/components/MainContainer";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -65,6 +66,7 @@ export default function RootLayout({
       <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-x-clip">
         <Navbar />
         <MainContainer>{children}</MainContainer>
+        <PwaInstallBanner />
         <BottomNavBar />
       </body>
     </html>
