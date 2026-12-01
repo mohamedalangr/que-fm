@@ -8,12 +8,17 @@ import {
   UserPublicProfile,
 } from "@voxa/shared";
 import {
+  BarChart2,
   Bookmark,
+  Check,
   Dices,
   Flame,
   Gift,
   Hash,
+  Heart,
   Image as ImageIcon,
+  Link2,
+  MessageSquarePlus,
   Search,
   Send,
   Sparkles,
@@ -23,7 +28,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
+import { getStoredToken, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { playVoxaSfx } from "@/lib/sfx";
 import { QACard } from "@/components/QACard";
@@ -32,23 +37,23 @@ import { VoiceRecorderStudio } from "@/components/VoiceRecorderStudio";
 
 const WHEEL_CHALLENGES = [
   {
-    category: "🌶️ Spicy Truth",
+    category: "Spicy Truth",
     prompt: "What is the biggest lie you ever told to get out of plans?",
   },
   {
-    category: "🎙️ 15s Voice Dare",
+    category: "15s Voice Dare",
     prompt: "Record a 15-second voice note doing your best movie trailer voice!",
   },
   {
-    category: "🔥 Unpopular Opinion",
+    category: "Unpopular Opinion",
     prompt: "What is something everyone pretends to like, but secretly hates?",
   },
   {
-    category: "🌙 Late Night Confession",
+    category: "Late Night Confession",
     prompt: "What is a memory from this year you wish you could replay?",
   },
   {
-    category: "❤️❤️ Versus Challenge",
+    category: "Versus Challenge",
     prompt: "Know the future 10 years ahead vs Change one decision from the past?",
   },
 ];
@@ -103,6 +108,71 @@ export function WallView() {
     fileExt: string;
   } | null>(null);
   const [postingTop, setPostingTop] = useState(false);
+
+  // Threads-style Quick Post & 2-Option Poll Composer State
+  const [composerMode, setComposerMode] = useState<"take" | "poll">("take");
+  const [composerExpanded, setComposerExpanded] = useState(false);
+  const [composerPrompt, setComposerPrompt] = useState("");
+  const [composerBody, setComposerBody] = useState("");
+  const [pollTitle, setPollTitle] = useState("");
+  const [pollOptA, setPollOptA] = useState("");
+  const [pollOptB, setPollOptB] = useState("");
+  const [publishingComposer, setPublishingComposer] = useState(false);
+
+  const handlePublishQuickComposer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!getStoredToken()) {
+      window.location.href = "/login";
+      return;
+    }
+
+    if (composerMode === "take") {
+      if (!composerBody.trim()) return;
+    } else {
+      if (!pollOptA.trim() || !pollOptB.trim()) return;
+    }
+
+    setPublishingComposer(true);
+    try {
+      const cleanA = pollOptA.trim().replace(/\s+vs\.?\s+/gi, " / ");
+      const cleanB = pollOptB.trim().replace(/\s+vs\.?\s+/gi, " / ");
+      const promptBody =
+        composerMode === "take"
+          ? composerPrompt.trim() ||
+            (lang === "ar" ? "خاطرة سريعة" : "Hot Take")
+          : `${pollTitle.trim() ? `${pollTitle.trim()}: ` : ""}${cleanA} vs ${cleanB}`;
+
+      const textBody =
+        composerMode === "take"
+          ? composerBody.trim()
+          : composerBody.trim() ||
+            (lang === "ar"
+              ? `صوّت الآن: ${cleanA} أم ${cleanB}؟`
+              : `Vote below: ${cleanA} or ${cleanB}?`);
+
+      const created = await voxaApi.answerDirectPrompt({
+        prompt_body: promptBody,
+        prompt_tag: composerMode === "take" ? "hot_takes" : "general",
+        text_body: textBody,
+      });
+
+      playVoxaSfx("success");
+      setFeed((prev) => [created, ...prev]);
+      setComposerPrompt("");
+      setComposerBody("");
+      setPollTitle("");
+      setPollOptA("");
+      setPollOptB("");
+      setComposerExpanded(false);
+    } catch (err: unknown) {
+      setBoostMsg(
+        err instanceof Error ? err.message : "Could not publish post right now"
+      );
+      setTimeout(() => setBoostMsg(null), 3500);
+    } finally {
+      setPublishingComposer(false);
+    }
+  };
 
   const loadWallData = async (
     tab: "discover" | "voice" | "following" | "saved",
@@ -234,7 +304,7 @@ export function WallView() {
     try {
       const updated = await voxaApi.boostProfileWithCoins();
       setBoostMsg(
-        `⚡ @${updated.username} Boosted to #1 on Wall! (${updated.coins_balance} 🔥 left)`
+        `@${updated.username} boosted to #1 on the Wall (${updated.coins_balance} Flame Coins remaining)`
       );
       loadWallData(activeTab);
       setTimeout(() => setBoostMsg(null), 3500);
@@ -242,7 +312,7 @@ export function WallView() {
       setBoostMsg(
         err instanceof Error
           ? err.message
-          : "Log in & earn 50 🔥 Coins to boost!"
+          : "Sign in and earn 50 Flame Coins to boost your profile"
       );
       setTimeout(() => setBoostMsg(null), 3500);
     }
@@ -251,18 +321,19 @@ export function WallView() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       {boostMsg && (
-        <div className="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs font-extrabold text-[#FF5A36]">
-          {boostMsg}
+        <div className="flex items-center gap-2 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-xs font-bold text-[#FF5A36]">
+          <Sparkles className="h-3.5 w-3.5 shrink-0" />
+          <span>{boostMsg}</span>
         </div>
       )}
 
       {/* Page Title Row + Spin the Wheel + Boost Profile with Flame Coins */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-3xl font-black tracking-tight text-slate-900">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             {t.wall}
           </h1>
-          <p className="text-xs font-semibold text-slate-400">
+          <p className="text-xs font-medium text-slate-500">
             {t.wallSub}
           </p>
         </div>
@@ -273,7 +344,7 @@ export function WallView() {
             disabled={claimingDaily}
             onClick={handleDailyClaim}
             title="Claim your daily Flame Coin streak bonus!"
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-800 hover:bg-amber-100 transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition"
           >
             <Gift className="h-3.5 w-3.5 text-[#FF5A36]" />
             <span>
@@ -281,18 +352,18 @@ export function WallView() {
                 ? "..."
                 : lang === "ar"
                 ? "مكافأة اليوم"
-                : "Daily Claim (+🔥)"}
+                : "Daily Claim"}
             </span>
           </button>
 
           <button
             type="button"
             onClick={handleSpinWheel}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF7A36] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm hover:brightness-105 transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 transition"
           >
-            <Dices className={`h-3.5 w-3.5 ${spinningWheel ? "animate-spin" : ""}`} />
+            <Dices className={`h-3.5 w-3.5 text-[#FF5A36] ${spinningWheel ? "animate-spin" : ""}`} />
             <span>
-              {lang === "ar" ? "عجلة التحديات" : "Spin Q&A Wheel"}
+              {lang === "ar" ? "عجلة الأسئلة" : "Random Prompt"}
             </span>
           </button>
 
@@ -300,23 +371,204 @@ export function WallView() {
             type="button"
             onClick={handleBoostMyProfile}
             title="Spend 50 Flame Coins to feature your profile on the Wall"
-            className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-extrabold text-[#FF5A36] hover:bg-orange-100 transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-[#FF5A36] hover:bg-orange-100 transition"
           >
             <Zap className="h-3.5 w-3.5 fill-[#FF5A36]" />
-            <span>{lang === "ar" ? "ترقية (50 🔥)" : "Boost (50 🔥)"}</span>
+            <span>{lang === "ar" ? "ترقية (50)" : "Boost · 50"}</span>
           </button>
         </div>
       </div>
+
+      {/* Threads-Style Quick Post & 2-Option Poll Composer */}
+      <form
+        onSubmit={handlePublishQuickComposer}
+        className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs transition focus-within:border-slate-300"
+      >
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setComposerMode("take");
+                setComposerExpanded(true);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                composerMode === "take"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5 text-[#FF5A36]" />
+              <span>{lang === "ar" ? "خاطرة أو رأي" : "Post a Hot Take"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setComposerMode("poll");
+                setComposerExpanded(true);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                composerMode === "poll"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <BarChart2 className="h-3.5 w-3.5 text-[#FF5A36]" />
+              <span>{lang === "ar" ? "تصويت مقارن" : "2-Option Poll"}</span>
+            </button>
+          </div>
+
+          <span className="text-[11px] font-medium text-slate-400">
+            {composerMode === "take"
+              ? lang === "ar"
+                ? "يُنشر مباشرة على الحائط"
+                : "Publishes to Wall"
+              : lang === "ar"
+              ? "تصويت حيّ بخيارين"
+              : "Live Versus Poll"}
+          </span>
+        </div>
+
+        {composerMode === "take" ? (
+          <div className="space-y-2.5">
+            {composerExpanded && (
+              <input
+                type="text"
+                dir="auto"
+                maxLength={120}
+                value={composerPrompt}
+                onChange={(e) => setComposerPrompt(e.target.value)}
+                placeholder={
+                  lang === "ar"
+                    ? "عنوان أو سؤال قصير (اختياري — مثال: رأي غير شائع)"
+                    : "Optional prompt headline (e.g. Unpopular opinion on remote work)"
+                }
+                className="w-full rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+              />
+            )}
+            <textarea
+              rows={composerExpanded ? 3 : 2}
+              dir="auto"
+              maxLength={500}
+              value={composerBody}
+              onFocus={() => setComposerExpanded(true)}
+              onChange={(e) => setComposerBody(e.target.value)}
+              placeholder={
+                lang === "ar"
+                  ? "شارك رأيك الصريح أو سؤالك المفتوح مع مجتمع Que.fm..."
+                  : "Share a thought, hot take, or open question with the Wall..."
+              }
+              className="w-full resize-none rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <input
+              type="text"
+              dir="auto"
+              maxLength={100}
+              value={pollTitle}
+              onChange={(e) => setPollTitle(e.target.value)}
+              placeholder={
+                lang === "ar"
+                  ? "سؤال التصويت (اختياري — مثال: أيهما تفضّل؟)"
+                  : "Poll question (optional — e.g. Which wins for deep focus?)"
+              }
+              className="w-full rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                dir="auto"
+                required
+                maxLength={42}
+                value={pollOptA}
+                onChange={(e) => setPollOptA(e.target.value)}
+                placeholder={lang === "ar" ? "الخيار الأول (A)" : "Option A (e.g. Late night)"}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+              />
+              <input
+                type="text"
+                dir="auto"
+                required
+                maxLength={42}
+                value={pollOptB}
+                onChange={(e) => setPollOptB(e.target.value)}
+                placeholder={lang === "ar" ? "الخيار الثاني (B)" : "Option B (e.g. Early morning)"}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+              />
+            </div>
+            <input
+              type="text"
+              dir="auto"
+              maxLength={280}
+              value={composerBody}
+              onChange={(e) => setComposerBody(e.target.value)}
+              placeholder={
+                lang === "ar"
+                  ? "رأيك الشخصي أو تعليقك على التصويت (اختياري)..."
+                  : "Add your own pick or commentary (optional)..."
+              }
+              className="w-full rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </div>
+        )}
+
+        {(composerExpanded || composerMode === "poll" || composerBody.trim()) && (
+          <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => {
+                setComposerExpanded(false);
+                setComposerPrompt("");
+                setComposerBody("");
+                setPollTitle("");
+                setPollOptA("");
+                setPollOptB("");
+              }}
+              className="text-xs font-semibold text-slate-400 hover:text-slate-600 transition"
+            >
+              {lang === "ar" ? "إلغاء" : "Cancel"}
+            </button>
+            <button
+              type="submit"
+              disabled={
+                publishingComposer ||
+                (composerMode === "take"
+                  ? !composerBody.trim()
+                  : !pollOptA.trim() || !pollOptB.trim())
+              }
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#e94d2b] disabled:opacity-45 transition"
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>
+                {publishingComposer
+                  ? lang === "ar"
+                    ? "جارٍ النشر..."
+                    : "Publishing..."
+                  : composerMode === "poll"
+                  ? lang === "ar"
+                    ? "نشر التصويت"
+                    : "Publish Poll"
+                  : lang === "ar"
+                  ? "نشر على الحائط"
+                  : "Post to Wall"}
+              </span>
+            </button>
+          </div>
+        )}
+      </form>
 
       {/* Weekly Hot Take Challenge Banner */}
       {weeklyChallenge && (
         <div className="rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-950 via-slate-900 to-[#3a1220] p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#FF5A36]">
-              <span>🏆 {weeklyChallenge.title}</span>
-              <span>• +{weeklyChallenge.reward_coins} 🔥</span>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FF5A36]">
+              <Trophy className="h-3 w-3" />
+              <span>{weeklyChallenge.title}</span>
+              <span>• +{weeklyChallenge.reward_coins} Coins</span>
             </div>
-            <p className="text-sm sm:text-base font-black text-white leading-snug">
+            <p className="text-sm sm:text-base font-bold text-white leading-snug">
               &ldquo;{weeklyChallenge.prompt}&rdquo;
             </p>
           </div>
@@ -335,7 +587,7 @@ export function WallView() {
               setTopAnswerText("");
               setTopPhotoUrl("");
             }}
-            className="shrink-0 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white shadow-md hover:bg-[#e94d2b] transition"
+            className="shrink-0 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-semibold text-white shadow-md hover:bg-[#e94d2b] transition"
           >
             {lang === "ar" ? "شارك في التحدي →" : "Answer Challenge →"}
           </button>
@@ -344,11 +596,16 @@ export function WallView() {
 
       {/* First-Time Onboarding Quickstart Card */}
       {showOnboarding && (
-        <div className="rounded-3xl border border-orange-200/80 bg-gradient-to-r from-orange-50 via-white to-rose-50 p-4 shadow-xs">
+        <div className="rounded-2xl border border-orange-200/80 bg-gradient-to-r from-orange-50/70 via-white to-rose-50/70 p-4 shadow-2xs">
           <div className="flex items-start justify-between gap-2 mb-2.5">
             <div>
-              <h3 className="text-sm font-black text-slate-900">
-                {lang === "ar" ? "✨ مرحباً بك في Que.fm!" : "✨ Welcome to Que.fm — Quick Start"}
+              <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <Sparkles className="h-4 w-4 text-[#FF5A36]" />
+                <span>
+                  {lang === "ar"
+                    ? "مرحباً بك في Que.fm"
+                    : "Welcome to Que.fm — Quick Start"}
+                </span>
               </h3>
               <p className="text-[11px] font-medium text-slate-500">
                 {lang === "ar"
@@ -362,18 +619,18 @@ export function WallView() {
                 setShowOnboarding(false);
                 window.localStorage.setItem("voxa_onboarding_dismissed", "1");
               }}
-              className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-bold text-slate-400 hover:text-slate-700"
+              className="rounded-full bg-white/80 p-1 text-slate-400 hover:text-slate-700"
             >
-              ✕
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <Link
               href="/settings"
-              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
               <span className="inline-flex items-center gap-2 truncate">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-black text-[#FF5A36]">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-bold text-[#FF5A36]">
                   1
                 </span>
                 <span className="truncate">Set Avatar &amp; Cover</span>
@@ -385,29 +642,33 @@ export function WallView() {
               onClick={() => {
                 const raw = window.localStorage.getItem("voxa_user");
                 const u = raw ? (JSON.parse(raw) as { username?: string }) : null;
-                const url = `${window.location.origin}/u/${u?.username || ""}`;
+                const url = `${window.location.origin}/@${u?.username || ""}`;
                 navigator.clipboard?.writeText(url).catch(() => {});
                 setCopiedMyLink(true);
                 setTimeout(() => setCopiedMyLink(false), 2000);
               }}
-              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-start text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-start text-xs font-semibold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
               <span className="inline-flex items-center gap-2 truncate">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-black text-[#FF5A36]">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-bold text-[#FF5A36]">
                   2
                 </span>
                 <span className="truncate">
-                  {copiedMyLink ? "Link Copied ✓" : "Copy My Que.fm Link"}
+                  {copiedMyLink ? "Link Copied" : "Copy My @Link"}
                 </span>
               </span>
-              <span className="shrink-0 text-slate-400">🔗</span>
+              {copiedMyLink ? (
+                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              )}
             </button>
             <Link
               href="/inbox"
-              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
             >
               <span className="inline-flex items-center gap-2 truncate">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-black text-[#FF5A36]">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-[10px] font-bold text-[#FF5A36]">
                   3
                 </span>
                 <span className="truncate">Answer 1st Question</span>
@@ -420,21 +681,21 @@ export function WallView() {
 
       {/* Interactive Spin the Q&A Wheel Result Card */}
       {wheelChallenge && (
-        <div className="rounded-2xl border-2 border-[#FF5A36] bg-gradient-to-r from-orange-50 via-white to-rose-50 p-4 shadow-md">
+        <div className="rounded-2xl border border-[#FF5A36]/50 bg-orange-50/40 p-4 shadow-xs">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF5A36] px-2.5 py-0.5 text-[10px] font-black text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF5A36] px-2.5 py-0.5 text-[10px] font-bold text-white">
               <Sparkles className="h-3 w-3" />
               <span>{wheelChallenge.category}</span>
             </span>
             <button
               type="button"
               onClick={() => setWheelChallenge(null)}
-              className="text-xs font-bold text-slate-400 hover:text-slate-700"
+              className="rounded-full p-1 text-slate-400 hover:text-slate-700"
             >
-              ✕
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <p className="text-base font-black text-slate-900 mb-3">
+          <p className="text-base font-bold text-slate-900 mb-3">
             &ldquo;{wheelChallenge.prompt}&rdquo;
           </p>
           <div className="flex items-center gap-2">
@@ -454,18 +715,21 @@ export function WallView() {
                 setTopPhotoUrl("");
                 setTopVoice(null);
               }}
-              className="rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#e94d2b]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#e94d2b]"
             >
-              {lang === "ar"
-                ? "أجب واربح +25 🔥"
-                : "Answer Challenge (+25 🔥)"}
+              <span>
+                {lang === "ar"
+                  ? "أجب واربح +25"
+                  : "Answer Prompt · +25"}
+              </span>
             </button>
             <button
               type="button"
               onClick={handleSpinWheel}
-              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              {lang === "ar" ? "أدر العجلة مجدداً 🎲" : "Spin Again 🎲"}
+              <Dices className="h-3.5 w-3.5 text-slate-500" />
+              <span>{lang === "ar" ? "سؤال آخر" : "Spin Again"}</span>
             </button>
           </div>
         </div>
@@ -601,11 +865,13 @@ export function WallView() {
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="inline-flex items-center gap-0.5 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-black text-[#FF5A36]">
-                    🔥 {c.streak_days || 3}d
+                  <div className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-[#FF5A36]">
+                    <Flame className="h-2.5 w-2.5 fill-[#FF5A36]" />
+                    <span>{c.streak_days || 3}d</span>
                   </div>
-                  <div className="text-[10px] font-semibold text-slate-400 mt-0.5">
-                    {c.total_likes_count || 0} ❤️
+                  <div className="inline-flex items-center justify-end gap-1 text-[10px] font-semibold text-slate-400 mt-0.5 w-full">
+                    <span>{c.total_likes_count || 0}</span>
+                    <Heart className="h-2.5 w-2.5 text-rose-400 fill-rose-400" />
                   </div>
                 </div>
               </Link>
@@ -677,25 +943,29 @@ export function WallView() {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {(
               [
-                { id: "all", label: "✨ All Topics" },
-                { id: "general", label: "#general" },
-                { id: "hot_takes", label: "🔥 #hot_takes" },
-                { id: "late_night", label: "🌙 #late_night" },
-                { id: "tech_career", label: "🚀 #tech_career" },
+                { id: "all", label: "All Topics" },
+                { id: "general", label: "general" },
+                { id: "hot_takes", label: "hot_takes" },
+                { id: "late_night", label: "late_night" },
+                { id: "tech_career", label: "tech_career" },
               ] as const
             ).map((topic) => (
               <button
                 key={topic.id}
                 type="button"
                 onClick={() => setSelectedTopic(topic.id)}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold whitespace-nowrap transition ${
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap transition ${
                   selectedTopic === topic.id
-                    ? "bg-slate-900 text-white shadow-xs"
+                    ? "bg-slate-900 text-white shadow-2xs"
                     : "border border-slate-200 bg-white text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36]"
                 }`}
               >
-                <Hash className="h-3 w-3 opacity-70" />
-                <span>{topic.label.replace(/^#/, "")}</span>
+                {topic.id === "all" ? (
+                  <Sparkles className="h-3 w-3 opacity-75" />
+                ) : (
+                  <Hash className="h-3 w-3 opacity-70" />
+                )}
+                <span>{topic.label}</span>
               </button>
             ))}
           </div>
@@ -717,9 +987,9 @@ export function WallView() {
               <button
                 type="button"
                 onClick={() => setWallSearchQuery("")}
-                className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400 hover:text-slate-700"
+                className="absolute right-2.5 top-1.5 text-slate-400 hover:text-slate-700"
               >
-                ✕
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -755,10 +1025,10 @@ export function WallView() {
         </div>
       ) : feed.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-xs">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-2xl">
-            ✨
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#FF5A36]">
+            <Sparkles className="h-5 w-5" />
           </div>
-          <h3 className="text-base font-black text-slate-900">
+          <h3 className="text-base font-bold text-slate-900">
             {lang === "ar" ? "لا توجد إجابات هنا بعد" : "No Q&A cards here yet"}
           </h3>
           <p className="mx-auto mt-1 max-w-xs text-xs font-medium text-slate-500">
@@ -768,7 +1038,7 @@ export function WallView() {
                 : "Try clearing your search or switching to another topic."
               : lang === "ar"
               ? "تابع صناع المحتوى أو شارك رابطك لتبدأ التفاعل!"
-              : "Follow creators or share your Voxa link to get the conversation started!"}
+              : "Follow creators or share your Que.fm link to get the conversation started!"}
           </p>
           {(wallSearchQuery || selectedTopic !== "all" || activeTab !== "discover") && (
             <button
@@ -807,8 +1077,9 @@ export function WallView() {
             className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-extrabold text-[#FF5A36]">
-                Answer Top Question (+25 🔥)
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#FF5A36]">
+                <Flame className="h-3.5 w-3.5 fill-[#FF5A36]" />
+                <span>Answer Top Question · +25 Coins</span>
               </span>
               <button
                 type="button"
@@ -899,14 +1170,16 @@ export function WallView() {
             className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-[#FF5A36]" />
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-[#FF5A36]">
+                  <Trophy className="h-4 w-4" />
+                </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">
-                    🏆 Que.fm Creator Leaderboard
+                  <h3 className="text-base font-bold text-slate-900">
+                    Que.fm Creator Leaderboard
                   </h3>
-                  <p className="text-[11px] font-semibold text-slate-400">
-                    Ranked by VIP Boost, Daily Streak & Flame Coins
+                  <p className="text-[11px] font-medium text-slate-400">
+                    Ranked by VIP Boost, Daily Streak &amp; Flame Coins
                   </p>
                 </div>
               </div>
@@ -926,7 +1199,7 @@ export function WallView() {
                   className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 hover:border-[#FF5A36] hover:bg-white transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-black text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
                       {idx + 1}
                     </span>
                     <img
@@ -938,19 +1211,24 @@ export function WallView() {
                       className="h-11 w-11 rounded-full border border-slate-200 object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="truncate text-xs font-extrabold text-slate-900">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-bold text-slate-900">
                           {c.display_name}
                         </span>
                         {c.is_boosted && (
-                          <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[9px] font-black text-[#FF5A36]">
-                            ⚡ VIP
+                          <span className="inline-flex items-center gap-0.5 rounded bg-orange-100 px-1.5 py-0.5 text-[9px] font-bold text-[#FF5A36]">
+                            <Zap className="h-2.5 w-2.5 fill-[#FF5A36]" />
+                            <span>VIP</span>
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] font-bold text-[#FF5A36]">
-                        @{c.username} • 🔥 {c.streak_days || 3}d •{" "}
-                        {c.coins_balance || 150} Coins
+                      <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF5A36]">
+                        <span>@{c.username}</span>
+                        <span>·</span>
+                        <Flame className="h-3 w-3 fill-[#FF5A36]" />
+                        <span>{c.streak_days || 3}d</span>
+                        <span>·</span>
+                        <span>{c.coins_balance || 150} Coins</span>
                       </div>
                     </div>
                   </div>

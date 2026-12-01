@@ -6,14 +6,23 @@ import { useRouter } from "next/navigation";
 import { UserPublicProfile, VibeFilterLevel } from "@voxa/shared";
 import {
   ArrowLeft,
+  BarChart2,
   Camera,
+  Check,
   CheckCircle2,
+  Circle,
+  Clock,
   Download,
+  Gift,
   KeyRound,
+  Link2,
+  Lock,
   LogIn,
   LogOut,
   Mail,
+  Palette,
   ShieldAlert,
+  ShieldCheck,
   Smartphone,
   Trash2,
 } from "lucide-react";
@@ -25,6 +34,7 @@ import {
 } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { ProfileMediaModal } from "@/components/ProfileMediaModal";
+import { VerifiedBadge } from "@/components/QueBadges";
 
 const NOTIFICATION_ITEMS = [
   { key: "push_personal_question", label: "New personal question", icon: "phone" },
@@ -414,12 +424,13 @@ export default function SettingsPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            ⏳ 24-Hour Live AMA Event Topic (Shown at top of your profile)
+          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1">
+            <Clock className="h-3.5 w-3.5 text-[#FF5A36]" />
+            <span>24-Hour Live AMA Event Topic (Shown at top of your profile)</span>
           </label>
           <input
             type="text"
-            placeholder="e.g. 🌙 Late Night AMA — Ask me anything before midnight!"
+            placeholder="e.g. Late Night AMA — Ask me anything before midnight!"
             value={amaTopic}
             onChange={(e) => setAmaTopic(e.target.value)}
             className="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
@@ -427,8 +438,9 @@ export default function SettingsPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
-            🛡️ Custom Muted Words (Personal Vibe Shield, comma-separated)
+          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#FF5A36]" />
+            <span>Custom Muted Words (Personal Vibe Shield, comma-separated)</span>
           </label>
           <input
             type="text"
@@ -442,7 +454,7 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Website / Social Link (🔗)
+              Website / Social Link
             </label>
             <input
               type="text"
@@ -648,7 +660,7 @@ export default function SettingsPage() {
                   const url = URL.createObjectURL(blob);
                   const link = document.createElement("a");
                   link.href = url;
-                  link.download = `voxa-archive-${
+                  link.download = `que-archive-${
                     user?.username || "creator"
                   }.json`;
                   link.click();
@@ -699,19 +711,21 @@ export default function SettingsPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-black text-slate-900">
-                ✉️ Email Verification
+              <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <Mail className="h-4 w-4 text-[#FF5A36]" />
+                <span>Email Verification</span>
               </h2>
               <p className="text-xs text-slate-500">
                 {emailVerifStatus.email || "No email set"}
               </p>
             </div>
             {emailVerifStatus.email_verified ? (
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-extrabold text-emerald-700">
-                ✓ Email Verified
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
+                <Check className="h-3.5 w-3.5" />
+                <span>Email Verified</span>
               </span>
             ) : (
-              <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-extrabold text-amber-800">
+              <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-800">
                 Unverified
               </span>
             )}
@@ -791,13 +805,14 @@ export default function SettingsPage() {
 
       {/* Invite Friends & Referral Rewards (+100 Flame Coins) */}
       {user && (
-        <section className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-white to-rose-50 p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <section className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50/70 via-white to-rose-50/70 p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-black text-slate-900">
-              🎁 Invite Friends &amp; Earn +100 🔥 Each
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <Gift className="h-4 w-4 text-[#FF5A36]" />
+              <span>Invite Friends · Earn +100 Coins Each</span>
             </h2>
-            <p className="text-xs text-slate-600">
-              Share your personal invite link — when a friend signs up, you both get +100 🔥 Flame Coins!
+            <p className="text-xs text-slate-600 mt-0.5">
+              Share your personal invite link — when a friend signs up, you both receive +100 Flame Coins.
             </p>
           </div>
           <button
@@ -805,11 +820,12 @@ export default function SettingsPage() {
             onClick={() => {
               const url = `${window.location.origin}/signup?ref=${encodeURIComponent(user.username)}`;
               navigator.clipboard?.writeText(url).catch(() => {});
-              showToast("Invite link copied! Both you & your friend get +100 🔥!");
+              showToast("Invite link copied — you and your friend both get +100 Coins");
             }}
-            className="rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#e94d2b] transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#e94d2b] transition"
           >
-            🔗 Copy Invite Link
+            <Link2 className="h-3.5 w-3.5" />
+            <span>Copy Invite Link</span>
           </button>
         </section>
       )}
@@ -818,24 +834,26 @@ export default function SettingsPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-black text-slate-900">
-              🎨 Profile Accent Theme &amp; Shareable Stats
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <Palette className="h-4 w-4 text-[#FF5A36]" />
+              <span>Profile Card Theme &amp; Shareable Stats</span>
             </h2>
-            <p className="text-xs text-slate-500">
-              Personalize your profile accent and share your Voxa Wrapped stats card.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Personalize your Story Card gradient and copy your Que.fm summary stats.
             </p>
           </div>
           {user && (
             <button
               type="button"
               onClick={() => {
-                const text = `My Que.fm Vibe Stats 🔥\n• ${user.answered_count} Q&As Answered\n• ${user.voice_answers_count} Voice Notes\n• ${user.streak_days}d Flame Streak\nAsk me anything: ${window.location.origin}/u/${user.username}`;
+                const text = `My Que.fm Stats\n• ${user.answered_count} Q&As Answered\n• ${user.voice_answers_count} Voice Notes\n• ${user.streak_days}d Streak\nAsk me anything: ${window.location.origin}/@${user.username}`;
                 navigator.clipboard?.writeText(text).catch(() => {});
-                showToast("Que.fm Stats copied — paste on Stories or WhatsApp! 📊");
+                showToast("Que.fm stats copied to clipboard");
               }}
-              className="rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800 transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
-              📊 Share My Que.fm Stats
+              <BarChart2 className="h-3.5 w-3.5 text-[#FF5A36]" />
+              <span>Share My Stats</span>
             </button>
           )}
         </div>
@@ -884,22 +902,21 @@ export default function SettingsPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-              <span>Verified Profile Badge</span>
-              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[10px] font-black text-white">
-                ✓
-              </span>
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <span>Verified Profile Seal</span>
+              <VerifiedBadge size="sm" />
             </h2>
-            <p className="text-xs text-slate-500">
-              Complete all 4 milestones to unlock your official blue checkmark request.{" "}
-              <Link href="/policies" className="font-bold text-sky-600 hover:underline">
+            <p className="text-xs text-slate-500 mt-0.5">
+              Complete all 4 milestones to request your official Que.fm Verified Seal.{" "}
+              <Link href="/policies" className="font-semibold text-[#FF5A36] hover:underline">
                 View Policies →
               </Link>
             </p>
           </div>
           {user?.is_verified && (
-            <span className="rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-extrabold text-sky-700">
-              ✓ Verified
+            <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 border border-orange-200 px-3 py-1 text-xs font-bold text-[#FF5A36]">
+              <VerifiedBadge size="sm" />
+              <span>Verified</span>
             </span>
           )}
         </div>
@@ -907,15 +924,15 @@ export default function SettingsPage() {
         {/* 4-Milestone Verification Progress Checklist */}
         {!user?.is_verified && verifEligibility && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-extrabold text-slate-800">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-800">
               <span>Verification Milestones</span>
-              <span className="text-sky-600">
+              <span className="text-[#FF5A36]">
                 {verifEligibility.completed} / {verifEligibility.total} Completed
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#FF5A36] to-sky-500 transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-[#FF5A36] to-[#FF3B5C] transition-all duration-500"
                 style={{
                   width: `${Math.round(
                     (verifEligibility.completed / Math.max(1, verifEligibility.total)) * 100
@@ -927,13 +944,17 @@ export default function SettingsPage() {
               {verifEligibility.checks.map((chk) => (
                 <div
                   key={chk.id}
-                  className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
+                  className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold ${
                     chk.met
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                       : "bg-white text-slate-500 border border-slate-200"
                   }`}
                 >
-                  <span>{chk.met ? "✅" : "⬜"}</span>
+                  {chk.met ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                  )}
                   <span className="truncate">{chk.label}</span>
                 </div>
               ))}
@@ -942,12 +963,15 @@ export default function SettingsPage() {
         )}
 
         {user?.is_verified ? (
-          <div className="rounded-xl bg-sky-50/70 border border-sky-100 p-3 text-xs font-bold text-sky-800">
-            🎉 Your profile is officially verified! Your blue badge appears across Wall, Profile, and Story Cards.
+          <div className="rounded-xl bg-orange-50/70 border border-orange-200/80 p-3 text-xs font-semibold text-slate-800">
+            Your profile is officially verified. Your Que.fm Verified Seal appears across the Wall, your Profile, and Story Cards.
           </div>
         ) : verifRequest?.status === "pending" ? (
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-bold text-amber-800">
-            ⏳ Your verification request is pending admin review. Reason: &ldquo;{verifRequest.reason}&rdquo;
+          <div className="inline-flex items-center gap-2 w-full rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-800">
+            <Clock className="h-4 w-4 shrink-0" />
+            <span>
+              Your verification request is pending admin review. Reason: &ldquo;{verifRequest.reason}&rdquo;
+            </span>
           </div>
         ) : (
           <form
@@ -992,7 +1016,7 @@ export default function SettingsPage() {
               placeholder="Why should your account be verified? (e.g. Creator, Public Figure)"
               value={verifReason}
               onChange={(e) => setVerifReason(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
             />
             <input
               type="text"
@@ -1000,18 +1024,23 @@ export default function SettingsPage() {
               placeholder="Optional social link (Instagram, TikTok, X...)"
               value={verifSocialLink}
               onChange={(e) => setVerifSocialLink(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
             />
             <button
               type="submit"
               disabled={submittingVerif || (verifEligibility !== null && !verifEligibility.eligible)}
-              className="rounded-full bg-sky-500 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-sky-600 transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 transition disabled:opacity-50"
             >
-              {verifEligibility && !verifEligibility.eligible
-                ? `🔒 Complete ${verifEligibility.total - verifEligibility.completed} More Milestone(s) to Unlock`
-                : submittingVerif
-                ? "Submitting..."
-                : "Request Verified Badge ✓"}
+              {verifEligibility && !verifEligibility.eligible && (
+                <Lock className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {verifEligibility && !verifEligibility.eligible
+                  ? `Complete ${verifEligibility.total - verifEligibility.completed} More Milestone(s) to Unlock`
+                  : submittingVerif
+                  ? "Submitting..."
+                  : "Request Verified Seal"}
+              </span>
             </button>
           </form>
         )}

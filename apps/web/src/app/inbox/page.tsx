@@ -11,26 +11,30 @@ import {
   VibeFilterLevel,
 } from "@voxa/shared";
 import {
+  BarChart2,
   BarChart3,
   CheckCircle2,
   Crown,
   Dices,
   Eye,
+  EyeOff,
   Flame,
   Gift,
   Image as ImageIcon,
   Inbox,
   LogIn,
+  Megaphone,
   MessageSquareReply,
   Send,
   Share2,
+  ShieldCheck,
   Trash2,
   X,
+  Zap,
 } from "lucide-react";
 import {
   AUTH_USER_KEY,
   getStoredToken,
-  setStoredAuth,
   voxaApi,
 } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
@@ -132,7 +136,7 @@ export default function CreatorInboxPage() {
       setModePill("all");
       setQuestions((prev) => [newQ, ...prev]);
       setReplyingToId(newQ.id);
-      showToast("🎲 New random question delivered to your inbox!");
+      showToast("New random question delivered to your inbox");
     } catch {
       // ignore
     } finally {
@@ -229,8 +233,8 @@ export default function CreatorInboxPage() {
       playVoxaSfx("coin");
       showToast(
         question.is_super_ask
-          ? "👑 VIP Super Ask answered! (+45 🔥 Coins earned!)"
-          : "Answer posted! (+25 🔥 Coins earned)"
+          ? "VIP Super Ask answered (+45 Flame Coins earned)"
+          : "Answer posted (+25 Flame Coins earned)"
       );
       await loadInbox(statusTab, modePill);
     } catch (err: unknown) {
@@ -245,17 +249,17 @@ export default function CreatorInboxPage() {
     return (
       <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
         <Inbox className="mx-auto h-10 w-10 text-[#FF5A36]" />
-        <h1 className="text-xl font-black text-slate-900">
+        <h1 className="text-xl font-bold text-slate-900">
           Sign in to open your Inbox
         </h1>
         <p className="text-xs text-slate-500">
-          Create your own <span className="font-bold text-[#FF5A36]">voxa.fm/@username</span> link with 3 instant starter questions, or try a demo creator below.
+          Create your own <span className="font-semibold text-[#FF5A36]">que.fm/@username</span> link and start receiving anonymous questions and voice replies.
         </p>
 
         <div className="flex flex-col gap-2.5 pt-2">
           <Link
             href="/login"
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3 text-sm font-extrabold text-white shadow-sm hover:bg-[#e94d2b]"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#e94d2b]"
           >
             <LogIn className="h-4 w-4" />
             <span>Sign up or Log in</span>
@@ -308,10 +312,10 @@ export default function CreatorInboxPage() {
           <button
             type="button"
             onClick={() => setShowInsightsModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
           >
             <BarChart3 className="h-3.5 w-3.5 text-[#FF5A36]" />
-            <span>📊 Insights</span>
+            <span>Insights</span>
           </button>
 
           <button
@@ -338,15 +342,15 @@ export default function CreatorInboxPage() {
         </div>
       </div>
 
-      {/* Horizontal Filter Pills (Image 6) */}
+      {/* Horizontal Filter Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {(
           [
-            { id: "all", label: t.all },
-            { id: "vip", label: "👑 VIP Super Asks" },
-            { id: "friend", label: t.questionsTab },
-            { id: "shoutout", label: t.shoutoutsTab },
-            { id: "personal", label: t.personalTab },
+            { id: "all", label: t.all, icon: false },
+            { id: "vip", label: "VIP Super Asks", icon: true },
+            { id: "friend", label: t.questionsTab, icon: false },
+            { id: "shoutout", label: t.shoutoutsTab, icon: false },
+            { id: "personal", label: t.personalTab, icon: false },
           ] as const
         ).map((pill) => (
           <button
@@ -356,13 +360,14 @@ export default function CreatorInboxPage() {
               setStatusTab("pending");
               setModePill(pill.id);
             }}
-            className={`rounded-full px-4 py-1.5 text-xs font-extrabold whitespace-nowrap transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
               statusTab === "pending" && modePill === pill.id
                 ? "bg-slate-950 text-white shadow-sm"
                 : "bg-slate-200/70 text-slate-700 hover:bg-slate-200"
             }`}
           >
-            {pill.label}
+            {pill.icon && <Crown className="h-3.5 w-3.5 text-amber-500" />}
+            <span>{pill.label}</span>
           </button>
         ))}
 
@@ -491,21 +496,23 @@ export default function CreatorInboxPage() {
                       </span>
 
                       {q.is_super_ask && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-[#FF5A36] px-2.5 py-0.5 text-[10px] font-black text-white shadow-2xs">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-[#FF5A36] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-2xs">
                           <Crown className="h-3 w-3" />
-                          <span>👑 VIP Super Ask (+45 🔥 on reply)</span>
+                          <span>VIP Super Ask · +45 Coins</span>
                         </span>
                       )}
 
                       {q.question_mode === "shoutout" && (
-                        <span className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FF5A36]">
-                          👋 Shoutout
+                        <span className="inline-flex items-center gap-1 rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-[#FF5A36]">
+                          <Megaphone className="h-3 w-3" />
+                          <span>Shoutout</span>
                         </span>
                       )}
 
                       {q.question_mode === "versus" && (
-                        <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FF3B5C]">
-                          ❤️❤️ Versus Poll
+                        <span className="inline-flex items-center gap-1 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-[#FF3B5C]">
+                          <BarChart2 className="h-3 w-3" />
+                          <span>Versus Poll</span>
                         </span>
                       )}
 
@@ -544,15 +551,16 @@ export default function CreatorInboxPage() {
 
                     {/* Expanded Privacy-Safe Sender Clues Panel */}
                     {expandedClueId === q.id && (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-orange-200/80 bg-orange-50/50 p-2.5 text-[11px] font-bold text-slate-700">
-                        <span className="text-[#FF5A36] font-extrabold mr-1">
-                          🕵️ Safe Vibe Clues:
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-orange-200/80 bg-orange-50/50 p-2.5 text-[11px] font-semibold text-slate-700">
+                        <span className="inline-flex items-center gap-1 text-[#FF5A36] font-bold mr-1">
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>Safe Vibe Clues:</span>
                         </span>
                         {(q.safe_clues && q.safe_clues.length > 0
                           ? q.safe_clues
                           : [
-                              `📍 ${q.sender_hint || "Verified Mobile/Web"}`,
-                              "🛡️ Vibe Shield: SAFE",
+                              q.sender_hint || "Verified Mobile/Web",
+                              "Vibe Shield: Safe",
                             ]
                         ).map((clue, ci) => (
                           <span
@@ -601,17 +609,17 @@ export default function CreatorInboxPage() {
                           onVoiceReady={(payload) => setVoicePayload(payload)}
                         />
 
-                        {/* Feature 1: Mark as Secret Answer Checkbox (Unlock for 50 🔥 Coins) */}
-                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900 select-none">
+                        {/* Feature 1: Mark as Secret Answer Checkbox */}
+                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs font-semibold text-amber-900 select-none">
                           <input
                             type="checkbox"
                             checked={isSecretReply}
                             onChange={(e) => setIsSecretReply(e.target.checked)}
                             className="h-3.5 w-3.5 rounded accent-[#FF5A36]"
                           />
+                          <EyeOff className="h-3.5 w-3.5 text-[#FF5A36] shrink-0" />
                           <span>
-                            🙈 Secret Answer (Friends unlock for 50 🔥 Coins &
-                            you earn +25 🔥)
+                            Secret Answer (Friends unlock for 50 Coins · you earn +25)
                           </span>
                         </label>
 
@@ -680,17 +688,16 @@ export default function CreatorInboxPage() {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-[#FF3B5C] to-[#FF7A36] text-2xl shadow-lg">
-              🔥
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#FF3B5C] to-[#FF7A36] text-white shadow-lg">
+              <Flame className="h-7 w-7 fill-white" />
             </div>
 
-            <h3 className="text-lg font-black">
-              You have {currentUser?.coins_balance || 150} Flame Coins!
+            <h3 className="text-lg font-bold">
+              You have {currentUser?.coins_balance || 150} Flame Coins
             </h3>
-            <p className="mt-1 text-xs text-slate-300">
-              Earn +25 🔥 coins every time you answer a question, and spend
-              coins to boost your profile or unlock friends&apos; 🙈 Secret
-              Answers!
+            <p className="mt-1 text-xs text-slate-300 leading-relaxed">
+              Earn +25 coins every time you answer a question, and spend coins
+              to boost your profile or unlock Secret Answers.
             </p>
 
             <div className="mt-4 space-y-2">
@@ -711,10 +718,10 @@ export default function CreatorInboxPage() {
                     );
                   }
                 }}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-400/50 bg-amber-500/20 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-amber-500/30 transition"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-400/50 bg-amber-500/20 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition"
               >
                 <Gift className="h-3.5 w-3.5" />
-                <span>🎁 Claim Daily Flame Streak Bonus (+15–50 🔥)</span>
+                <span>Claim Daily Streak Bonus (+15–50 Coins)</span>
               </button>
 
               <button
@@ -725,19 +732,20 @@ export default function CreatorInboxPage() {
                     setCurrentUser(updated);
                     setShowCoinsModal(false);
                     showToast(
-                      `⚡ Profile Boosted to #1 on the Wall! (${updated.coins_balance} 🔥 left)`
+                      `Profile boosted to #1 on the Wall (${updated.coins_balance} Coins left)`
                     );
                   } catch (err: unknown) {
                     showToast(
                       err instanceof Error
                         ? err.message
-                        : "Need 50 🔥 Coins to boost"
+                        : "Need 50 Flame Coins to boost"
                     );
                   }
                 }}
-                className="w-full rounded-2xl border border-orange-400/50 bg-white/10 py-2.5 text-xs font-extrabold text-orange-300 hover:bg-white/15 transition"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-orange-400/50 bg-white/10 py-2.5 text-xs font-bold text-orange-300 hover:bg-white/15 transition"
               >
-                ⚡ Spend 50 🔥 — Boost My Profile to #1 on Wall
+                <Zap className="h-3.5 w-3.5 fill-orange-300" />
+                <span>Spend 50 Coins · Boost Profile to #1 on Wall</span>
               </button>
             </div>
 

@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
         source: "/@:username",
         destination: "/u/:username",
       },
+      {
+        source: "/%40:username",
+        destination: "/u/:username",
+      },
     ];
   },
 };
