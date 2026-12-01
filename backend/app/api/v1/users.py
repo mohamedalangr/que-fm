@@ -671,9 +671,15 @@ async def get_user_followers(
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[UserPublicProfile]:
     """
-    Returns the public list of users who follow `username`.
+    Returns the list of users who follow `username`.
+    Only the profile owner themselves can view their followers list.
     """
     clean_username = username.lstrip("@").strip().lower()
+    if not viewer or viewer.username.lower() != clean_username:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the account owner can view their followers list.",
+        )
 
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:

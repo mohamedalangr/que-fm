@@ -598,18 +598,29 @@ export default function PublicProfileAskPage() {
               </div>
               <div className="text-xs text-slate-400">{t.postsStat}</div>
             </div>
-            <button
-              type="button"
-              onClick={handleOpenFollowersModal}
-              className="hover:bg-slate-50 rounded-xl transition"
-            >
-              <div className="text-base font-bold text-slate-900">
-                {profile.followers_count}
+            {isOwnProfile ? (
+              <button
+                type="button"
+                onClick={handleOpenFollowersModal}
+                className="hover:bg-slate-50 rounded-xl transition"
+              >
+                <div className="text-base font-bold text-slate-900">
+                  {profile.followers_count}
+                </div>
+                <div className="text-xs text-[#FF5A36] font-semibold">
+                  {t.followersStat} ↗
+                </div>
+              </button>
+            ) : (
+              <div>
+                <div className="text-base font-bold text-slate-900">
+                  {profile.followers_count}
+                </div>
+                <div className="text-xs text-slate-400">
+                  {t.followersStat}
+                </div>
               </div>
-              <div className="text-xs text-[#FF5A36] font-semibold">
-                {t.followersStat} ↗
-              </div>
-            </button>
+            )}
             {isOwnProfile ? (
               <button
                 type="button"
@@ -1243,21 +1254,35 @@ export default function PublicProfileAskPage() {
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={handleOpenFollowersModal}
-                className="flex flex-col items-center rounded-xl p-1 hover:bg-slate-50 transition"
-              >
-                <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-sm">
-                  <UserPlus className="h-5 w-5" />
+              {isOwnProfile ? (
+                <button
+                  type="button"
+                  onClick={handleOpenFollowersModal}
+                  className="flex flex-col items-center rounded-xl p-1 hover:bg-slate-50 transition"
+                >
+                  <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-sm">
+                    <UserPlus className="h-5 w-5" />
+                  </div>
+                  <span className="text-lg font-black text-slate-900">
+                    {profile.followers_count}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#FF5A36]">
+                    {t.followersStat} ↗
+                  </span>
+                </button>
+              ) : (
+                <div className="flex flex-col items-center p-1">
+                  <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-sm">
+                    <UserPlus className="h-5 w-5" />
+                  </div>
+                  <span className="text-lg font-black text-slate-900">
+                    {profile.followers_count}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    {t.followersStat}
+                  </span>
                 </div>
-                <span className="text-lg font-black text-slate-900">
-                  {profile.followers_count}
-                </span>
-                <span className="text-[11px] font-semibold text-[#FF5A36]">
-                  {t.followersStat} ↗
-                </span>
-              </button>
+              )}
             </div>
             {isOwnProfile && (
               <button
