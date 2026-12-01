@@ -845,12 +845,12 @@ export default function CreatorInboxPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-3xl bg-slate-900 p-6 text-center text-white shadow-2xl animate-voxa-pop"
+            className="relative w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center text-slate-900 shadow-2xl animate-voxa-pop"
           >
             <button
               type="button"
               onClick={() => setShowCoinsModal(false)}
-              className="absolute right-4 top-4 rounded-full bg-white/10 p-1.5 text-slate-300 hover:bg-white/20"
+              className="absolute right-4 top-4 rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200"
             >
               <X className="h-4 w-4" />
             </button>
@@ -859,10 +859,10 @@ export default function CreatorInboxPage() {
               <Flame className="h-7 w-7 fill-white" />
             </div>
 
-            <h3 className="text-lg font-bold">
+            <h3 className="text-lg font-bold text-slate-900">
               You have {currentUser?.coins_balance || 150} Flame Coins
             </h3>
-            <p className="mt-1 text-xs text-slate-300 leading-relaxed">
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
               Earn +25 coins every time you answer a question, and spend coins
               to boost your profile or unlock Secret Answers.
             </p>
@@ -885,7 +885,7 @@ export default function CreatorInboxPage() {
                     );
                   }
                 }}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-400/50 bg-amber-500/20 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition"
               >
                 <Gift className="h-3.5 w-3.5" />
                 <span>Claim Daily Streak Bonus (+15–50 Coins)</span>
@@ -909,9 +909,9 @@ export default function CreatorInboxPage() {
                     );
                   }
                 }}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-orange-400/50 bg-white/10 py-2.5 text-xs font-bold text-orange-300 hover:bg-white/15 transition"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-orange-200 bg-orange-50 py-2.5 text-xs font-bold text-[#FF5A36] hover:bg-orange-100 transition"
               >
-                <Zap className="h-3.5 w-3.5 fill-orange-300" />
+                <Zap className="h-3.5 w-3.5 fill-[#FF5A36]" />
                 <span>Spend 50 Coins · Boost Profile to #1 on Wall</span>
               </button>
             </div>

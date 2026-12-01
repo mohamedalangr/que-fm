@@ -674,14 +674,14 @@ export default function PublicProfileAskPage() {
 
       {/* 24-Hour Live AMA Event Topic Banner */}
       {profile.ama_topic && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-900 px-4 py-3 text-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-200 bg-orange-50/70 px-4 py-3 text-slate-900 shadow-xs">
           <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
             <span className="rounded-full bg-[#FF5A36] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
               Live AMA
             </span>
             <span>{profile.ama_topic}</span>
           </div>
-          <span className="font-mono text-xs text-slate-300">
+          <span className="font-mono text-xs text-slate-500">
             Ends in 23h 42m
           </span>
         </div>
