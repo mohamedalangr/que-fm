@@ -366,7 +366,7 @@ export function Navbar() {
             <Link
               href="/wall"
               title="Community Wall"
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 pathname === "/wall"
                   ? "bg-orange-50 text-[#FF5A36]"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -379,7 +379,7 @@ export function Navbar() {
             <Link
               href="/following"
               title="People You Follow"
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 pathname?.startsWith("/following")
                   ? "bg-orange-50 text-[#FF5A36]"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -394,7 +394,7 @@ export function Navbar() {
             <Link
               href="/inbox"
               title="Questions Inbox"
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                 pathname?.startsWith("/inbox")
                   ? "bg-orange-50 text-[#FF5A36]"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -407,7 +407,7 @@ export function Navbar() {
             <Link
               href={profileHref}
               title={currentUser ? `@${currentUser.username}` : "My Profile"}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                 pathname?.startsWith("/u/")
                   ? "bg-orange-50 text-[#FF5A36]"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
