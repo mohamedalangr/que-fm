@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PROMPT_DECKS, QACardItem, UserPublicProfile } from "@voxa/shared";
 import {
+  BarChart2,
   BarChart3,
   Camera,
   Check,
@@ -15,9 +16,11 @@ import {
   Hash,
   Heart,
   Link as LinkIcon,
+  Lock,
   MapPin,
   MessageCircleQuestion,
   MessageSquare,
+  Pin,
   QrCode,
   Send,
   Share2,
@@ -68,8 +71,11 @@ export default function PublicProfileAskPage() {
     "all"
   );
 
-  // Unified One-Box Ask Composer on Profile
+  // Unified Ask & 2-Option Versus Poll Composer on Profile
+  const [askMode, setAskMode] = useState<"question" | "poll">("question");
   const [questionText, setQuestionText] = useState("");
+  const [pollOptA, setPollOptA] = useState("");
+  const [pollOptB, setPollOptB] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [isSuperAsk, setIsSuperAsk] = useState(false);
   const [sending, setSending] = useState(false);
@@ -123,20 +129,39 @@ export default function PublicProfileAskPage() {
 
   const handleAskSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile || questionText.trim().length < 2) return;
+    if (!profile) return;
+
+    const cleanA = pollOptA.trim();
+    const cleanB = pollOptB.trim();
+    if (askMode === "question") {
+      if (questionText.trim().length < 2) return;
+    } else {
+      if (!cleanA || !cleanB) return;
+    }
+
     setSending(true);
     setSentReceipt(null);
     try {
+      const computedBody =
+        askMode === "question"
+          ? questionText.trim()
+          : `${questionText.trim() ? `${questionText.trim()}: ` : ""}${cleanA} vs ${cleanB}`;
+
       const res = await voxaApi.submitQuestion({
         recipient_username: profile.username,
-        body: questionText.trim(),
+        body: computedBody,
         is_anonymous: isAnonymous,
+        question_mode: askMode === "poll" ? "versus" : "friend",
+        poll_option_a: askMode === "poll" ? cleanA : undefined,
+        poll_option_b: askMode === "poll" ? cleanB : undefined,
         is_super_ask: isSuperAsk,
       });
       playVoxaSfx(isSuperAsk ? "coin" : "success");
       setSentReceipt(res.message);
       if (res.vibe_shield_passed) {
         setQuestionText("");
+        setPollOptA("");
+        setPollOptB("");
         setIsSuperAsk(false);
       }
       setTimeout(() => setSentReceipt(null), 4000);
@@ -152,14 +177,30 @@ export default function PublicProfileAskPage() {
   const handleRollRandomPrompt = () => {
     const allPrompts = Object.values(PROMPT_DECKS).flatMap((d) => d.prompts);
     const next = allPrompts[Math.floor(Math.random() * allPrompts.length)];
+    setAskMode("question");
     setQuestionText(next);
   };
 
-  const handleCopyProfileUrl = () => {
+  const handleCopyProfileUrl = async () => {
     if (typeof window === "undefined" || !profile) return;
-    navigator.clipboard.writeText(
-      `${window.location.origin}/@${profile.username}`
-    );
+    const shareUrl = `${window.location.origin}/@${profile.username}`;
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      window.matchMedia("(max-width: 768px)").matches
+    ) {
+      try {
+        await navigator.share({
+          title: `${profile.display_name} (@${profile.username}) on Que.fm`,
+          text: `Ask @${profile.username} anything anonymously on Que.fm`,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // user cancelled or unsupported — fall back to clipboard
+      }
+    }
+    navigator.clipboard.writeText(shareUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
@@ -181,7 +222,7 @@ export default function PublicProfileAskPage() {
   ) => {
     if (typeof window === "undefined" || !profile) return;
     const shareUrl = `${window.location.origin}/@${profile.username}`;
-    const text = `Ask me anything anonymously on Voxa.fm!`;
+    const text = `Ask me anything anonymously on Que.fm!`;
     if (platform === "whatsapp") {
       window.open(
         `https://wa.me/?text=${encodeURIComponent(text + " " + shareUrl)}`,
@@ -270,9 +311,9 @@ export default function PublicProfileAskPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Banner Header (Image 2 Laptop & Image 3 Mobile) */}
+      {/* Top Banner Header (Mobile-Fit & Desktop Responsive) */}
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative h-44 sm:h-52 w-full bg-slate-900">
+        <div className="relative h-48 sm:h-56 w-full bg-slate-900">
           <img
             src={resolvedCover}
             alt="Cover"
@@ -284,35 +325,36 @@ export default function PublicProfileAskPage() {
             }
             className="h-full w-full cursor-pointer object-cover opacity-70 hover:opacity-80 transition"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-900/45 to-black/25" />
 
           {/* Top-Left Edit Cover Button (Own Profile Only) */}
           {isOwnProfile && (
             <button
               type="button"
               onClick={() => setMediaPickerTarget("cover")}
-              className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-sm hover:bg-[#FF5A36] hover:border-[#FF5A36] transition"
+              className="absolute left-3 sm:left-4 top-3 sm:top-4 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/40 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-[#FF5A36] hover:border-[#FF5A36] transition"
             >
               <Camera className="h-3.5 w-3.5" />
-              <span>Edit Cover</span>
+              <span className="hidden sm:inline">Edit Cover</span>
             </button>
           )}
 
           {/* Top-Right Action Buttons */}
-          <div className="absolute right-4 top-4 flex items-center gap-2">
+          <div className="absolute right-3 sm:right-4 top-3 sm:top-4 flex items-center gap-1.5 sm:gap-2">
             {isOwnProfile ? (
               <>
                 <button
                   type="button"
                   onClick={() => setInsightsOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-black/30 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
+                  title="Insights"
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-white/40 bg-black/30 px-2.5 sm:px-3 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
                 >
                   <BarChart3 className="h-3.5 w-3.5 text-[#FF5A36]" />
-                  <span>Insights</span>
+                  <span className="hidden sm:inline">Insights</span>
                 </button>
                 <Link
                   href="/settings"
-                  className="rounded-full border border-white/40 bg-black/30 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
+                  className="inline-flex h-8 items-center rounded-full border border-white/40 bg-black/30 px-3 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20 transition"
                 >
                   {t.editProfile}
                 </Link>
@@ -321,7 +363,7 @@ export default function PublicProfileAskPage() {
               <button
                 type="button"
                 onClick={handleToggleFollow}
-                className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                className={`rounded-full px-3.5 sm:px-4 py-1.5 text-xs font-bold transition ${
                   isFollowing
                     ? "bg-white text-slate-900"
                     : "bg-[#FF5A36] text-white shadow-sm"
@@ -336,10 +378,10 @@ export default function PublicProfileAskPage() {
               onClick={() => setQrOpen(true)}
               aria-label="Show Profile QR Code"
               title={t.qrCode}
-              className="flex h-8 items-center gap-1 rounded-full border border-white/40 bg-black/30 px-2.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20"
+              className="flex h-8 items-center gap-1 rounded-full border border-white/40 bg-black/30 px-2 sm:px-2.5 text-xs font-bold text-white backdrop-blur-sm hover:bg-white/20"
             >
               <QrCode className="h-3.5 w-3.5" />
-              <span>{t.qrCode}</span>
+              <span className="hidden sm:inline">{t.qrCode}</span>
             </button>
 
             <button
@@ -356,9 +398,9 @@ export default function PublicProfileAskPage() {
             </button>
           </div>
 
-          {/* Avatar with Mood Emoji Badge + @username + Display Name + Online Green Dot */}
-          <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-4">
-            <div className="flex items-center gap-4">
+          {/* Avatar with Mood Badge + @username + Display Name + Online Green Dot */}
+          <div className="absolute bottom-3.5 sm:bottom-4 left-3.5 sm:left-5 right-3.5 sm:right-5 flex items-end justify-between gap-3">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
               <div className="relative shrink-0">
                 <img
                   src={resolvedAvatar}
@@ -369,40 +411,40 @@ export default function PublicProfileAskPage() {
                       title: `@${profile.username} • Profile Picture`,
                     })
                   }
-                  className="h-20 w-20 sm:h-24 sm:w-24 cursor-pointer rounded-full border-4 border-white/90 bg-slate-800 object-cover shadow-xl hover:scale-105 transition"
+                  className="h-16 w-16 sm:h-24 sm:w-24 cursor-pointer rounded-full border-3 sm:border-4 border-white/90 bg-slate-800 object-cover shadow-xl hover:scale-105 transition"
                 />
                 {isOwnProfile ? (
                   <button
                     type="button"
                     onClick={() => setMediaPickerTarget("avatar")}
-                    title="Change Profile Picture (Camera or Gallery)"
-                    className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#FF5A36] text-white shadow-md ring-2 ring-slate-900 hover:bg-[#e94d2b] transition"
+                    title="Change Profile Picture"
+                    className="absolute -bottom-1 -right-1 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-[#FF5A36] text-white shadow-md ring-2 ring-slate-900 hover:bg-[#e94d2b] transition"
                   >
-                    <Camera className="h-4 w-4" />
+                    <Camera className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </button>
                 ) : (
                   <span
                     title="Current Mood"
-                    className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-base shadow-md ring-2 ring-slate-900"
+                    className="absolute -bottom-1 -right-1 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-amber-400 text-xs sm:text-base shadow-md ring-2 ring-slate-900"
                   >
                     {profile.mood_emoji || "😂"}
                   </span>
                 )}
               </div>
 
-              <div className="text-white">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
-                  <span>@{profile.username}</span>
+              <div className="text-white min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200 truncate">
+                  <span className="truncate">@{profile.username}</span>
                 </div>
 
-                <div className="flex items-center gap-2 mt-0.5">
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                <div className="flex items-center gap-1.5 sm:gap-2 mt-0.5 min-w-0">
+                  <h1 className="truncate text-lg sm:text-2xl font-bold tracking-tight text-white">
                     {profile.display_name}
                   </h1>
                   {profile.is_verified && <VerifiedBadge size="md" />}
                   <span
                     title={profile.is_online !== false ? "Active now" : "Offline"}
-                    className={`h-3 w-3 rounded-full ring-2 ring-slate-900 ${
+                    className={`h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0 rounded-full ring-2 ring-slate-900 ${
                       profile.is_online !== false
                         ? "bg-emerald-400"
                         : "bg-slate-500"
@@ -410,7 +452,7 @@ export default function PublicProfileAskPage() {
                   />
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-slate-300">
                   <span className="inline-flex items-center gap-1.5 me-1">
                     <span
                       className={`h-2 w-2 rounded-full ${
@@ -428,7 +470,7 @@ export default function PublicProfileAskPage() {
                       : "Offline"}
                   </span>
                   {resolveProfileMode(profile.mood_emoji) && (
-                    <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white">
                       {lang === "ar"
                         ? resolveProfileMode(profile.mood_emoji)?.labelAr
                         : resolveProfileMode(profile.mood_emoji)?.label}
@@ -500,34 +542,49 @@ export default function PublicProfileAskPage() {
 
       {/* Desktop 2-Column Layout (Left = One Unified Ask Box + Tabs + Feed, Right = 3 Stat Circles + About Sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 space-y-4">
-          {/* Unified Ask Box */}
+        <div className="lg:col-span-8 min-w-0 space-y-4">
+          {/* Unified Ask & 2-Option Poll Box */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 text-white shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-3.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  style={{
-                    backgroundColor: "var(--que-accent, #FF5A36)",
-                  }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white"
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div className="inline-flex items-center rounded-full border border-white/10 bg-white/5 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAskMode("question")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    askMode === "question"
+                      ? "bg-[#FF5A36] text-white"
+                      : "text-slate-300 hover:text-white"
+                  }`}
                 >
-                  <MessageCircleQuestion className="h-4 w-4" />
-                </span>
-                <span className="truncate text-sm font-semibold tracking-tight text-white">
-                  {isOwnProfile
-                    ? lang === "ar"
-                      ? "اسأل نفسك"
-                      : "Ask Yourself"
-                    : lang === "ar"
-                    ? `اسأل ${profile.display_name}`
-                    : `Ask ${profile.display_name}`}
-                </span>
+                  <MessageCircleQuestion className="h-3.5 w-3.5" />
+                  <span>
+                    {isOwnProfile
+                      ? lang === "ar"
+                        ? "اسأل نفسك"
+                        : "Ask Yourself"
+                      : lang === "ar"
+                      ? `اسأل ${profile.display_name.split(" ")[0]}`
+                      : `Ask ${profile.display_name.split(" ")[0]}`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAskMode("poll")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    askMode === "poll"
+                      ? "bg-[#FF5A36] text-white"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <BarChart2 className="h-3.5 w-3.5" />
+                  <span>{lang === "ar" ? "تصويت مقارن" : "Send a Poll"}</span>
+                </button>
               </div>
 
               <button
                 type="button"
                 onClick={handleRollRandomPrompt}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10 active:scale-95 transition"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 active:scale-95 transition"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[#FF5A36]" />
                 <span>{lang === "ar" ? "فكرة عشوائية" : "Random idea"}</span>
@@ -535,28 +592,89 @@ export default function PublicProfileAskPage() {
             </div>
 
             <form onSubmit={handleAskSubmit} className="space-y-3">
-              <div className="flex items-center gap-2 rounded-xl bg-white p-1.5 focus-within:ring-2 focus-within:ring-[#FF5A36]/60 transition">
-                <input
-                  type="text"
-                  dir="auto"
-                  maxLength={300}
-                  value={questionText}
-                  onChange={(e) => setQuestionText(e.target.value)}
-                  placeholder="What, when, why... ask"
-                  className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={sending || questionText.trim().length < 2}
-                  aria-label="Send question"
-                  style={{
-                    backgroundColor: "var(--que-accent, #FF5A36)",
-                  }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white hover:opacity-90 active:scale-95 disabled:opacity-40 transition"
-                >
-                  <Send className="h-4 w-4" />
-                </button>
-              </div>
+              {askMode === "question" ? (
+                <div className="flex items-center gap-2 rounded-xl bg-white p-1.5 focus-within:ring-2 focus-within:ring-[#FF5A36]/60 transition">
+                  <input
+                    type="text"
+                    dir="auto"
+                    maxLength={300}
+                    value={questionText}
+                    onChange={(e) => setQuestionText(e.target.value)}
+                    placeholder={
+                      lang === "ar"
+                        ? "ماذا، متى، لماذا... اكتب سؤالك"
+                        : "What, when, why... ask anything"
+                    }
+                    className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || questionText.trim().length < 2}
+                    aria-label="Send question"
+                    style={{
+                      backgroundColor: "var(--que-accent, #FF5A36)",
+                    }}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white hover:opacity-90 active:scale-95 disabled:opacity-40 transition"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    dir="auto"
+                    maxLength={120}
+                    value={questionText}
+                    onChange={(e) => setQuestionText(e.target.value)}
+                    placeholder={
+                      lang === "ar"
+                        ? "سؤال التصويت (اختياري — مثال: أيهما تختار؟)"
+                        : "Optional poll prompt (e.g. Which one wins for you?)"
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-xs font-medium text-white placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+                    <input
+                      type="text"
+                      dir="auto"
+                      required
+                      maxLength={42}
+                      value={pollOptA}
+                      onChange={(e) => setPollOptA(e.target.value)}
+                      placeholder={
+                        lang === "ar" ? "الخيار الأول (A)" : "Option A"
+                      }
+                      className="min-w-0 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      dir="auto"
+                      required
+                      maxLength={42}
+                      value={pollOptB}
+                      onChange={(e) => setPollOptB(e.target.value)}
+                      placeholder={
+                        lang === "ar" ? "الخيار الثاني (B)" : "Option B"
+                      }
+                      className="min-w-0 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        sending || !pollOptA.trim() || !pollOptB.trim()
+                      }
+                      style={{
+                        backgroundColor: "var(--que-accent, #FF5A36)",
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40 transition"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>{lang === "ar" ? "إرسال" : "Send Poll"}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
@@ -728,15 +846,15 @@ export default function PublicProfileAskPage() {
                   <span>{profile.location || "Cairo • Dubai"}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <LinkIcon className="h-4 w-4 text-slate-400" />
-                  <span className="font-bold text-[#FF5A36]">
-                    {profile.website_url || `voxa.fm/@${profile.username}`}
+                  <LinkIcon className="h-4 w-4 text-slate-400 shrink-0" />
+                  <span className="truncate font-bold text-[#FF5A36]">
+                    {profile.website_url || `que.fm/@${profile.username}`}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Hash className="h-4 w-4 text-slate-400" />
+                  <Hash className="h-4 w-4 text-slate-400 shrink-0" />
                   <span className="font-bold text-[#FF5A36]">
-                    {profile.hashtags || "#design #music #late_night #voxa"}
+                    {profile.hashtags || "#design #music #late_night #quefm"}
                   </span>
                 </div>
               </div>
@@ -783,19 +901,33 @@ export default function PublicProfileAskPage() {
             </div>
           ) : (
             <div className="space-y-3.5">
-              {answers.map((item) => (
-                <QACard
-                  key={item.answer_id}
-                  item={item}
-                  onOpenStoryModal={(c) => setStoryCardItem(c)}
-                  onPinChange={() =>
-                    fetchProfileData(
-                      mainTab === "top" ? "top" : "latest",
-                      subFilter
-                    )
-                  }
-                />
-              ))}
+              {[...answers]
+                .sort(
+                  (a, b) =>
+                    Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+                )
+                .map((item) => (
+                  <div key={item.answer_id} className="space-y-1.5">
+                    {item.is_pinned && (
+                      <div className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-[11px] font-bold text-[#FF5A36]">
+                        <Pin className="h-3 w-3" />
+                        <span>
+                          {lang === "ar" ? "إجابة مثبّتة" : "Pinned Highlight"}
+                        </span>
+                      </div>
+                    )}
+                    <QACard
+                      item={item}
+                      onOpenStoryModal={(c) => setStoryCardItem(c)}
+                      onPinChange={() =>
+                        fetchProfileData(
+                          mainTab === "top" ? "top" : "latest",
+                          subFilter
+                        )
+                      }
+                    />
+                  </div>
+                ))}
             </div>
           )}
         </div>
@@ -829,7 +961,7 @@ export default function PublicProfileAskPage() {
               </div>
 
               <div
-                title="Followers are private on Voxa.fm"
+                title="Followers are private on Que.fm"
                 className="flex flex-col items-center"
               >
                 <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-white shadow-sm">
@@ -838,8 +970,9 @@ export default function PublicProfileAskPage() {
                 <span className="text-lg font-black text-slate-900">
                   {profile.followers_count}
                 </span>
-                <span className="text-[11px] font-semibold text-slate-400">
-                  🔒 {t.followersStat}
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                  <Lock className="h-3 w-3" />
+                  <span>{t.followersStat}</span>
                 </span>
               </div>
             </div>
@@ -883,14 +1016,14 @@ export default function PublicProfileAskPage() {
                   href={`/@${profile.username}`}
                   className="truncate font-bold text-[#FF5A36] hover:underline"
                 >
-                  {profile.website_url || `voxa.fm/@${profile.username}`}
+                  {profile.website_url || `que.fm/@${profile.username}`}
                 </Link>
               </div>
 
               <div className="flex items-start gap-2">
                 <Hash className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
                 <span className="font-bold text-[#FF5A36]">
-                  {profile.hashtags || "#design #music #late_night #voxa"}
+                  {profile.hashtags || "#design #music #late_night #quefm"}
                 </span>
               </div>
             </div>

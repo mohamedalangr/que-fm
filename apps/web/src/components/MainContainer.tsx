@@ -10,7 +10,7 @@ export function MainContainer({ children }: { children: React.ReactNode }) {
 
   return (
     <main
-      className={`mx-auto w-full px-3.5 sm:px-4 py-5 sm:py-6 ${
+      className={`mx-auto w-full min-w-0 px-3 sm:px-4 py-4 sm:py-6 ${
         isAdmin ? "max-w-7xl" : isWide ? "max-w-5xl" : "max-w-4xl"
       }`}
     >

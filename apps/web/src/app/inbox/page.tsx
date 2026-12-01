@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AnswerType,
+  CardTheme,
   QACardItem,
   QuestionInboxItem,
   QuestionStatus,
@@ -11,9 +12,11 @@ import {
   VibeFilterLevel,
 } from "@voxa/shared";
 import {
+  Archive,
   BarChart2,
   BarChart3,
   CheckCircle2,
+  Clock,
   Crown,
   Dices,
   Eye,
@@ -25,6 +28,8 @@ import {
   LogIn,
   Megaphone,
   MessageSquareReply,
+  Palette,
+  Search,
   Send,
   Share2,
   ShieldCheck,
@@ -45,14 +50,28 @@ import { StoryLinkStickerModal } from "@/components/StoryLinkStickerModal";
 import { CreatorInsightsModal } from "@/components/CreatorInsightsModal";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
 
+const REPLY_CARD_THEMES: Array<{
+  id: CardTheme;
+  label: string;
+  swatch: string;
+}> = [
+  { id: "sunset-glow", label: "Coral", swatch: "#FF5A36" },
+  { id: "neon-pulse", label: "Violet", swatch: "#c026d3" },
+  { id: "cyber-mint", label: "Mint", swatch: "#10b981" },
+  { id: "midnight", label: "Midnight", swatch: "#6366f1" },
+  { id: "minimal-mono", label: "Mono", swatch: "#18181b" },
+];
+
 export default function CreatorInboxPage() {
-  const { t } = useVoxaLang();
+  const { lang, t } = useVoxaLang();
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
   const [statusTab, setStatusTab] = useState<QuestionStatus>("pending");
   const [modePill, setModePill] = useState<
     "all" | "vip" | "friend" | "shoutout" | "personal"
   >("all");
+  const [inboxQuery, setInboxQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"newest" | "vip">("newest");
   const [questions, setQuestions] = useState<QuestionInboxItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -60,6 +79,8 @@ export default function CreatorInboxPage() {
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [textReply, setTextReply] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
+  const [replyCardTheme, setReplyCardTheme] =
+    useState<CardTheme>("sunset-glow");
   const [isSecretReply, setIsSecretReply] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -99,6 +120,7 @@ export default function CreatorInboxPage() {
       setIsUnauthenticated(false);
       const me = await voxaApi.getMe();
       setCurrentUser(me);
+      setReplyCardTheme(me.theme_preference || "sunset-glow");
       if (typeof window !== "undefined") {
         window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(me));
       }
@@ -172,6 +194,24 @@ export default function CreatorInboxPage() {
     showToast(`Safety filter set to ${level}`);
   };
 
+  const handleDismissQuestion = async (q: QuestionInboxItem) => {
+    try {
+      await voxaApi.updateQuestionStatus(q.id, "hidden");
+      setQuestions((prev) => prev.filter((item) => item.id !== q.id));
+      if (replyingToId === q.id) setReplyingToId(null);
+      showToast(
+        lang === "ar"
+          ? "تمت أرشفة السؤال بهدوء"
+          : "Question archived from inbox"
+      );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("voxa-inbox-change"));
+      }
+    } catch {
+      showToast("Could not archive question");
+    }
+  };
+
   const handleDeleteOrBlock = async (q: QuestionInboxItem) => {
     await voxaApi.blockSender(q.id);
     showToast("Question deleted & sender blocked");
@@ -220,7 +260,7 @@ export default function CreatorInboxPage() {
         audio_url: uploadedAudioUrl,
         audio_duration_sec: audioDuration,
         waveform_peaks: voicePayload?.peaks,
-        card_theme: "sunset-glow",
+        card_theme: replyCardTheme,
         is_secret: isSecretReply,
       });
 
@@ -243,6 +283,25 @@ export default function CreatorInboxPage() {
       setPublishing(false);
     }
   };
+
+  const visibleQuestions = useMemo(() => {
+    const qLower = inboxQuery.trim().toLowerCase();
+    const filtered = questions.filter((q) => {
+      if (!qLower) return true;
+      return (
+        q.body.toLowerCase().includes(qLower) ||
+        (q.sender?.username || "").toLowerCase().includes(qLower) ||
+        (q.sender?.display_name || "").toLowerCase().includes(qLower)
+      );
+    });
+    if (sortOrder === "vip") {
+      return [...filtered].sort(
+        (a, b) =>
+          Number(Boolean(b.is_super_ask)) - Number(Boolean(a.is_super_ask))
+      );
+    }
+    return filtered;
+  }, [questions, inboxQuery, sortOrder]);
 
   // Clean Unauthenticated Prompt (when user logs out)
   if (!loading && isUnauthenticated) {
@@ -272,8 +331,8 @@ export default function CreatorInboxPage() {
   return (
     <div className="space-y-4">
       {toastMessage && (
-        <div className="fixed bottom-20 right-6 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-xl">
-          <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
+        <div className="fixed bottom-24 inset-x-4 sm:inset-x-auto sm:right-6 z-50 flex items-center justify-center sm:justify-start gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-xl">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#FF5A36]" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -384,10 +443,64 @@ export default function CreatorInboxPage() {
         </button>
       </div>
 
+      {/* Search + Sort Bar (Newest vs VIP First) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <input
+            type="text"
+            value={inboxQuery}
+            onChange={(e) => setInboxQuery(e.target.value)}
+            placeholder={
+              lang === "ar"
+                ? "ابحث داخل صندوق الوارد..."
+                : "Search incoming questions or @senders..."
+            }
+            className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-8 py-1.5 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+          />
+          {inboxQuery && (
+            <button
+              type="button"
+              onClick={() => setInboxQuery("")}
+              className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="inline-flex self-start sm:self-auto items-center rounded-full border border-slate-200 bg-white p-0.5 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setSortOrder("newest")}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+              sortOrder === "newest"
+                ? "bg-slate-900 text-white"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Clock className="h-3 w-3" />
+            <span>{lang === "ar" ? "الأحدث" : "Newest"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortOrder("vip")}
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+              sortOrder === "vip"
+                ? "bg-slate-900 text-white"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Crown className="h-3 w-3 text-amber-500" />
+            <span>{lang === "ar" ? "VIP أولاً" : "VIP First"}</span>
+          </button>
+        </div>
+      </div>
+
       {/* Green Status Strip from Image 1: "You have X new questions :)" */}
       {statusTab === "pending" && (
-        <div className="flex items-center justify-between rounded-xl bg-[#A3C940] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm">
-          <span>{t.newQuestionsBanner(questions.length)}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#A3C940] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm">
+          <span>{t.newQuestionsBanner(visibleQuestions.length)}</span>
           {currentUser && (
             <select
               value={currentUser.vibe_filter_level}
@@ -411,29 +524,43 @@ export default function CreatorInboxPage() {
         </div>
       )}
 
-      {/* Clean White Divider List of Questions (Image 1) */}
+      {/* Clean White Divider List of Questions */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
         {loading ? (
           <div className="p-8 text-center text-xs text-slate-400">
             Loading your inbox...
           </div>
-        ) : questions.length === 0 ? (
+        ) : visibleQuestions.length === 0 ? (
           <div className="p-10 text-center space-y-3">
             <Inbox className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="text-sm font-extrabold text-slate-700">
-              No questions in this tab right now
+            <p className="text-sm font-bold text-slate-700">
+              {inboxQuery
+                ? lang === "ar"
+                  ? "لا توجد أسئلة مطابقة لبحثك"
+                  : "No questions match your search"
+                : "No questions in this tab right now"}
             </p>
-            <button
-              type="button"
-              onClick={handleReceiveRandomQuestion}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white shadow-xs"
-            >
-              <Dices className="h-4 w-4" />
-              <span>Give me a Random Question</span>
-            </button>
+            {inboxQuery ? (
+              <button
+                type="button"
+                onClick={() => setInboxQuery("")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
+              >
+                <span>{lang === "ar" ? "مسح البحث" : "Clear Search"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleReceiveRandomQuestion}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-semibold text-white shadow-xs"
+              >
+                <Dices className="h-4 w-4" />
+                <span>Give me a Random Question</span>
+              </button>
+            )}
           </div>
         ) : (
-          questions.map((q, idx) => {
+          visibleQuestions.map((q, idx) => {
             const isReplying = replyingToId === q.id;
             return (
               <div
@@ -471,14 +598,24 @@ export default function CreatorInboxPage() {
                         {q.body}
                       </p>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteOrBlock(q)}
-                        title="Delete & Block Sender"
-                        className="text-slate-300 hover:text-rose-500 p-1"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleDismissQuestion(q)}
+                          title="Archive / Dismiss politely (without blocking sender)"
+                          className="rounded-lg p-1 text-slate-300 hover:bg-slate-100 hover:text-slate-600 transition"
+                        >
+                          <Archive className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOrBlock(q)}
+                          title="Delete & Block Sender"
+                          className="rounded-lg p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-500 transition"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
@@ -608,6 +745,36 @@ export default function CreatorInboxPage() {
                         <VoiceRecorderStudio
                           onVoiceReady={(payload) => setVoicePayload(payload)}
                         />
+
+                        {/* Story Card Theme Swatch Selector */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                            <Palette className="h-3.5 w-3.5 text-[#FF5A36]" />
+                            <span>
+                              {lang === "ar" ? "ثيم البطاقة:" : "Card Theme:"}
+                            </span>
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {REPLY_CARD_THEMES.map((th) => (
+                              <button
+                                key={th.id}
+                                type="button"
+                                onClick={() => setReplyCardTheme(th.id)}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${
+                                  replyCardTheme === th.id
+                                    ? "border-slate-900 bg-slate-900 text-white"
+                                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
+                                }`}
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full"
+                                  style={{ backgroundColor: th.swatch }}
+                                />
+                                <span>{th.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
 
                         {/* Feature 1: Mark as Secret Answer Checkbox */}
                         <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs font-semibold text-amber-900 select-none">
