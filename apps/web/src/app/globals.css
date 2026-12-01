@@ -194,20 +194,36 @@ html.voxa-dark .hover\:bg-white:hover {
 }
 
 html.voxa-dark .bg-slate-50,
+html.voxa-dark .bg-slate-50\/60,
 html.voxa-dark .bg-slate-50\/70,
 html.voxa-dark .bg-slate-50\/80,
 html.voxa-dark .bg-slate-100,
+html.voxa-dark .bg-slate-200\/70,
 html.voxa-dark .hover\:bg-slate-50:hover,
 html.voxa-dark .hover\:bg-slate-100:hover,
 html.voxa-dark .hover\:bg-slate-200:hover {
   background-color: #262238 !important;
 }
 
+html.voxa-dark .border-slate-100,
+html.voxa-dark .border-slate-200,
+html.voxa-dark .border-slate-200\/80,
+html.voxa-dark .border-slate-200\/90,
+html.voxa-dark .border-slate-300,
+html.voxa-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.voxa-dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #312c47 !important;
+}
+
 /* Deep Translucent Tints for Pastel Cards & Gradients in Dark Mode */
 html.voxa-dark .bg-orange-50,
+html.voxa-dark .bg-orange-50\/40,
+html.voxa-dark .bg-orange-50\/50,
+html.voxa-dark .bg-orange-50\/70,
 html.voxa-dark .bg-orange-50\/90,
 html.voxa-dark .bg-orange-100,
-html.voxa-dark .from-orange-50 {
+html.voxa-dark .from-orange-50,
+html.voxa-dark .from-orange-50\/70 {
   background-color: rgba(255, 90, 54, 0.14) !important;
   --tw-gradient-from: rgba(255, 90, 54, 0.16) var(--tw-gradient-from-position) !important;
 }
