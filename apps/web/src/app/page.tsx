@@ -5,9 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BarChart2,
   CheckCircle2,
-  MessageCircleQuestion,
+  Compass,
+  EyeOff,
+  Flame,
+  Heart,
+  Link2,
   Mic,
+  Pause,
+  Play,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -15,6 +22,7 @@ import {
 } from "lucide-react";
 import { getStoredToken, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { playVoxaSfx } from "@/lib/sfx";
 import { SupportFaqSection } from "@/components/SupportFaqSection";
 import { MobileAppDownloadCard } from "@/components/MobileAppDownloadCard";
 import { VerifiedBadge } from "@/components/QueBadges";
@@ -29,11 +37,31 @@ export default function StandaloneLandingPage() {
     reason: string;
   } | null>(null);
 
+  // Interactive Hero Preview State
+  const [heroTab, setHeroTab] = useState<"voice" | "poll" | "story">("voice");
+  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [demoStep, setDemoStep] = useState(0);
+  const [demoPollChoice, setDemoPollChoice] = useState<"a" | "b">("a");
+
   useEffect(() => {
     if (getStoredToken()) {
       router.replace("/wall");
     }
   }, [router]);
+
+  useEffect(() => {
+    if (!demoPlaying) return;
+    const id = window.setInterval(() => {
+      setDemoStep((prev) => {
+        if (prev >= 14) {
+          setDemoPlaying(false);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 220);
+    return () => window.clearInterval(id);
+  }, [demoPlaying]);
 
   useEffect(() => {
     const cleaned = claimHandle
@@ -82,6 +110,13 @@ export default function StandaloneLandingPage() {
         </Link>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <Link
+            href="/wall"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:text-slate-900 transition"
+          >
+            <Compass className="h-3.5 w-3.5 text-[#FF5A36]" />
+            <span>{lang === "ar" ? "تصفح الحائط" : "Explore Wall"}</span>
+          </Link>
           <button
             type="button"
             onClick={toggleLang}
@@ -97,7 +132,7 @@ export default function StandaloneLandingPage() {
           </Link>
           <Link
             href="/signup"
-            className="rounded-full bg-[#FF5A36] px-3.5 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
+            className="rounded-full bg-[#FF5A36] px-3.5 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#e94d2b] transition"
           >
             {t.signup}
           </Link>
@@ -105,7 +140,7 @@ export default function StandaloneLandingPage() {
       </header>
 
       {/* Flagship Split Hero Section */}
-      <section className="relative mx-auto w-full max-w-5xl px-0 sm:px-2 pt-8 pb-10 sm:pt-14 sm:pb-16">
+      <section className="relative mx-auto w-full max-w-5xl px-0 sm:px-2 pt-8 pb-10 sm:pt-12 sm:pb-14">
         <div className="grid items-center gap-10 lg:grid-cols-12">
           {/* Left Column: Headline + Claim Bar */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-start animate-voxa-fade-up">
@@ -130,10 +165,10 @@ export default function StandaloneLandingPage() {
             <div className="max-w-lg mx-auto lg:mx-0 space-y-2.5">
               <form
                 onSubmit={handleClaimSubmit}
-                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-3xl border-2 border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/5 focus-within:border-[#FF5A36] transition"
+                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border-2 border-slate-200 bg-white p-2 shadow-lg shadow-slate-900/5 focus-within:border-[#FF5A36] transition"
               >
-                <div className="flex flex-1 items-center px-3.5 py-2" dir="ltr">
-                  <span className="text-base font-extrabold text-slate-400 select-none">
+                <div className="flex flex-1 items-center px-3 py-2" dir="ltr">
+                  <span className="text-base font-bold text-slate-400 select-none">
                     que.fm/@
                   </span>
                   <input
@@ -141,7 +176,7 @@ export default function StandaloneLandingPage() {
                     value={claimHandle}
                     onChange={(e) => setClaimHandle(e.target.value)}
                     placeholder="yourname"
-                    className="w-full bg-transparent text-base font-black text-slate-900 placeholder-slate-300 focus:outline-none"
+                    className="w-full bg-transparent text-base font-bold text-slate-900 placeholder-slate-300 focus:outline-none"
                   />
                 </div>
 
@@ -156,7 +191,7 @@ export default function StandaloneLandingPage() {
 
               {availability && (
                 <div
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold ${
                     availability.available
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                       : "bg-rose-50 text-rose-700 border border-rose-200"
@@ -179,90 +214,316 @@ export default function StandaloneLandingPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1 text-xs font-bold text-slate-500">
-                <span>✓ {lang === "ar" ? "مجاني 100%" : "100% Free"}</span>
-                <span>🛡️ {lang === "ar" ? "بدون بوتات" : "Zero Bots"}</span>
-                <span>🎙️ {lang === "ar" ? "ردود صوتية 15ث" : "15s Voice Replies"}</span>
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1 text-xs font-semibold text-slate-500">
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>{lang === "ar" ? "مجاني 100%" : "100% Free"}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#FF5A36]" />
+                  <span>{lang === "ar" ? "بدون بوتات" : "Zero Bots"}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Mic className="h-3.5 w-3.5 text-[#FF5A36]" />
+                  <span>
+                    {lang === "ar" ? "ردود صوتية 15ث" : "15s Voice Replies"}
+                  </span>
+                </span>
                 <Link
-                  href="/login"
-                  className="text-[#FF5A36] underline hover:text-[#e94d2b]"
+                  href="/wall"
+                  className="text-[#FF5A36] hover:underline font-bold"
                 >
-                  {t.loginHere}
+                  {lang === "ar" ? "تصفح الحائط ←" : "Explore Wall →"}
                 </Link>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Live Interactive Q&A Card Preview */}
+          {/* Right Column: Interactive Multi-Mode Q&A Card Preview */}
           <div className="lg:col-span-5">
-            <div className="relative mx-auto max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl shadow-slate-900/10 voxa-card-hover">
-              <div className="flex items-center justify-between mb-3">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-[10px] font-black text-white">
-                  🕵️ {lang === "ar" ? "سؤال مجهول" : "Anonymous Ask"}
-                </span>
-                <span className="rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FF5A36]">
-                  🛡️ Vibe Shield ✓
-                </span>
+            <div className="mx-auto max-w-sm space-y-2.5">
+              {/* Interactive Preview Mode Switcher */}
+              <div className="flex items-center justify-center gap-1 rounded-2xl border border-slate-200/80 bg-white/80 p-1 shadow-2xs">
+                {(
+                  [
+                    {
+                      id: "voice",
+                      label: lang === "ar" ? "رد صوتي" : "Voice Reply",
+                      icon: Mic,
+                    },
+                    {
+                      id: "poll",
+                      label: lang === "ar" ? "تصويت" : "Live Poll",
+                      icon: BarChart2,
+                    },
+                    {
+                      id: "story",
+                      label: lang === "ar" ? "بطاقة ستوري" : "Story Card",
+                      icon: Share2,
+                    },
+                  ] as const
+                ).map((tab) => {
+                  const Icon = tab.icon;
+                  const active = heroTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setHeroTab(tab.id)}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
+                        active
+                          ? "bg-slate-900 text-white shadow-2xs"
+                          : "text-slate-500 hover:text-slate-900"
+                      }`}
+                    >
+                      <Icon className="h-3 w-3" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
-              <p className="text-sm font-black text-slate-900 leading-snug mb-4">
-                {lang === "ar"
-                  ? "ما هو أفضل قرار اتخذته هذه السنة ولا أحد يعرف عنه؟ 👀"
-                  : "What’s the boldest decision you made this year that nobody knows about? 👀"}
-              </p>
+              <div className="relative rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/5">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-[10px] font-semibold text-white">
+                    <EyeOff className="h-3 w-3 text-slate-300" />
+                    <span>
+                      {lang === "ar" ? "سؤال مجهول" : "Anonymous Ask"}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#FF5A36]">
+                    <ShieldCheck className="h-3 w-3" />
+                    <span>Vibe Shield</span>
+                  </span>
+                </div>
 
-              <div className="flex items-center gap-2.5 mb-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#FF5A36] to-[#FF2E63] text-sm font-black text-white">
-                  V
-                </div>
-                <div>
-                  <div className="flex items-center gap-1 text-xs font-bold text-slate-900">
-                    <span>Que.fm Creator</span>
-                    <VerifiedBadge size="sm" />
-                  </div>
-                  <div className="text-[10px] font-semibold text-slate-400">
-                    Just now • 15s Voice Note
-                  </div>
-                </div>
-              </div>
+                {heroTab === "voice" && (
+                  <>
+                    <p className="text-sm font-bold text-slate-900 leading-snug mb-4">
+                      {lang === "ar"
+                        ? "ما هو أجرأ قرار اتخذته هذه السنة ولا أحد يعرف عنه؟"
+                        : "What’s the boldest decision you made this year that nobody knows about?"}
+                    </p>
 
-              {/* Stylized 15s Voice Waveform Preview */}
-              <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#FF5A36] to-[#FF2E63] px-4 py-3 text-white shadow-md">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#FF5A36] font-black text-xs">
-                  ▶
-                </div>
-                <div className="flex flex-1 items-center gap-1 h-7">
-                  {[35, 70, 50, 95, 65, 85, 45, 90, 60, 40, 80, 55, 75, 40].map(
-                    (h, i) => (
-                      <span
-                        key={i}
-                        style={{ height: `${h}%` }}
-                        className="flex-1 rounded-full bg-white/85"
+                    <div className="flex items-center gap-2.5 mb-3">
+                      <img
+                        src="/voxa-mark.svg"
+                        alt="Que.fm Creator"
+                        className="h-9 w-9 rounded-full shadow-xs"
                       />
-                    )
-                  )}
-                </div>
-                <span className="font-mono text-[11px] font-extrabold">0:12</span>
-              </div>
+                      <div>
+                        <div className="flex items-center gap-1 text-xs font-bold text-slate-900">
+                          <span>@layla</span>
+                          <VerifiedBadge size="sm" />
+                        </div>
+                        <div className="text-[10px] font-medium text-slate-400">
+                          {lang === "ar"
+                            ? "الآن • ملاحظة صوتية 12ث"
+                            : "Just now • 12s Voice Note"}
+                        </div>
+                      </div>
+                    </div>
 
-              <div className="mt-3 flex items-center justify-between text-[11px] font-bold text-slate-400">
-                <span>❤️ 128 • 🔥 42 • 😂 19</span>
-                <span className="text-[#FF5A36]">Share Story →</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playVoxaSfx("chime");
+                        setDemoPlaying((p) => !p);
+                      }}
+                      className="flex w-full items-center gap-3 rounded-2xl bg-[#FF5A36] px-4 py-3 text-white shadow-sm hover:bg-[#e94d2b] transition"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#FF5A36]">
+                        {demoPlaying ? (
+                          <Pause className="h-3.5 w-3.5 fill-current" />
+                        ) : (
+                          <Play className="h-3.5 w-3.5 fill-current ms-0.5" />
+                        )}
+                      </span>
+                      <span className="flex flex-1 items-center gap-1 h-7">
+                        {[35, 70, 50, 95, 65, 85, 45, 90, 60, 40, 80, 55, 75, 40].map(
+                          (h, i) => (
+                            <span
+                              key={i}
+                              style={{ height: `${h}%` }}
+                              className={`flex-1 rounded-full transition-opacity ${
+                                demoPlaying && i <= demoStep
+                                  ? "bg-white"
+                                  : "bg-white/55"
+                              }`}
+                            />
+                          )
+                        )}
+                      </span>
+                      <span className="font-mono text-[11px] font-bold">
+                        0:{String(demoPlaying ? Math.min(12, demoStep) : 12).padStart(2, "0")}
+                      </span>
+                    </button>
+                  </>
+                )}
+
+                {heroTab === "poll" && (
+                  <>
+                    <p className="text-sm font-bold text-slate-900 leading-snug mb-3.5">
+                      {lang === "ar"
+                        ? "السهر للعمل ليلاً أم الاستيقاظ مبكراً — أيهما تفضل؟"
+                        : "Late-night deep work vs early-morning focus — which wins?"}
+                    </p>
+                    <div className="space-y-2 mb-2">
+                      {(
+                        [
+                          {
+                            id: "a",
+                            label:
+                              lang === "ar" ? "السهر ليلاً" : "Late-night flow",
+                            pct: demoPollChoice === "a" ? 68 : 64,
+                          },
+                          {
+                            id: "b",
+                            label:
+                              lang === "ar"
+                                ? "الصباح الباكر"
+                                : "Early-morning focus",
+                            pct: demoPollChoice === "a" ? 32 : 36,
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            playVoxaSfx("pop");
+                            setDemoPollChoice(opt.id);
+                          }}
+                          className={`relative w-full overflow-hidden rounded-xl border px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between transition ${
+                            demoPollChoice === opt.id
+                              ? "border-[#FF5A36] bg-orange-50/50 text-slate-900"
+                              : "border-slate-200 bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          <span className="font-bold text-[#FF5A36]">
+                            {opt.pct}%
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {heroTab === "story" && (
+                  <div className="rounded-2xl bg-slate-900 p-4 text-center text-white space-y-2.5">
+                    <div className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-orange-300">
+                      <span>que.fm/@layla</span>
+                    </div>
+                    <p className="text-xs font-semibold text-slate-200">
+                      {lang === "ar"
+                        ? "اسألني أي شيء بهوية مجهولة — سأرد بصوتي!"
+                        : "Ask me anything anonymously — replying with voice notes!"}
+                    </p>
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-3.5 py-1.5 text-[11px] font-bold text-white">
+                      <Link2 className="h-3 w-3" />
+                      <span>
+                        {lang === "ar"
+                          ? "جاهزة لستوري إنستغرام وتيك توك"
+                          : "Ready for IG & TikTok Stories"}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                  <span className="inline-flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1">
+                      <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" />
+                      128
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Flame className="h-3.5 w-3.5 text-amber-500" />
+                      42
+                    </span>
+                  </span>
+                  <Link
+                    href="/signup"
+                    className="text-[#FF5A36] font-bold hover:underline"
+                  >
+                    {lang === "ar" ? "جرّبها الآن ←" : "Try yours →"}
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* How It Works 3-Step Strip */}
-        <div className="mt-14 grid grid-cols-1 sm:grid-cols-3 gap-4 text-start">
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs voxa-card-hover">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-50 text-[#FF5A36]">
+        {/* Minimal 3-Step "How Que.fm Works" Flow Strip */}
+        <div className="mt-12 rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-2xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 divide-y sm:divide-y-0 sm:divide-x sm:rtl:divide-x-reverse divide-slate-100">
+            {[
+              {
+                step: "1",
+                title:
+                  lang === "ar"
+                    ? "احجز رابطك que.fm/@you"
+                    : "Claim que.fm/@you",
+                desc:
+                  lang === "ar"
+                    ? "أنشئ صفحتك الشخصية في أقل من 15 ثانية."
+                    : "Set up your personal Q&A profile in 15 seconds.",
+              },
+              {
+                step: "2",
+                title:
+                  lang === "ar"
+                    ? "شاركه في ستوري إنستغرام أو واتساب"
+                    : "Drop it on your Story or Bio",
+                desc:
+                  lang === "ar"
+                    ? "استقبل أسئلة صريحة بهوية مجهولة أو علنية."
+                    : "Friends ask anonymously or openly in one tap.",
+              },
+              {
+                step: "3",
+                title:
+                  lang === "ar"
+                    ? "رد بصوتك أو بنص أو بتصويت"
+                    : "Reply with Voice, Text, or Polls",
+                desc:
+                  lang === "ar"
+                    ? "انشر إجاباتك على حائطك وشاركها كبطاقة ستوري."
+                    : "Share sleek 9:16 Story Cards back to your followers.",
+              },
+            ].map((item, idx) => (
+              <div
+                key={item.step}
+                className={`flex items-start gap-3 ${
+                  idx > 0 ? "pt-3 sm:pt-0 sm:ps-5" : ""
+                }`}
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
+                  {item.step}
+                </span>
+                <div>
+                  <div className="text-xs font-bold text-slate-900">
+                    {item.title}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {item.desc}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Core Platform Pillars */}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-start">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs voxa-card-hover">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#FF5A36]">
               <Mic className="h-5 w-5" />
             </div>
-            <div className="text-[10px] font-black uppercase tracking-wider text-[#FF5A36] mb-1">
-              01 • {lang === "ar" ? "الصوت والنص" : "Voice & Text"}
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#FF5A36] mb-1">
+              01 · {lang === "ar" ? "الصوت والنص" : "Voice & Text"}
             </div>
-            <h3 className="text-sm font-extrabold text-slate-900 mb-1">
+            <h3 className="text-sm font-bold text-slate-900 mb-1">
               {t.feat1Title}
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -270,14 +531,14 @@ export default function StandaloneLandingPage() {
             </p>
           </div>
 
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs voxa-card-hover">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs voxa-card-hover">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-600 mb-1">
-              02 • {lang === "ar" ? "أمان ذكي" : "Smart Safety"}
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1">
+              02 · {lang === "ar" ? "أمان ذكي" : "Smart Safety"}
             </div>
-            <h3 className="text-sm font-extrabold text-slate-900 mb-1">
+            <h3 className="text-sm font-bold text-slate-900 mb-1">
               {t.feat2Title}
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -285,14 +546,14 @@ export default function StandaloneLandingPage() {
             </p>
           </div>
 
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs voxa-card-hover">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-50 text-[#FF2E63]">
-              <Share2 className="h-5 w-5" />
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs voxa-card-hover">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+              <Sparkles className="h-5 w-5" />
             </div>
-            <div className="text-[10px] font-black uppercase tracking-wider text-[#FF2E63] mb-1">
-              03 • {lang === "ar" ? "مشاركة فورية" : "Instant Share"}
+            <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600 mb-1">
+              03 · {lang === "ar" ? "مشاركة فورية" : "Instant Share"}
             </div>
-            <h3 className="text-sm font-extrabold text-slate-900 mb-1">
+            <h3 className="text-sm font-bold text-slate-900 mb-1">
               {t.feat3Title}
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -311,12 +572,15 @@ export default function StandaloneLandingPage() {
       {/* Minimal Landing Footer */}
       <footer className="border-t border-slate-200/80 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
         <div>
-          <span className="font-black text-slate-900">
+          <span className="font-bold text-slate-900">
             que<span className="text-[#FF5A36]">.fm</span>
           </span>{" "}
-          © 2026 • {t.landingBadge}
+          © 2026 · {t.landingBadge}
         </div>
-        <div className="flex items-center gap-5 font-bold text-slate-500">
+        <div className="flex flex-wrap items-center justify-center gap-5 font-semibold text-slate-500">
+          <Link href="/wall" className="hover:text-[#FF5A36]">
+            {lang === "ar" ? "الحائط العام" : "Explore Wall"}
+          </Link>
           <Link href="/policies" className="hover:text-[#FF5A36]">
             {lang === "ar" ? "السياسات والشروط" : "Policies & Rules"}
           </Link>

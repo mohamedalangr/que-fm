@@ -19,10 +19,10 @@ const FAQ_ITEMS = [
     aAr: "يمكن لصناع المحتوى تسجيل ملاحظة صوتية لمدة 15 ثانية مباشرة من الموقع أو التطبيق، وتظهر بموجة صوتية تفاعلية قابلة للمشاركة كبطاقة ستوري.",
   },
   {
-    q: "How can I get a Verified Profile Badge ✓?",
-    qAr: "كيف أحصل على شارة التوثيق الزرقاء ✓؟",
-    a: "Open Settings on Web or Mobile, fill out the Verified Profile Badge card with your reason and optional social link, and our Admin Controller team will review and approve it.",
-    aAr: "افتح الإعدادات في الموقع أو التطبيق، قدّم طلب شارة التوثيق مع السبب ورابط حسابك، وسيقوم فريق الإدارة بمراجعته والموافقة عليه.",
+    q: "How can I earn the Que.fm Verified Seal?",
+    qAr: "كيف أحصل على شارة التوثيق الرسمية في Que.fm؟",
+    a: "Complete your profile milestones in Settings and submit a Verified Seal request with your social link — our Platform Controller team reviews and grants the official scalloped Que.fm seal.",
+    aAr: "أكمل متطلبات ملفك الشخصي من الإعدادات وقدّم طلب التوثيق مع رابط حسابك، وسيقوم فريق الإدارة بمراجعته ومنحك شارة Que.fm الرسمية.",
   },
   {
     q: "Can I contact Admin even without an account?",
@@ -116,10 +116,10 @@ export function SupportFaqSection() {
       className="mx-auto mt-10 sm:mt-14 w-full max-w-5xl px-0 sm:px-2 pb-12 sm:pb-16 grid gap-5 sm:gap-6 md:grid-cols-2"
     >
       {/* Left: Platform FAQ Accordion */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-3">
         <div className="flex items-center gap-2 mb-2">
-          <HelpCircle className="h-5 w-5 text-[#FF5A36]" />
-          <h2 className="text-lg font-black text-slate-900">
+          <HelpCircle className="h-5 w-5 text-[#FF5A36] shrink-0" />
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">
             {lang === "ar" ? "الأسئلة الشائعة عن Que.fm" : "Frequently Asked Questions"}
           </h2>
         </div>
@@ -156,23 +156,23 @@ export function SupportFaqSection() {
       </div>
 
       {/* Right: Guest & User Inquiry Form + Reply Tracker */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Mail className="h-5 w-5 text-[#FF5A36]" />
-            <h2 className="text-lg font-black text-slate-900">
-              {lang === "ar" ? "تواصل مع الإدارة" : "Contact Admin & Support"}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
+            <Mail className="h-5 w-5 text-[#FF5A36] shrink-0" />
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 whitespace-nowrap">
+              {lang === "ar" ? "تواصل مع الإدارة" : "Contact Support"}
             </h2>
           </div>
 
-          <div className="flex rounded-full bg-slate-100 p-0.5 text-[11px] font-extrabold">
+          <div className="inline-flex shrink-0 rounded-full bg-slate-100 p-0.5 text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setMode("send")}
-              className={`rounded-full px-3 py-1 transition ${
+              className={`whitespace-nowrap rounded-full px-3 py-1 transition ${
                 mode === "send"
                   ? "bg-white text-[#FF5A36] shadow-2xs"
-                  : "text-slate-500"
+                  : "text-slate-500 hover:text-slate-800"
               }`}
             >
               {lang === "ar" ? "إرسال رسالة" : "Send Inquiry"}
@@ -180,10 +180,10 @@ export function SupportFaqSection() {
             <button
               type="button"
               onClick={() => setMode("track")}
-              className={`rounded-full px-3 py-1 transition ${
+              className={`whitespace-nowrap rounded-full px-3 py-1 transition ${
                 mode === "track"
                   ? "bg-white text-[#FF5A36] shadow-2xs"
-                  : "text-slate-500"
+                  : "text-slate-500 hover:text-slate-800"
               }`}
             >
               {lang === "ar" ? "متابعة الرد" : "Check Reply"}
