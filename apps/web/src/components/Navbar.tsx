@@ -10,6 +10,7 @@ import {
 import {
   Bell,
   Heart,
+  HelpCircle,
   Home,
   Inbox,
   LogIn,
@@ -53,6 +54,7 @@ import {
 } from "@/lib/theme";
 import { AskComposerModal } from "./AskComposerModal";
 import { VerifiedBadge } from "./QueBadges";
+import { WelcomeTourModal } from "./WelcomeTourModal";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -72,6 +74,24 @@ export function Navbar() {
   const [accentHex, setAccentHex] = useState("#FF5A36");
   const [liveToast, setLiveToast] = useState<string | null>(null);
   const [globalBanner, setGlobalBanner] = useState<string | null>(null);
+  const [tourSeen, setTourSeen] = useState(true);
+  const [tourOpen, setTourOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const seen = window.localStorage.getItem("que_tutorial_seen") === "1";
+    setTourSeen(seen);
+    if (
+      currentUser &&
+      !seen &&
+      pathname !== "/" &&
+      pathname !== "/login" &&
+      pathname !== "/signup" &&
+      !pathname?.startsWith("/ctrl-admin")
+    ) {
+      setTourOpen(true);
+    }
+  }, [currentUser, pathname]);
 
   useEffect(() => {
     const isPublicAuthOrLanding =
@@ -543,6 +563,18 @@ export function Navbar() {
               )}
             </div>
 
+            {currentUser && !tourSeen && (
+              <button
+                type="button"
+                onClick={() => setTourOpen(true)}
+                title={lang === "ar" ? "دليل الاستخدام السريع" : "Quick Guide"}
+                aria-label="Quick Guide"
+                className="rounded-full p-2 text-[#FF5A36] bg-orange-50 hover:bg-orange-100 transition"
+              >
+                <HelpCircle className="h-4 w-4" />
+              </button>
+            )}
+
             <Link
               href="/settings"
               title="Settings"
@@ -868,6 +900,18 @@ export function Navbar() {
         recipientUsername={currentUser?.username || "layla"}
         recipientDisplayName={currentUser?.display_name || "Layla Al-Mansoor"}
         recipientAvatar={currentUser?.avatar_url}
+      />
+
+      <WelcomeTourModal
+        isOpen={tourOpen}
+        username={currentUser?.username}
+        onClose={(markSeen) => {
+          setTourOpen(false);
+          if (markSeen && typeof window !== "undefined") {
+            window.localStorage.setItem("que_tutorial_seen", "1");
+            setTourSeen(true);
+          }
+        }}
       />
 
       {liveToast && (

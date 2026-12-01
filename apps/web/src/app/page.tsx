@@ -514,6 +514,69 @@ export default function StandaloneLandingPage() {
           </div>
         </div>
 
+        {/* Platform Rules & How to Use Que.fm */}
+        <div className="mt-6 rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                {lang === "ar"
+                  ? "قواعد المنصة وكيفية الاستخدام"
+                  : "Platform Rules & How to Use Que.fm"}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {lang === "ar"
+                  ? "مجتمع صريح وآمن للأسئلة المجهولة والردود الصوتية."
+                  : "Simple guidelines to keep Que.fm honest, fun, and safe for everyone."}
+              </p>
+            </div>
+            <Link
+              href="/policies"
+              className="text-xs font-semibold text-[#FF5A36] hover:underline"
+            >
+              {lang === "ar" ? "اقرأ السياسات الكاملة ←" : "Read Full Policies →"}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-1">
+              <div className="text-xs font-bold text-slate-900">
+                {lang === "ar"
+                  ? "1. خصوصية مع حماية كاملة"
+                  : "1. Safe Anonymity"}
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {lang === "ar"
+                  ? "الأسئلة المجهولة لا تكشف هويتك، لكن درع Vibe Shield يمنع السبام والإساءة تلقائياً."
+                  : "Anonymous asks never expose your identity, while Vibe Shield blocks spam and harassment automatically."}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-1">
+              <div className="text-xs font-bold text-slate-900">
+                {lang === "ar"
+                  ? "2. تحكّم كامل لصانع المحتوى"
+                  : "2. You Own Your Inbox"}
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {lang === "ar"
+                  ? "تظهر الإجابات فقط عندما تختار الرد عليها، ويمكنك أرشفة أو حظر أي مرسل بنقرة."
+                  : "Questions stay private in your Inbox until you reply. Archive or block any sender in one tap."}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-1">
+              <div className="text-xs font-bold text-slate-900">
+                {lang === "ar"
+                  ? "3. احترم المجتمع"
+                  : "3. Respect the Community"}
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {lang === "ar"
+                  ? "ممنوع التنمر أو الانتحال أو نشر الروابط الضارة؛ المخالفات تُراجع فوراً."
+                  : "No harassment, impersonation, or spam links. Reported accounts are reviewed and suspended."}
+              </p>
+            </div>
+          </div>
+        </div>
+
         {/* Core Platform Pillars */}
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-start">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs voxa-card-hover">
