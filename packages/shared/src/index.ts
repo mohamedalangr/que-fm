@@ -977,6 +977,21 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         method: 'DELETE',
       });
     },
+    adminSendDirectNote(userId: string, body: string): Promise<{ sent: boolean; username: string }> {
+      return request(`/admin/users/${encodeURIComponent(userId)}/message`, {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      });
+    },
+    adminSanitizeProfile(
+      userId: string,
+      payload: { reset_avatar?: boolean; reset_cover?: boolean; clear_bio?: boolean }
+    ): Promise<UserPublicProfile> {
+      return request(`/admin/users/${encodeURIComponent(userId)}/sanitize-profile`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
     getAdminBlockedWords(): Promise<{
       words: string;
       updated_by: string;

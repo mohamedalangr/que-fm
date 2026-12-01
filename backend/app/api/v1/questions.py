@@ -387,6 +387,16 @@ async def submit_question(
     db: Session = Depends(get_db),
     current_user: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> QuestionSubmittedResponse:
+    from app.services import admin_ops_store
+
+    if admin_ops_store.get_feature_flags().get("maintenance_mode") and not bool(
+        getattr(current_user, "is_admin", False)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Que.fm is temporarily in maintenance mode. Please try again shortly.",
+        )
+
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:
             return _submit_firebase_question(payload, request, current_user)

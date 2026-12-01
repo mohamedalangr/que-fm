@@ -129,9 +129,9 @@ async def social_login_with_firebase(
     display_name = str(decoded.get("name") or email.split("@")[0] or "Voxa User").strip()[:60]
     picture = str(decoded.get("picture") or "").strip() or None
 
-    raw_base = (payload.preferred_username or email.split("@")[0] or "voxa_user").strip().lower()
+    raw_base = (payload.preferred_username or email.split("@")[0] or "que_user").strip().lower()
     clean_base = re.sub(r"[^a-z0-9_]", "", raw_base)[:20]
-    if len(clean_base) < 3 or clean_base == "voxa_admin":
+    if len(clean_base) < 3 or clean_base in {"voxa_admin", "que_admin"}:
         clean_base = f"user_{uid[:6].lower()}"
 
     if settings.FIREBASE_USER_STORE_ENABLED:
@@ -148,6 +148,20 @@ async def social_login_with_firebase(
                 user=build_firebase_user_public_profile(existing, viewer_id=existing.id),
             )
 
+        from app.services import admin_ops_store
+
+        flags = admin_ops_store.get_feature_flags()
+        if flags.get("maintenance_mode"):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Que.fm is temporarily in maintenance mode. Please try again shortly.",
+            )
+        if not flags.get("allow_signups", True):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="New account signups are temporarily paused by administration.",
+            )
+
         # Create a brand-new user in Firebase RTDB
         candidate = clean_base
         created_user: FirebaseUser | None = None
@@ -159,7 +173,7 @@ async def social_login_with_firebase(
                     display_name=display_name,
                     email=email,
                     password_hash=random_pw_hash,
-                    bio="Ask me anything — voice or text replies ✨",
+                    bio="Ask me anything — voice or text replies.",
                     active_prompt_deck="general",
                     vibe_filter_level="balanced",
                 )
@@ -175,7 +189,9 @@ async def social_login_with_firebase(
 
         if picture:
             try:
-                created_user = update_admin_user_fields(created_user.id, {"avatar_url": picture}) or created_user
+                from app.services.firebase_user_store import update_user as update_firebase_user
+
+                created_user = update_firebase_user(created_user.id, {"avatar_url": picture}) or created_user
             except Exception:
                 pass
 
@@ -241,9 +257,23 @@ async def social_login_with_firebase(
 
 @router.post("/register", response_model=AuthTokenResponse, status_code=status.HTTP_201_CREATED)
 async def register_user(payload: UserRegisterRequest, db: Session = Depends(get_db)) -> AuthTokenResponse:
+    from app.services import admin_ops_store
+
+    flags = admin_ops_store.get_feature_flags()
+    if flags.get("maintenance_mode"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Que.fm is temporarily in maintenance mode. Please try again shortly.",
+        )
+    if not flags.get("allow_signups", True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="New account signups are temporarily paused by administration.",
+        )
+
     if (
-        payload.username.strip().lower() == "voxa_admin"
-        or payload.email.strip().lower() == "admin@voxa.fm"
+        payload.username.strip().lower() in {"voxa_admin", "que_admin"}
+        or payload.email.strip().lower() in {"admin@voxa.fm", "admin@que.fm"}
     ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

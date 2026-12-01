@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -477,7 +478,18 @@ async def get_admin_analytics(
 @router.get("/announcement")
 async def get_global_announcement() -> dict:
     """Public endpoint returning the active global system announcement banner."""
-    return admin_ops_store.get_announcement()
+    ann = admin_ops_store.get_announcement()
+    if ann.get("active") and ann.get("message"):
+        return ann
+    flags = admin_ops_store.get_feature_flags()
+    if flags.get("maintenance_mode"):
+        return {
+            "active": True,
+            "message": "Que.fm is currently in scheduled maintenance mode — posting is temporarily paused.",
+            "updated_by": "que_admin",
+            "updated_at": flags.get("updated_at", ""),
+        }
+    return ann
 
 
 @router.post("/announcement")
@@ -505,23 +517,28 @@ async def broadcast_official_question(
     delivered = 0
     if settings.FIREBASE_USER_STORE_ENABLED:
         users = [u for u in firebase_user_store.list_users() if not u.is_admin and not u.is_suspended]
+        now_iso = datetime.now(timezone.utc).isoformat()
         for u in users:
             firebase_question_store.create_question(
-                recipient_id=u.id,
-                sender_id=None,
-                is_anonymous=True,
-                question_mode="shoutout",
-                is_super_ask=False,
-                poll_option_a=None,
-                poll_option_b=None,
-                sender_fingerprint="voxa_official_broadcast",
-                sender_hint="📢 Official Voxa Prompt",
-                prompt_tag=payload.prompt_tag,
-                body=payload.body.strip(),
-                toxicity_score=0.0,
-                vibe_label="safe",
-                vibe_reason="Official Platform Broadcast",
-                status="pending",
+                {
+                    "id": str(uuid.uuid4()),
+                    "recipient_id": u.id,
+                    "sender_id": admin.id,
+                    "is_anonymous": False,
+                    "question_mode": "shoutout",
+                    "is_super_ask": False,
+                    "poll_option_a": None,
+                    "poll_option_b": None,
+                    "sender_fingerprint": "quefm_official_broadcast",
+                    "sender_hint": "Official Que.fm Prompt",
+                    "prompt_tag": payload.prompt_tag,
+                    "body": payload.body.strip(),
+                    "toxicity_score": 0.0,
+                    "vibe_label": "safe",
+                    "vibe_reason": "Official Platform Broadcast",
+                    "status": "pending",
+                    "created_at": now_iso,
+                }
             )
             delivered += 1
     else:
@@ -1125,3 +1142,142 @@ async def admin_bootstrap_dashboard(
         "weekly_challenge": admin_ops_store.get_weekly_challenge(),
         "blocked_words": admin_ops_store.get_global_blocked_words(),
     }
+
+
+class AdminDirectMessagePayload(BaseModel):
+    body: str = Field(..., min_length=2, max_length=300)
+
+
+@router.post("/users/{user_id}/message")
+async def admin_send_direct_inbox_note(
+    user_id: str,
+    payload: AdminDirectMessagePayload,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    body_clean = payload.body.strip()
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        target = firebase_user_store.get_user_by_id(user_id)
+        if target is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found.",
+            )
+        firebase_question_store.create_question(
+            {
+                "id": str(uuid.uuid4()),
+                "recipient_id": target.id,
+                "sender_id": admin.id,
+                "is_anonymous": False,
+                "question_mode": "personal",
+                "is_super_ask": True,
+                "poll_option_a": None,
+                "poll_option_b": None,
+                "sender_fingerprint": "quefm_official_note",
+                "sender_hint": "Official Que.fm Controller Note",
+                "prompt_tag": "general",
+                "body": body_clean,
+                "toxicity_score": 0.0,
+                "vibe_label": "safe",
+                "vibe_reason": "Official Admin Note",
+                "status": "pending",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        admin_ops_store.record_audit_log(
+            admin.username,
+            "send_official_note",
+            f"@{target.username}",
+            body_clean[:80],
+        )
+        return {"sent": True, "username": target.username}
+
+    target_sql = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+    if not target_sql:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    db.add(
+        Question(
+            recipient_id=target_sql.id,
+            sender_id=admin.id,
+            is_anonymous=False,
+            question_mode="personal",
+            is_super_ask=True,
+            sender_hint="Official Que.fm Controller Note",
+            prompt_tag="general",
+            body=body_clean,
+            toxicity_score=0.0,
+            vibe_label="safe",
+            vibe_reason="Official Admin Note",
+            status="pending",
+        )
+    )
+    db.commit()
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "send_official_note",
+        f"@{target_sql.username}",
+        body_clean[:80],
+    )
+    return {"sent": True, "username": target_sql.username}
+
+
+class AdminSanitizeProfilePayload(BaseModel):
+    reset_avatar: bool = False
+    reset_cover: bool = False
+    clear_bio: bool = False
+
+
+@router.post("/users/{user_id}/sanitize-profile", response_model=UserPublicProfile)
+async def admin_sanitize_user_profile(
+    user_id: str,
+    payload: AdminSanitizeProfilePayload,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserPublicProfile:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        target = firebase_user_store.get_user_by_id(user_id)
+        if target is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found.",
+            )
+        fields: dict[str, Any] = {}
+        if payload.reset_avatar:
+            fields["avatar_url"] = f"https://api.dicebear.com/9.x/glass/svg?seed={target.username}"
+        if payload.reset_cover:
+            fields["cover_url"] = None
+        if payload.clear_bio:
+            fields["bio"] = ""
+        if fields:
+            target = firebase_user_store.update_user(target.id, fields)
+            admin_ops_store.record_audit_log(
+                admin.username,
+                "sanitize_profile",
+                f"@{target.username}",
+                ", ".join(fields.keys()),
+            )
+        return build_firebase_user_public_profile(target, viewer_id=admin.id)
+
+    target_sql = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+    if not target_sql:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    changed: list[str] = []
+    if payload.reset_avatar:
+        target_sql.avatar_url = f"https://api.dicebear.com/9.x/glass/svg?seed={target_sql.username}"
+        changed.append("avatar_url")
+    if payload.reset_cover:
+        target_sql.cover_url = None
+        changed.append("cover_url")
+    if payload.clear_bio:
+        target_sql.bio = ""
+        changed.append("bio")
+    if changed:
+        db.commit()
+        db.refresh(target_sql)
+        admin_ops_store.record_audit_log(
+            admin.username,
+            "sanitize_profile",
+            f"@{target_sql.username}",
+            ", ".join(changed),
+        )
+    return build_user_public_profile(db, target_sql, viewer_id=admin.id)

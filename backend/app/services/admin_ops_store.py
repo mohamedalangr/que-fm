@@ -359,14 +359,25 @@ _LOCAL_FEATURE_FLAGS: dict[str, Any] = {
     "updated_by": "que_admin",
     "updated_at": "",
 }
+_FEATURE_FLAGS_CACHE: tuple[float, dict[str, Any]] | None = None
+_FEATURE_FLAGS_TTL_SEC = 15.0
 
 
 def get_feature_flags() -> dict[str, Any]:
+    global _FEATURE_FLAGS_CACHE
+    now = time.monotonic()
+    if (
+        _FEATURE_FLAGS_CACHE is not None
+        and (now - _FEATURE_FLAGS_CACHE[0]) < _FEATURE_FLAGS_TTL_SEC
+    ):
+        return dict(_FEATURE_FLAGS_CACHE[1])
+
+    result = dict(_LOCAL_FEATURE_FLAGS)
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:
             raw = _rtdb_ref("admin_config/feature_flags").get()
             if isinstance(raw, dict):
-                return {
+                result = {
                     "allow_signups": bool(raw.get("allow_signups", True)),
                     "maintenance_mode": bool(raw.get("maintenance_mode", False)),
                     "updated_by": str(raw.get("updated_by") or ""),
@@ -374,7 +385,8 @@ def get_feature_flags() -> dict[str, Any]:
                 }
         except Exception:
             pass
-    return dict(_LOCAL_FEATURE_FLAGS)
+    _FEATURE_FLAGS_CACHE = (now, result)
+    return dict(result)
 
 
 def set_feature_flags(
@@ -382,6 +394,7 @@ def set_feature_flags(
     maintenance_mode: bool,
     updated_by: str,
 ) -> dict[str, Any]:
+    global _FEATURE_FLAGS_CACHE
     payload = {
         "allow_signups": bool(allow_signups),
         "maintenance_mode": bool(maintenance_mode),
@@ -392,6 +405,7 @@ def set_feature_flags(
         _rtdb_ref("admin_config/feature_flags").set(payload)
     else:
         _LOCAL_FEATURE_FLAGS.update(payload)
+    _FEATURE_FLAGS_CACHE = (time.monotonic(), dict(payload))
     return payload
 
 

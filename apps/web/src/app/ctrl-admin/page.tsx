@@ -254,6 +254,8 @@ export default function CtrlAdminPortalPage() {
   );
   const [customCoinsInput, setCustomCoinsInput] = useState("");
   const [resetPassInput, setResetPassInput] = useState("");
+  const [directNoteInput, setDirectNoteInput] = useState("");
+  const [sendingDirectNote, setSendingDirectNote] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
 
@@ -762,60 +764,96 @@ export default function CtrlAdminPortalPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
             {[
-              { label: "Total Users", value: overview.total_users, icon: Users },
+              {
+                label: "Total Users",
+                value: overview.total_users,
+                icon: Users,
+                onClick: () => {
+                  setUserFilter("all");
+                  setActiveTab("users");
+                },
+              },
               {
                 label: "Total Questions",
                 value: overview.total_questions,
                 icon: Activity,
+                onClick: () => setActiveTab("moderation"),
               },
               {
                 label: "Published Answers",
                 value: overview.total_answers,
                 icon: CheckCircle2,
+                onClick: () => {
+                  setActiveTab("content");
+                  handleLoadLiveAnswers();
+                },
               },
               {
                 label: "Pending Inbox Qs",
                 value: overview.pending_questions,
                 icon: Zap,
+                onClick: () => setActiveTab("broadcast"),
               },
               {
                 label: "Blocked Spam / Muted",
                 value: overview.blocked_questions,
                 icon: ShieldAlert,
+                onClick: () => setActiveTab("moderation"),
               },
               {
                 label: "VIP Super Asks",
                 value: overview.super_asks,
                 icon: Crown,
+                onClick: () => {
+                  setActiveTab("content");
+                  handleLoadLiveAnswers();
+                },
               },
               {
                 label: "15s Voice Replies",
                 value: overview.voice_answers,
-                icon: Activity,
+                icon: Mic,
+                onClick: () => {
+                  setActiveTab("content");
+                  handleLoadLiveAnswers();
+                },
               },
               {
                 label: "Boosted Creators",
                 value: overview.boosted_creators,
                 icon: Zap,
+                onClick: () => {
+                  setUserFilter("boosted");
+                  setActiveTab("users");
+                },
               },
               {
                 label: "Suspended Accounts",
                 value: overview.suspended_users,
                 icon: Ban,
+                onClick: () => {
+                  setUserFilter("suspended");
+                  setActiveTab("users");
+                },
               },
             ].map((stat) => (
-              <div
+              <button
                 key={stat.label}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                type="button"
+                onClick={stat.onClick}
+                className="group rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-2xs hover:border-slate-300 hover:bg-slate-50/50 transition"
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
-                  <stat.icon className="h-3.5 w-3.5 text-[#FF5A36]" />
-                  <span>{stat.label}</span>
+                <div className="flex items-center justify-between gap-1.5 text-[11px] font-semibold text-slate-500">
+                  <span className="inline-flex items-center gap-1.5">
+                    <stat.icon className="h-3.5 w-3.5 text-[#FF5A36]" />
+                    <span>{stat.label}</span>
+                  </span>
+                  <ExternalLink className="h-3 w-3 text-slate-300 opacity-0 group-hover:opacity-100 transition" />
                 </div>
-                <div className="mt-1.5 text-2xl font-black text-slate-900">
+                <div className="mt-1.5 text-2xl font-bold text-slate-900">
                   {stat.value}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
@@ -2095,7 +2133,7 @@ export default function CtrlAdminPortalPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop space-y-4"
+            className="relative w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
@@ -2104,7 +2142,7 @@ export default function CtrlAdminPortalPage() {
                 </h3>
                 <p className="text-[11px] font-semibold text-slate-400">
                   Joined{" "}
-                  {new Date(inspectedUser.created_at).toLocaleDateString()} •
+                  {new Date(inspectedUser.created_at).toLocaleDateString()} ·
                   Views: {inspectedUser.profile_views || 0}
                 </p>
               </div>
@@ -2119,22 +2157,125 @@ export default function CtrlAdminPortalPage() {
 
             <div className="grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-xl bg-slate-50 p-2.5">
-                <div className="font-black text-slate-900">
-                  {inspectedUser.coins_balance || 0} 🔥
+                <div className="inline-flex items-center gap-1 font-bold text-slate-900">
+                  <span>{inspectedUser.coins_balance || 0}</span>
+                  <Flame className="h-3.5 w-3.5 text-amber-500" />
                 </div>
                 <div className="text-[10px] text-slate-400">Coins</div>
               </div>
               <div className="rounded-xl bg-slate-50 p-2.5">
-                <div className="font-black text-slate-900">
+                <div className="font-bold text-slate-900">
                   {inspectedUser.answered_count}
                 </div>
                 <div className="text-[10px] text-slate-400">Answers</div>
               </div>
               <div className="rounded-xl bg-slate-50 p-2.5">
-                <div className="font-black text-slate-900">
+                <div className="font-bold text-slate-900">
                   {inspectedUser.followers_count}
                 </div>
                 <div className="text-[10px] text-slate-400">Followers</div>
+              </div>
+            </div>
+
+            {/* Direct Official Inbox Note */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700">
+                <Send className="inline h-3.5 w-3.5 mr-1 text-[#FF5A36]" />
+                Send Official Note to @{inspectedUser.username}&apos;s Inbox
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={300}
+                  placeholder="Write an official admin message..."
+                  value={directNoteInput}
+                  onChange={(e) => setDirectNoteInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={sendingDirectNote || directNoteInput.trim().length < 2}
+                  onClick={async () => {
+                    setSendingDirectNote(true);
+                    try {
+                      await voxaApi.adminSendDirectNote(
+                        inspectedUser.id,
+                        directNoteInput.trim()
+                      );
+                      setDirectNoteInput("");
+                      showToast(
+                        `Official note delivered to @${inspectedUser.username}'s inbox`
+                      );
+                    } catch {
+                      showToast("Could not send official note");
+                    } finally {
+                      setSendingDirectNote(false);
+                    }
+                  }}
+                  className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
+                >
+                  {sendingDirectNote ? "Sending..." : "Send"}
+                </button>
+              </div>
+            </div>
+
+            {/* 1-Click Profile Sanitizer */}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-bold text-slate-700">
+                Profile Sanitizer
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updated = await voxaApi.adminSanitizeProfile(
+                      inspectedUser.id,
+                      { reset_avatar: true }
+                    );
+                    setInspectedUser(updated);
+                    setUsersList((prev) =>
+                      prev.map((x) => (x.id === updated.id ? updated : x))
+                    );
+                    showToast(`Reset @${updated.username}'s avatar`);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Reset Avatar
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updated = await voxaApi.adminSanitizeProfile(
+                      inspectedUser.id,
+                      { reset_cover: true }
+                    );
+                    setInspectedUser(updated);
+                    setUsersList((prev) =>
+                      prev.map((x) => (x.id === updated.id ? updated : x))
+                    );
+                    showToast(`Cleared @${updated.username}'s cover`);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Reset Cover
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updated = await voxaApi.adminSanitizeProfile(
+                      inspectedUser.id,
+                      { clear_bio: true }
+                    );
+                    setInspectedUser(updated);
+                    setUsersList((prev) =>
+                      prev.map((x) => (x.id === updated.id ? updated : x))
+                    );
+                    showToast(`Cleared @${updated.username}'s bio`);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Clear Bio
+                </button>
               </div>
             </div>
 

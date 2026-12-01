@@ -329,6 +329,16 @@ async def create_answer(
     current_user: User | FirebaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> QACardItem:
+    from app.services import admin_ops_store
+
+    if admin_ops_store.get_feature_flags().get("maintenance_mode") and not bool(
+        getattr(current_user, "is_admin", False)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Que.fm is temporarily in maintenance mode. Please try again shortly.",
+        )
+
     if isinstance(current_user, FirebaseUser):
         if not payload.text_body and not payload.audio_url and not payload.photo_url:
             raise HTTPException(
