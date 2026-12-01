@@ -826,3 +826,71 @@ async def update_admin_weekly_challenge(
         admin.username, "update_weekly_challenge", updated["title"], updated["prompt"][:80]
     )
     return updated
+
+
+@router.get("/system-health")
+async def get_admin_system_health(
+    admin: User = Depends(require_admin),
+) -> dict:
+    return {
+        "environment": settings.ENVIRONMENT,
+        "firebase_rtdb": bool(settings.FIREBASE_USER_STORE_ENABLED),
+        "firebase_project_id": settings.FIREBASE_PROJECT_ID or "local",
+        "media_storage_provider": settings.MEDIA_STORAGE_PROVIDER,
+        "smtp_configured": bool(
+            getattr(settings, "SMTP_USER", "") and getattr(settings, "SMTP_PASS", "")
+        ),
+        "cors_origins": settings.cors_origins_list,
+        "access_token_expire_days": round(settings.ACCESS_TOKEN_EXPIRE_MINUTES / 1440, 1),
+    }
+
+
+@router.post("/clear-cache")
+async def admin_clear_backend_cache(
+    admin: User = Depends(require_admin),
+) -> dict:
+    firebase_user_store._invalidate_users_cache()
+    admin_ops_store.record_audit_log(
+        admin.username, "clear_cache", "backend", "Cleared Firebase user & username caches"
+    )
+    return {"cleared": True, "message": "Backend user caches cleared."}
+
+
+@router.get("/answers")
+async def admin_list_recent_answers(
+    q: str = Query(default="", max_length=120),
+    limit: int = Query(default=40, ge=1, le=100),
+    admin: User = Depends(require_admin),
+) -> list[dict]:
+    items: list[dict] = []
+    search = q.strip().lower()
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        answer_ids = firebase_answer_store.list_public_answer_ids(limit=limit)
+        for aid in answer_ids:
+            bundle = firebase_answer_store.get_answer_bundle(aid)
+            if not bundle:
+                continue
+            ans = bundle["answer"]
+            question = bundle["question"]
+            author = bundle["author"]
+            body = str(ans.get("text_body") or "")
+            qbody = str(question.body or "")
+            if search and not (
+                search in body.lower()
+                or search in qbody.lower()
+                or search in author.username.lower()
+            ):
+                continue
+            items.append(
+                {
+                    "answer_id": str(ans.get("id") or aid),
+                    "author_username": author.username,
+                    "author_display_name": author.display_name,
+                    "question_body": qbody,
+                    "answer_body": body,
+                    "answer_type": str(ans.get("answer_type") or "text"),
+                    "likes_count": int(ans.get("likes_count", 0)),
+                    "created_at": str(ans.get("created_at") or ""),
+                }
+            )
+    return items

@@ -79,9 +79,40 @@ export default function CtrlAdminPortalPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "users" | "verifications" | "inquiries" | "reports" | "broadcast" | "moderation" | "audit"
+    "overview" | "users" | "verifications" | "inquiries" | "reports" | "broadcast" | "moderation" | "audit" | "system"
   >("overview");
   const [autoRefresh, setAutoRefresh] = useState(false);
+  const [systemHealth, setSystemHealth] = useState<{
+    environment: string;
+    firebase_rtdb: boolean;
+    firebase_project_id: string;
+    media_storage_provider: string;
+    smtp_configured: boolean;
+    cors_origins: string[];
+    access_token_expire_days: number;
+  } | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
+
+  const handleLoadSystemHealth = async () => {
+    try {
+      const h = await voxaApi.getAdminSystemHealth();
+      setSystemHealth(h);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleClearCache = async () => {
+    setClearingCache(true);
+    try {
+      await voxaApi.clearAdminCache();
+      showToast("Backend user caches cleared");
+    } catch {
+      showToast("Could not clear cache");
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
@@ -584,6 +615,7 @@ export default function CtrlAdminPortalPage() {
                 items: [
                   { id: "broadcast", label: "📢 Broadcasts & Challenge", badge: 0 },
                   { id: "audit", label: "🧾 Audit Log", badge: auditLogs.length },
+                  { id: "system", label: "⚙️ System Health & Export", badge: 0 },
                 ],
               },
             ] as const
@@ -598,7 +630,10 @@ export default function CtrlAdminPortalPage() {
                   <button
                     key={tb.id}
                     type="button"
-                    onClick={() => setActiveTab(tb.id)}
+                    onClick={() => {
+                      setActiveTab(tb.id);
+                      if (tb.id === "system") handleLoadSystemHealth();
+                    }}
                     className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-extrabold transition ${
                       isActive
                         ? "bg-[#FF5A36] text-white shadow-sm"
@@ -1621,6 +1656,94 @@ export default function CtrlAdminPortalPage() {
           )}
         </div>
       )}
+
+          {/* SYSTEM HEALTH & DATA EXPORT TAB */}
+          {activeTab === "system" && (
+            <div className="space-y-4">
+              <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      System Health &amp; Diagnostics
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Live infrastructure status for Que.fm backend services
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleClearCache}
+                      disabled={clearingCache}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition"
+                    >
+                      {clearingCache ? "Clearing..." : "Clear Backend Cache"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportUsersCsv}
+                      className="rounded-xl bg-[#FF5A36] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 transition"
+                    >
+                      Export Users CSV ({usersList.length})
+                    </button>
+                  </div>
+                </div>
+
+                {systemHealth ? (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div className="text-slate-400 font-semibold">Environment</div>
+                      <div className="mt-1 text-sm font-bold text-slate-900 uppercase">
+                        {systemHealth.environment}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div className="text-slate-400 font-semibold">Firebase RTDB</div>
+                      <div className="mt-1 text-sm font-bold text-emerald-600">
+                        {systemHealth.firebase_rtdb
+                          ? `Connected (${systemHealth.firebase_project_id})`
+                          : "Local SQLite"}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div className="text-slate-400 font-semibold">Media Storage</div>
+                      <div className="mt-1 text-sm font-bold text-slate-900 uppercase">
+                        {systemHealth.media_storage_provider}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div className="text-slate-400 font-semibold">Email OTP (SMTP)</div>
+                      <div
+                        className={`mt-1 text-sm font-bold ${
+                          systemHealth.smtp_configured
+                            ? "text-emerald-600"
+                            : "text-amber-600"
+                        }`}
+                      >
+                        {systemHealth.smtp_configured ? "Configured" : "Not configured"}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div className="text-slate-400 font-semibold">Session Lifetime</div>
+                      <div className="mt-1 text-sm font-bold text-slate-900">
+                        {systemHealth.access_token_expire_days} days
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                      <div className="text-slate-400 font-semibold">Allowed CORS</div>
+                      <div className="mt-1 truncate text-xs font-semibold text-slate-700">
+                        {systemHealth.cors_origins.join(", ")}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    Loading live system diagnostics...
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
         </div>
       </div>

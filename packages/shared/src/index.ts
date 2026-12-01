@@ -921,6 +921,35 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     exportAdminBackup(): Promise<Record<string, unknown>> {
       return request('/admin/backup');
     },
+    getAdminSystemHealth(): Promise<{
+      environment: string;
+      firebase_rtdb: boolean;
+      firebase_project_id: string;
+      media_storage_provider: string;
+      smtp_configured: boolean;
+      cors_origins: string[];
+      access_token_expire_days: number;
+    }> {
+      return request('/admin/system-health');
+    },
+    clearAdminCache(): Promise<{ cleared: boolean; message: string }> {
+      return request('/admin/clear-cache', { method: 'POST' });
+    },
+    listAdminAnswers(q?: string): Promise<
+      Array<{
+        answer_id: string;
+        author_username: string;
+        author_display_name: string;
+        question_body: string;
+        answer_body: string;
+        answer_type: string;
+        likes_count: number;
+        created_at: string;
+      }>
+    > {
+      const qs = q && q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
+      return request(`/admin/answers${qs}`);
+    },
     getWeeklyChallenge(): Promise<{
       active: boolean;
       title: string;
