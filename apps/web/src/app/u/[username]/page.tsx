@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PROMPT_DECKS, QACardItem, UserPublicProfile } from "@voxa/shared";
@@ -9,6 +9,7 @@ import {
   BarChart3,
   Camera,
   Check,
+  Copy,
   Crown,
   Edit3,
   EyeOff,
@@ -22,15 +23,17 @@ import {
   MessageSquare,
   Pin,
   QrCode,
+  Search,
   Send,
   Share2,
   Shuffle,
   Sparkles,
   UserCheck,
   UserPlus,
+  Volume2,
   X,
 } from "lucide-react";
-import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
+import { AUTH_USER_KEY, getStoredToken, voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
 import { playVoxaSfx } from "@/lib/sfx";
 import { resolveProfileMode } from "@/lib/theme";
@@ -39,6 +42,8 @@ import { StoryCardModal } from "@/components/StoryCardModal";
 import { QrCodeModal } from "@/components/QrCodeModal";
 import { CreatorInsightsModal } from "@/components/CreatorInsightsModal";
 import { ProfileMediaModal } from "@/components/ProfileMediaModal";
+import { WeeklyRecapModal } from "@/components/WeeklyRecapModal";
+import { VoiceWaveformPlayer } from "@/components/VoiceWaveformPlayer";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
 import { EarnedBadgesRow, VerifiedBadge } from "@/components/QueBadges";
 
@@ -83,8 +88,20 @@ export default function PublicProfileAskPage() {
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
+  const [recapOpen, setRecapOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
+
+  // Profile Upgrades: Prompt Deck selector, Answer Search/Topic Filter & Suggested Creators
+  const [activeDeckId, setActiveDeckId] = useState<string>(
+    Object.keys(PROMPT_DECKS)[0] || "unpopular_opinions"
+  );
+  const [answerSearch, setAnswerSearch] = useState("");
+  const [selectedTopic, setSelectedTopic] = useState<string>("all");
+  const [similarCreators, setSimilarCreators] = useState<UserPublicProfile[]>(
+    []
+  );
+  const [followBusyUser, setFollowBusyUser] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -126,6 +143,45 @@ export default function PublicProfileAskPage() {
     const sortParam = mainTab === "top" ? "top" : "latest";
     fetchProfileData(sortParam, subFilter);
   }, [rawUsername, mainTab, subFilter]);
+
+  useEffect(() => {
+    voxaApi
+      .listCreators()
+      .then((list) => {
+        setSimilarCreators(
+          list
+            .filter(
+              (c) =>
+                c.username !== rawUsername &&
+                (!currentUser || c.username !== currentUser.username)
+            )
+            .slice(0, 3)
+        );
+      })
+      .catch(() => {});
+  }, [rawUsername, currentUser?.username]);
+
+  const handleToggleSimilarFollow = async (creator: UserPublicProfile) => {
+    if (!getStoredToken()) {
+      window.location.href = "/login";
+      return;
+    }
+    setFollowBusyUser(creator.username);
+    try {
+      const res = await voxaApi.toggleFollow(creator.username);
+      setSimilarCreators((prev) =>
+        prev.map((c) =>
+          c.username === creator.username
+            ? { ...c, is_followed_by_me: res.following }
+            : c
+        )
+      );
+    } catch {
+      // ignore
+    } finally {
+      setFollowBusyUser(null);
+    }
+  };
 
   const handleAskSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -301,6 +357,33 @@ export default function PublicProfileAskPage() {
   const mediaPhotos = answers
     .map((a) => a.photo_url)
     .filter((url): url is string => Boolean(url));
+
+  const latestVoiceAnswer = useMemo(
+    () => answers.find((a) => Boolean(a.audio_url) && !a.is_secret) || null,
+    [answers]
+  );
+
+  const availableTopics = useMemo(() => {
+    const tags = new Set<string>();
+    for (const a of answers) {
+      if (a.question_prompt_tag) tags.add(a.question_prompt_tag);
+    }
+    return Array.from(tags).slice(0, 6);
+  }, [answers]);
+
+  const filteredAnswers = useMemo(() => {
+    const q = answerSearch.trim().toLowerCase();
+    return answers.filter((a) => {
+      if (selectedTopic !== "all" && a.question_prompt_tag !== selectedTopic) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (a.question_body || "").toLowerCase().includes(q) ||
+        (a.text_body || "").toLowerCase().includes(q)
+      );
+    });
+  }, [answers, answerSearch, selectedTopic]);
 
   const resolvedCover =
     voxaApi.resolveMediaUrl(profile.cover_url) ||
@@ -523,7 +606,69 @@ export default function PublicProfileAskPage() {
             )}
           </div>
         </div>
+        {/* Quick Link Copy + Owner Recap Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 sm:px-5 py-2.5">
+          <button
+            type="button"
+            onClick={handleCopyProfileUrl}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+          >
+            {copiedLink ? (
+              <Check className="h-3.5 w-3.5 text-emerald-600" />
+            ) : (
+              <Copy className="h-3.5 w-3.5 text-[#FF5A36]" />
+            )}
+            <span>
+              {copiedLink
+                ? lang === "ar"
+                  ? "تم النسخ"
+                  : "Link Copied"
+                : `que.fm/@${profile.username}`}
+            </span>
+          </button>
+
+          {isOwnProfile && (
+            <button
+              type="button"
+              onClick={() => setRecapOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white hover:bg-[#FF5A36] transition"
+            >
+              <Sparkles className="h-3 w-3 text-[#FF5A36]" />
+              <span>{lang === "ar" ? "ملخصي الأسبوعي" : "My Recap"}</span>
+            </button>
+          )}
+        </div>
       </section>
+
+      {/* Latest Voice Reply Spotlight */}
+      {latestVoiceAnswer?.audio_url && (
+        <section className="rounded-2xl border border-orange-200/80 bg-white p-4 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+              <Volume2 className="h-4 w-4 text-[#FF5A36]" />
+              <span>
+                {lang === "ar"
+                  ? `أحدث رد صوتي من @${profile.username}`
+                  : `Latest Voice Reply from @${profile.username}`}
+              </span>
+            </span>
+            <Link
+              href={`/q/${latestVoiceAnswer.answer_id}`}
+              className="text-[11px] font-semibold text-[#FF5A36] hover:underline"
+            >
+              {lang === "ar" ? "فتح البطاقة ←" : "Open Card →"}
+            </Link>
+          </div>
+          <p className="text-xs font-medium text-slate-600 line-clamp-1">
+            &ldquo;{latestVoiceAnswer.question_body}&rdquo;
+          </p>
+          <VoiceWaveformPlayer
+            audioUrl={latestVoiceAnswer.audio_url}
+            durationSec={latestVoiceAnswer.audio_duration_sec}
+            peaks={latestVoiceAnswer.waveform_peaks}
+          />
+        </section>
+      )}
 
       {/* 24-Hour Live AMA Event Topic Banner */}
       {profile.ama_topic && (
@@ -726,28 +871,43 @@ export default function PublicProfileAskPage() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                {(lang === "ar"
-                  ? [
-                      "رأي غير شائع تؤمن به؟",
-                      "أغنية تسمعها كثيراً الآن؟",
-                      "أفضل نصيحة سمعتها في حياتك؟",
-                    ]
-                  : [
-                      "Unpopular opinion?",
-                      "Song on repeat right now?",
-                      "Best advice you've ever received?",
-                    ]
-                ).map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => setQuestionText(chip)}
-                    className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-white/25 hover:bg-white/10 hover:text-white transition"
-                  >
-                    {chip}
-                  </button>
-                ))}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {Object.entries(PROMPT_DECKS).map(([deckId, deck]) => (
+                    <button
+                      key={deckId}
+                      type="button"
+                      onClick={() => setActiveDeckId(deckId)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                        activeDeckId === deckId
+                          ? "bg-[#FF5A36] text-white"
+                          : "border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {deck.title}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    PROMPT_DECKS[activeDeckId as keyof typeof PROMPT_DECKS]
+                      ?.prompts || []
+                  )
+                    .slice(0, 3)
+                    .map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => {
+                          setAskMode("question");
+                          setQuestionText(chip);
+                        }}
+                        className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-white/25 hover:bg-white/10 hover:text-white transition text-start"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                </div>
               </div>
             </form>
 
@@ -798,27 +958,87 @@ export default function PublicProfileAskPage() {
             </div>
 
             {mainTab !== "bio" && (
-              <div className="flex items-center gap-2 bg-slate-50/70 p-2.5">
-                {(
-                  [
-                    { id: "all", label: "All" },
-                    { id: "answers", label: "Answers" },
-                    { id: "media", label: "Voice & Photopolls" },
-                  ] as const
-                ).map((pil) => (
-                  <button
-                    key={pil.id}
-                    type="button"
-                    onClick={() => setSubFilter(pil.id)}
-                    className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                      subFilter === pil.id
-                        ? "bg-white text-slate-900 shadow-xs border border-slate-200/80"
-                        : "text-slate-400 hover:text-slate-700"
-                    }`}
-                  >
-                    {pil.label}
-                  </button>
-                ))}
+              <div className="space-y-2.5 bg-slate-50/70 p-2.5">
+                <div className="flex items-center gap-2">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "answers", label: "Answers" },
+                      { id: "media", label: "Voice & Photopolls" },
+                    ] as const
+                  ).map((pil) => (
+                    <button
+                      key={pil.id}
+                      type="button"
+                      onClick={() => setSubFilter(pil.id)}
+                      className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
+                        subFilter === pil.id
+                          ? "bg-white text-slate-900 shadow-xs border border-slate-200/80"
+                          : "text-slate-400 hover:text-slate-700"
+                      }`}
+                    >
+                      {pil.label}
+                    </button>
+                  ))}
+                </div>
+
+                {answers.length > 0 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        type="text"
+                        value={answerSearch}
+                        onChange={(e) => setAnswerSearch(e.target.value)}
+                        placeholder={
+                          lang === "ar"
+                            ? "ابحث في إجابات الملف..."
+                            : "Search this profile's answers..."
+                        }
+                        className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 py-1.5 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+                      />
+                      {answerSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setAnswerSearch("")}
+                          className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-700"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {availableTopics.length > 0 && (
+                      <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTopic("all")}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                            selectedTopic === "all"
+                              ? "bg-slate-900 text-white"
+                              : "border border-slate-200 bg-white text-slate-600 hover:border-[#FF5A36]"
+                          }`}
+                        >
+                          All
+                        </button>
+                        {availableTopics.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => setSelectedTopic(tag)}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                              selectedTopic === tag
+                                ? "bg-slate-900 text-white"
+                                : "border border-slate-200 bg-white text-slate-600 hover:border-[#FF5A36]"
+                            }`}
+                          >
+                            #{tag}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -859,16 +1079,32 @@ export default function PublicProfileAskPage() {
                 </div>
               </div>
             </div>
-          ) : answers.length === 0 ? (
+          ) : filteredAnswers.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
               <h3 className="text-base font-extrabold text-slate-900">
-                You haven&apos;t answered any questions yet
+                {answers.length === 0
+                  ? "You haven't answered any questions yet"
+                  : "No matching answers found"}
               </h3>
               <p className="text-sm text-slate-500">
-                Share your profile to get questions!
+                {answers.length === 0
+                  ? "Share your profile to get questions!"
+                  : "Try clearing your search or switching topics."}
               </p>
 
-              <div className="mx-auto grid max-w-sm grid-cols-4 gap-2 pt-2">
+              {answers.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnswerSearch("");
+                    setSelectedTopic("all");
+                  }}
+                  className="inline-flex items-center justify-center rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+                >
+                  Reset Filters
+                </button>
+              ) : (
+                <div className="mx-auto grid max-w-sm grid-cols-4 gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => handleSocialShare("facebook")}
@@ -898,10 +1134,11 @@ export default function PublicProfileAskPage() {
                   •••
                 </button>
               </div>
+              )}
             </div>
           ) : (
             <div className="space-y-3.5">
-              {[...answers]
+              {[...filteredAnswers]
                 .sort(
                   (a, b) =>
                     Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
@@ -1088,6 +1325,68 @@ export default function PublicProfileAskPage() {
               </div>
             </div>
           </div>
+
+          {similarCreators.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                  {lang === "ar" ? "صناع محتوى آخرون" : "More on Que.fm"}
+                </h3>
+                <Link
+                  href="/wall"
+                  className="text-xs font-semibold text-[#FF5A36] hover:underline"
+                >
+                  {lang === "ar" ? "الحائط" : "Explore"}
+                </Link>
+              </div>
+              <div className="space-y-2.5">
+                {similarCreators.map((c) => {
+                  const followingThis = Boolean(c.is_followed_by_me);
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2"
+                    >
+                      <Link
+                        href={`/@${c.username}`}
+                        className="flex items-center gap-2 min-w-0 flex-1"
+                      >
+                        <img
+                          src={
+                            voxaApi.resolveMediaUrl(c.avatar_url) ||
+                            `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`
+                          }
+                          alt={c.display_name}
+                          className="h-8 w-8 rounded-full border border-slate-200 object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 truncate text-xs font-bold text-slate-900">
+                            <span className="truncate">{c.display_name}</span>
+                            {c.is_verified && <VerifiedBadge size="sm" />}
+                          </div>
+                          <div className="truncate text-[11px] text-[#FF5A36]">
+                            @{c.username}
+                          </div>
+                        </div>
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={followBusyUser === c.username}
+                        onClick={() => handleToggleSimilarFollow(c)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition shrink-0 ${
+                          followingThis
+                            ? "border border-slate-200 bg-white text-slate-600"
+                            : "bg-slate-900 text-white hover:bg-[#FF5A36]"
+                        }`}
+                      >
+                        {followingThis ? "Following" : "Follow"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </aside>
       </div>
 
@@ -1116,6 +1415,12 @@ export default function PublicProfileAskPage() {
           setProfile(updatedUser);
           setCurrentUser(updatedUser);
         }}
+      />
+
+      <WeeklyRecapModal
+        isOpen={recapOpen}
+        onClose={() => setRecapOpen(false)}
+        user={profile}
       />
 
       {/* Clickable Full-Size Avatar / Cover Lightbox */}
