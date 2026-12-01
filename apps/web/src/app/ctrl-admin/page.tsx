@@ -9,19 +9,26 @@ import {
 } from "@voxa/shared";
 import {
   Activity,
+  BadgeCheck,
   Ban,
   CheckCircle2,
   ClipboardList,
   Coins,
   Crown,
   Download,
+  FileText,
+  Flag,
   KeyRound,
+  LayoutDashboard,
   Lock,
   LogOut,
+  Mail,
   Megaphone,
+  MessageSquare,
   RefreshCw,
   Search,
   Send,
+  Server,
   Shield,
   ShieldAlert,
   Trash2,
@@ -480,7 +487,7 @@ export default function CtrlAdminPortalPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-2 sm:px-4 py-2 space-y-5">
+    <div className="w-full lg:w-[min(1240px,calc(100vw-4rem))] lg:relative lg:left-1/2 lg:-translate-x-1/2 px-1 sm:px-2 py-2 space-y-5">
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-2xl">
           <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
@@ -488,19 +495,25 @@ export default function CtrlAdminPortalPage() {
         </div>
       )}
 
-      {/* Standalone Executive Controller Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-800 bg-slate-950 px-6 py-4 text-white shadow-xl">
+      {/* Clean Executive Controller Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF5A36] to-[#FF2E63] text-white shadow-md">
-            <Shield className="h-5 w-5" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <Shield className="h-4 w-4 text-[#FF5A36]" />
           </div>
           <div>
-            <h1 className="text-lg font-black tracking-tight">
-              que<span className="text-[#FF5A36]">.fm</span> • Platform
-              Controller
-            </h1>
-            <p className="text-[11px] font-semibold text-slate-400">
-              Signed in as @{adminUser.username} (Administrator)
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-bold tracking-tight text-slate-900">
+                que<span className="text-[#FF5A36]">.fm</span> Admin
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live
+              </span>
+            </div>
+            <p className="text-[11px] font-medium text-slate-500">
+              @{adminUser.username} · Firebase RTDB · Cloudinary
+              {apiLatencyMs !== null ? ` · ${apiLatencyMs}ms` : ""}
             </p>
           </div>
         </div>
@@ -509,16 +522,16 @@ export default function CtrlAdminPortalPage() {
           <button
             type="button"
             onClick={() => setAutoRefresh(!autoRefresh)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
               autoRefresh
-                ? "bg-emerald-500 text-white"
-                : "border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                ? "bg-emerald-600 text-white"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
             }`}
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${autoRefresh ? "animate-spin" : ""}`}
             />
-            <span>{autoRefresh ? "● Live 15s" : "Auto-Refresh"}</span>
+            <span>{autoRefresh ? "Live 15s" : "Auto-Refresh"}</span>
           </button>
 
           {/* Clean Export Dropdown */}
@@ -526,10 +539,10 @@ export default function CtrlAdminPortalPage() {
             <button
               type="button"
               onClick={() => setExportMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-white/20 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Export ▾</span>
+              <span>Export</span>
             </button>
             {exportMenuOpen && (
               <>
@@ -594,7 +607,7 @@ export default function CtrlAdminPortalPage() {
               setAdminUser(null);
               setLoginPassword("");
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-rose-600 hover:border-rose-600 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
@@ -602,83 +615,70 @@ export default function CtrlAdminPortalPage() {
         </div>
       </header>
 
-      {/* Live System Health & Diagnostics Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-bold text-slate-600 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 text-emerald-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            Firebase RTDB: Online
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="text-sky-700">☁️ Cloudinary CDN: Active</span>
-          <span className="text-slate-300">•</span>
-          <span className="text-orange-700">🛡️ Vibe Shield: Active</span>
-        </div>
-        {apiLatencyMs !== null && (
-          <span className="font-mono text-slate-500">
-            ⚡ API Latency: {apiLatencyMs}ms
-          </span>
-        )}
-      </div>
-
       {/* Executive Two-Column Sidebar + Content Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <aside className="lg:col-span-3 lg:sticky lg:top-4 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-4">
+        <aside className="lg:col-span-3 lg:sticky lg:top-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs space-y-4">
           {(
             [
               {
                 group: "Core",
                 items: [
-                  { id: "overview", label: "📊 Overview & Charts", badge: 0 },
-                  { id: "users", label: "👥 Users Directory", badge: usersList.length },
+                  { id: "overview", label: "Overview", icon: LayoutDashboard, badge: 0 },
+                  { id: "users", label: "Users", icon: Users, badge: usersList.length },
                 ],
               },
               {
-                group: "Action Queues",
+                group: "Moderation",
                 items: [
                   {
                     id: "verifications",
-                    label: "✓ Verify Requests",
+                    label: "Verifications",
+                    icon: BadgeCheck,
                     badge: verifRequests.filter((r) => r.status === "pending").length,
                   },
                   {
                     id: "inquiries",
-                    label: "📩 Guest Inquiries",
+                    label: "Inquiries",
+                    icon: Mail,
                     badge: inquiries.filter((i) => i.status === "open").length,
                   },
                   {
                     id: "reports",
-                    label: "🚩 Content Reports",
+                    label: "Reports",
+                    icon: Flag,
                     badge: contentReports.length,
                   },
                   {
                     id: "moderation",
-                    label: "🛡️ Spam Moderation",
+                    label: "Spam Queue",
+                    icon: ShieldAlert,
                     badge: blockedQs.length,
                   },
                   {
                     id: "content",
-                    label: "💬 Live Answers",
+                    label: "Live Answers",
+                    icon: MessageSquare,
                     badge: liveAnswers.length,
                   },
                 ],
               },
               {
-                group: "Engagement & System",
+                group: "System",
                 items: [
-                  { id: "broadcast", label: "📢 Broadcasts & Challenge", badge: 0 },
-                  { id: "audit", label: "🧾 Audit Log", badge: auditLogs.length },
-                  { id: "system", label: "⚙️ System Health & Export", badge: 0 },
+                  { id: "broadcast", label: "Broadcasts", icon: Megaphone, badge: 0 },
+                  { id: "audit", label: "Audit Log", icon: FileText, badge: auditLogs.length },
+                  { id: "system", label: "System Health", icon: Server, badge: 0 },
                 ],
               },
             ] as const
           ).map((section) => (
             <div key={section.group} className="space-y-1">
-              <div className="px-3 text-[10px] font-black uppercase tracking-wider text-slate-400">
+              <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 {section.group}
               </div>
               {section.items.map((tb) => {
                 const isActive = activeTab === tb.id;
+                const Icon = tb.icon;
                 return (
                   <button
                     key={tb.id}
@@ -688,13 +688,16 @@ export default function CtrlAdminPortalPage() {
                       if (tb.id === "system") handleLoadSystemHealth();
                       if (tb.id === "content") handleLoadLiveAnswers();
                     }}
-                    className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-extrabold transition ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition ${
                       isActive
-                        ? "bg-[#FF5A36] text-white shadow-sm"
-                        : "text-slate-700 hover:bg-slate-100"
+                        ? "bg-slate-900 text-white"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                     }`}
                   >
-                    <span className="truncate">{tb.label}</span>
+                    <span className="inline-flex items-center gap-2.5 truncate">
+                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-[#FF5A36]" : "text-slate-400"}`} />
+                      <span className="truncate">{tb.label}</span>
+                    </span>
                     {tb.badge > 0 && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
