@@ -19,6 +19,7 @@ from app.services.seed import seed_initial_data
 from app.services.firebase_user_store import (
     FirebaseUserConflictError,
     create_user as create_firebase_user,
+    delete_user_by_username as delete_firebase_user_by_username,
     get_user_by_username,
     update_admin_user_fields,
 )
@@ -84,6 +85,7 @@ def _ensure_admin_controller() -> None:
 
 def _ensure_firebase_admin_controller() -> None:
     """Creates only the first-run Firebase controller account from server secrets."""
+    delete_firebase_user_by_username("voxa_admin")
     existing = get_user_by_username("que_admin")
     if existing is not None:
         if not existing.is_admin:

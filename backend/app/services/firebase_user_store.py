@@ -439,6 +439,22 @@ def update_password_hash(user_id: str, password_hash: str) -> FirebaseUser:
     return user
 
 
+def delete_user_by_username(username: str) -> bool:
+    normalized = username.strip().lstrip("@").lower()
+    user = get_user_by_username(normalized)
+    if user is None:
+        return False
+    db.reference(f"/users/{user.id}", app=_app()).delete()
+    db.reference(f"/userIndexes/usernames/{normalized}", app=_app()).delete()
+    if user.email:
+        db.reference(
+            f"/userIndexes/emails/{_email_key(user.email.strip().lower())}",
+            app=_app(),
+        ).delete()
+    _invalidate_users_cache()
+    return True
+
+
 def increment_profile_views(user_id: str) -> None:
     reference = db.reference(f"/users/{user_id}/profile_views", app=_app())
     reference.transaction(lambda current: int(current or 0) + 1)
