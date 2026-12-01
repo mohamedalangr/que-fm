@@ -309,10 +309,28 @@ export default function CreatorInboxPage() {
       <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
         <Inbox className="mx-auto h-10 w-10 text-[#FF5A36]" />
         <h1 className="text-xl font-bold text-slate-900">
-          Sign in to open your Inbox
+          {lang === "ar"
+            ? "سجّل الدخول لفتح صندوق الوارد"
+            : "Sign in to open your Inbox"}
         </h1>
         <p className="text-xs text-slate-500">
-          Create your own <span className="font-semibold text-[#FF5A36]">que.fm/@username</span> link and start receiving anonymous questions and voice replies.
+          {lang === "ar" ? (
+            <>
+              أنشئ رابطك الخاص{" "}
+              <span className="font-semibold text-[#FF5A36]">
+                que.fm/@username
+              </span>{" "}
+              وابدأ باستقبال الأسئلة المجهولة والردود الصوتية.
+            </>
+          ) : (
+            <>
+              Create your own{" "}
+              <span className="font-semibold text-[#FF5A36]">
+                que.fm/@username
+              </span>{" "}
+              link and start receiving anonymous questions and voice replies.
+            </>
+          )}
         </p>
 
         <div className="flex flex-col gap-2.5 pt-2">
@@ -321,7 +339,9 @@ export default function CreatorInboxPage() {
             className="inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#e94d2b]"
           >
             <LogIn className="h-4 w-4" />
-            <span>Sign up or Log in</span>
+            <span>
+              {lang === "ar" ? "إنشاء حساب أو تسجيل الدخول" : "Sign up or Log in"}
+            </span>
           </Link>
         </div>
       </div>
@@ -355,7 +375,7 @@ export default function CreatorInboxPage() {
             className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-black text-emerald-700"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Live</span>
+            <span>{lang === "ar" ? "مباشر" : "Live"}</span>
           </span>
           <button
             type="button"
@@ -374,7 +394,7 @@ export default function CreatorInboxPage() {
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
           >
             <BarChart3 className="h-3.5 w-3.5 text-[#FF5A36]" />
-            <span>Insights</span>
+            <span>{lang === "ar" ? "الإحصائيات" : "Insights"}</span>
           </button>
 
           <button
@@ -406,7 +426,11 @@ export default function CreatorInboxPage() {
         {(
           [
             { id: "all", label: t.all, icon: false },
-            { id: "vip", label: "VIP Super Asks", icon: true },
+            {
+              id: "vip",
+              label: lang === "ar" ? "أسئلة VIP المميزة" : "VIP Super Asks",
+              icon: true,
+            },
             { id: "friend", label: t.questionsTab, icon: false },
             { id: "shoutout", label: t.shoutoutsTab, icon: false },
             { id: "personal", label: t.personalTab, icon: false },
@@ -511,13 +535,13 @@ export default function CreatorInboxPage() {
               className="rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-bold text-white focus:outline-none"
             >
               <option value="chill" className="text-slate-900">
-                Shield: Chill
+                {lang === "ar" ? "الدرع: هادئ" : "Shield: Chill"}
               </option>
               <option value="balanced" className="text-slate-900">
-                Shield: Normal
+                {lang === "ar" ? "الدرع: متوازن" : "Shield: Normal"}
               </option>
               <option value="strict" className="text-slate-900">
-                Shield: Strict
+                {lang === "ar" ? "الدرع: صارم" : "Shield: Strict"}
               </option>
             </select>
           )}
@@ -528,7 +552,7 @@ export default function CreatorInboxPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
         {loading ? (
           <div className="p-8 text-center text-xs text-slate-400">
-            Loading your inbox...
+            {lang === "ar" ? "جارٍ تحميل صندوق الوارد..." : "Loading your inbox..."}
           </div>
         ) : visibleQuestions.length === 0 ? (
           <div className="p-10 text-center space-y-3">
@@ -538,6 +562,8 @@ export default function CreatorInboxPage() {
                 ? lang === "ar"
                   ? "لا توجد أسئلة مطابقة لبحثك"
                   : "No questions match your search"
+                : lang === "ar"
+                ? "لا توجد أسئلة في هذا القسم حالياً"
                 : "No questions in this tab right now"}
             </p>
             {inboxQuery ? (
@@ -555,7 +581,11 @@ export default function CreatorInboxPage() {
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-semibold text-white shadow-xs"
               >
                 <Dices className="h-4 w-4" />
-                <span>Give me a Random Question</span>
+                <span>
+                  {lang === "ar"
+                    ? "أرسل لي سؤالاً عشوائياً"
+                    : "Give me a Random Question"}
+                </span>
               </button>
             )}
           </div>
@@ -621,7 +651,9 @@ export default function CreatorInboxPage() {
                     <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
                       <span>
                         {q.is_anonymous
-                          ? "Anonymous"
+                          ? lang === "ar"
+                            ? "مجهول"
+                            : "Anonymous"
                           : `@${q.sender?.username}`}
                       </span>
                       <span>•</span>
@@ -665,7 +697,9 @@ export default function CreatorInboxPage() {
                           className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
                         >
                           <Eye className="h-3 w-3 text-[#FF5A36]" />
-                          <span>Sender Hint (Free)</span>
+                          <span>
+                            {lang === "ar" ? "تلميح المرسل (مجاني)" : "Sender Hint (Free)"}
+                          </span>
                         </button>
                       )}
 
@@ -681,7 +715,7 @@ export default function CreatorInboxPage() {
                           className="ml-auto inline-flex items-center gap-1 rounded-full bg-orange-50 px-3 py-1 text-xs font-extrabold text-[#FF5A36] hover:bg-[#FF5A36] hover:text-white transition"
                         >
                           <MessageSquareReply className="h-3.5 w-3.5" />
-                          <span>Answer</span>
+                          <span>{lang === "ar" ? "أجب" : "Answer"}</span>
                         </button>
                       )}
                     </div>
@@ -719,9 +753,14 @@ export default function CreatorInboxPage() {
                         <textarea
                           rows={3}
                           autoFocus
+                          dir="auto"
                           value={textReply}
                           onChange={(e) => setTextReply(e.target.value)}
-                          placeholder="Write your answer..."
+                          placeholder={
+                            lang === "ar"
+                              ? "اكتب إجابتك هنا..."
+                              : "Write your answer..."
+                          }
                           className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
                         />
 
@@ -786,7 +825,9 @@ export default function CreatorInboxPage() {
                           />
                           <EyeOff className="h-3.5 w-3.5 text-[#FF5A36] shrink-0" />
                           <span>
-                            Secret Answer (Friends unlock for 50 Coins · you earn +25)
+                            {lang === "ar"
+                              ? "إجابة سرية (يفتحها الأصدقاء بـ 50 عملة وتربح +25)"
+                              : "Secret Answer (Friends unlock for 50 Coins · you earn +25)"}
                           </span>
                         </label>
 
@@ -800,9 +841,15 @@ export default function CreatorInboxPage() {
                             <ImageIcon className="h-3.5 w-3.5 text-[#FF5A36]" />
                             <span>
                               {uploadingPhoto
-                                ? "Uploading..."
+                                ? lang === "ar"
+                                  ? "جارٍ الرفع..."
+                                  : "Uploading..."
                                 : photoUrl
-                                ? "Change Photo"
+                                ? lang === "ar"
+                                  ? "تغيير الصورة"
+                                  : "Change Photo"
+                                : lang === "ar"
+                                ? "رفع صورة"
                                 : "Upload Photo"}
                             </span>
                           </button>
@@ -813,7 +860,7 @@ export default function CreatorInboxPage() {
                               onClick={() => setReplyingToId(null)}
                               className="rounded-full px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-200"
                             >
-                              Cancel
+                              {lang === "ar" ? "إلغاء" : "Cancel"}
                             </button>
                             <button
                               type="submit"
@@ -822,7 +869,13 @@ export default function CreatorInboxPage() {
                             >
                               <Send className="h-3.5 w-3.5" />
                               <span>
-                                {publishing ? "Posting..." : "Post Answer"}
+                                {publishing
+                                  ? lang === "ar"
+                                    ? "جارٍ النشر..."
+                                    : "Posting..."
+                                  : lang === "ar"
+                                  ? "نشر الإجابة"
+                                  : "Post Answer"}
                               </span>
                             </button>
                           </div>

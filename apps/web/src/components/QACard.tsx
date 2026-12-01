@@ -691,7 +691,15 @@ export function QACard({
                     className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
                   >
                     <Copy className="h-3.5 w-3.5 text-slate-400" />
-                    <span>{copiedLink ? "Link Copied!" : "Copy Link"}</span>
+                    <span>
+                      {copiedLink
+                        ? lang === "ar"
+                          ? "تم نسخ الرابط!"
+                          : "Link Copied!"
+                        : lang === "ar"
+                        ? "نسخ الرابط"
+                        : "Copy Link"}
+                    </span>
                   </button>
 
                   <Link
@@ -729,7 +737,7 @@ export function QACard({
                       className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Delete Answer</span>
+                      <span>{lang === "ar" ? "حذف الإجابة" : "Delete Answer"}</span>
                     </button>
                   ) : (
                     <button
@@ -744,7 +752,15 @@ export function QACard({
                       className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-amber-600 hover:bg-amber-50 transition"
                     >
                       <Flag className="h-3.5 w-3.5" />
-                      <span>{reported ? "Reported ✓" : "Report Answer"}</span>
+                      <span>
+                        {reported
+                          ? lang === "ar"
+                            ? "تم الإبلاغ ✓"
+                            : "Reported ✓"
+                          : lang === "ar"
+                          ? "الإبلاغ عن الإجابة"
+                          : "Report Answer"}
+                      </span>
                     </button>
                   )}
                 </div>

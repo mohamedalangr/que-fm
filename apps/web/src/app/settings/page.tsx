@@ -525,14 +525,20 @@ export default function SettingsPage() {
           disabled={saving}
           className="w-full rounded-full bg-[#FF5A36] py-3 text-sm font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
         >
-          {saving ? "Saving..." : "Save Profile & Appearance"}
+          {saving
+            ? lang === "ar"
+              ? "جارٍ الحفظ..."
+              : "Saving..."
+            : lang === "ar"
+            ? "حفظ الملف والمظهر"
+            : "Save Profile & Appearance"}
         </button>
       </form>
 
-      {/* Section 2: Notifications List with Coral Switches (Exact Match to Image 4) */}
+      {/* Section 2: Notifications List with Coral Switches */}
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#FF3B5C] mb-4">
-          Notifications
+          {lang === "ar" ? "الإشعارات" : "Notifications"}
         </h2>
 
         <div className="divide-y divide-slate-100">
@@ -581,7 +587,7 @@ export default function SettingsPage() {
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-[#FF3B5C]" />
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#FF3B5C]">
-            Security & Account
+            {lang === "ar" ? "الأمان والحساب" : "Security & Account"}
           </h2>
         </div>
 
@@ -702,7 +708,9 @@ export default function SettingsPage() {
             className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>Log out of Que.fm</span>
+            <span>
+              {lang === "ar" ? "تسجيل الخروج من Que.fm" : "Log out of Que.fm"}
+            </span>
           </button>
         </div>
       </section>
@@ -713,7 +721,9 @@ export default function SettingsPage() {
             <div>
               <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
                 <Mail className="h-4 w-4 text-[#FF5A36]" />
-                <span>Email Verification</span>
+                <span>
+                  {lang === "ar" ? "توثيق البريد الإلكتروني" : "Email Verification"}
+                </span>
               </h2>
               <p className="text-xs text-slate-500">
                 {emailVerifStatus.email || "No email set"}
@@ -809,7 +819,11 @@ export default function SettingsPage() {
           <div>
             <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
               <Gift className="h-4 w-4 text-[#FF5A36]" />
-              <span>Invite Friends · Earn +100 Coins Each</span>
+              <span>
+                {lang === "ar"
+                  ? "ادعُ أصدقاءك · واربح +100 عملة لكل منكما"
+                  : "Invite Friends · Earn +100 Coins Each"}
+              </span>
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
               Share your personal invite link — when a friend signs up, you both receive +100 Flame Coins.
@@ -903,7 +917,9 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <span>Verified Profile Seal</span>
+              <span>
+                {lang === "ar" ? "شارة التوثيق الرسمية" : "Verified Profile Seal"}
+              </span>
               <VerifiedBadge size="sm" />
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
