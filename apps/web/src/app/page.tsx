@@ -576,54 +576,6 @@ export default function StandaloneLandingPage() {
             </div>
           </div>
         </div>
-
-        {/* Core Platform Pillars */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-start">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs voxa-card-hover">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#FF5A36]">
-              <Mic className="h-5 w-5" />
-            </div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#FF5A36] mb-1">
-              01 · {lang === "ar" ? "الصوت والنص" : "Voice & Text"}
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 mb-1">
-              {t.feat1Title}
-            </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              {t.feat1Desc}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs voxa-card-hover">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1">
-              02 · {lang === "ar" ? "أمان ذكي" : "Smart Safety"}
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 mb-1">
-              {t.feat2Title}
-            </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              {t.feat2Desc}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs voxa-card-hover">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600 mb-1">
-              03 · {lang === "ar" ? "مشاركة فورية" : "Instant Share"}
-            </div>
-            <h3 className="text-sm font-bold text-slate-900 mb-1">
-              {t.feat3Title}
-            </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              {t.feat3Desc}
-            </p>
-          </div>
-        </div>
       </section>
 
       {/* Android App Download & Auto-Updating Latest QR Code */}
