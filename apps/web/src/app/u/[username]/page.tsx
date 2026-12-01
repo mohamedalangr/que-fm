@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PROMPT_DECKS, QACardItem, UserPublicProfile } from "@voxa/shared";
 import {
+  ArrowUpRight,
   BarChart2,
   BarChart3,
   Camera,
@@ -30,6 +31,7 @@ import {
   Sparkles,
   UserCheck,
   UserPlus,
+  Users,
   Volume2,
   X,
 } from "lucide-react";
@@ -1217,10 +1219,18 @@ export default function PublicProfileAskPage() {
               <button
                 type="button"
                 onClick={handleOpenFollowingModal}
-                className="mt-4 flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-extrabold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+                className="mt-4 flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#FF5A36] hover:bg-white hover:text-[#FF5A36] transition"
               >
-                <span>Creators I Follow ({profile.following_count})</span>
-                <span>View Following ↗</span>
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <Users className="h-3.5 w-3.5 text-[#FF5A36]" />
+                  <span>{lang === "ar" ? "أتابعهم" : "Following"}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-800">
+                    {profile.following_count}
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+                </span>
               </button>
             )}
           </div>
