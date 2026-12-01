@@ -517,14 +517,13 @@ def list_following_users(user_id: str) -> list[FirebaseUser]:
 
 
 def list_follower_users(target_user_id: str) -> list[FirebaseUser]:
-    app = get_firebase_admin_app(feature_enabled=settings.FIREBASE_USER_STORE_ENABLED)
-    raw = firebase_db.reference("follows", app=app).get()
+    raw = db.reference("/userFollowing", app=_app()).get()
     if not isinstance(raw, dict):
         return []
     follower_ids = [
         str(fid)
         for fid, targets in raw.items()
-        if isinstance(targets, dict) and bool(targets.get(target_user_id))
+        if isinstance(targets, dict) and targets.get(target_user_id) is True
     ]
     return [
         user
