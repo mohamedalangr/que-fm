@@ -1574,7 +1574,11 @@ export default function PublicProfileAskPage() {
                 </div>
               ) : followersList.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-400">
-                  {lang === "ar"
+                  {profile.followers_count > 0
+                    ? lang === "ar"
+                      ? `لديك ${profile.followers_count} متابعين (تظهر هنا الحسابات النشطة التي تابعتك مؤخراً).`
+                      : `You have ${profile.followers_count} follower(s). Active accounts that followed you appear here.`
+                    : lang === "ar"
                     ? "لا يوجد متابِعون بعد."
                     : "No followers yet."}
                 </div>
