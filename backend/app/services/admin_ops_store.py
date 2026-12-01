@@ -22,7 +22,7 @@ _LOCAL_WEEKLY_CHALLENGE: dict[str, Any] = {
     "title": "Weekly Hot Take 🔥",
     "prompt": "What is one unpopular opinion you will defend forever?",
     "reward_coins": 25,
-    "updated_by": "voxa_admin",
+    "updated_by": "que_admin",
     "updated_at": "",
 }
 

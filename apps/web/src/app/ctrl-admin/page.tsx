@@ -74,7 +74,7 @@ interface AuditLogEntry {
 export default function CtrlAdminPortalPage() {
   const [adminUser, setAdminUser] = useState<UserPublicProfile | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [loginUsername, setLoginUsername] = useState("voxa_admin");
+  const [loginUsername, setLoginUsername] = useState("que_admin");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
 

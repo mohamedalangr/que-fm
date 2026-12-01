@@ -64,17 +64,17 @@ def _ensure_new_columns() -> None:
 
 
 def _ensure_admin_controller() -> None:
-    """Idempotently ensures the dedicated platform controller account (@voxa_admin) exists."""
+    """Idempotently ensures the dedicated platform controller account (@que_admin) exists."""
     with SessionLocal() as db:
-        existing = db.execute(select(User).where(User.username == "voxa_admin")).scalar_one_or_none()
+        existing = db.execute(select(User).where(User.username == "que_admin")).scalar_one_or_none()
         if not existing:
             ctrl = User(
-                username="voxa_admin",
-                display_name="Voxa Platform Controller",
-                email="admin@voxa.fm",
+                username="que_admin",
+                display_name="Que.fm Platform Controller",
+                email="admin@que.fm",
                 password_hash=get_password_hash(settings.ADMIN_INITIAL_PASSWORD),
                 bio="Official Platform Administration & Safety Controller",
-                avatar_url="https://api.dicebear.com/9.x/glass/svg?seed=voxa_admin",
+                avatar_url="https://api.dicebear.com/9.x/glass/svg?seed=que_admin",
                 is_admin=True,
                 coins_balance=9999,
             )
@@ -84,7 +84,7 @@ def _ensure_admin_controller() -> None:
 
 def _ensure_firebase_admin_controller() -> None:
     """Creates only the first-run Firebase controller account from server secrets."""
-    existing = get_user_by_username("voxa_admin")
+    existing = get_user_by_username("que_admin")
     if existing is not None:
         if not existing.is_admin:
             raise RuntimeError(
@@ -94,9 +94,9 @@ def _ensure_firebase_admin_controller() -> None:
 
     try:
         controller = create_firebase_user(
-            username="voxa_admin",
-            display_name="Voxa Platform Controller",
-            email="admin@voxa.fm",
+            username="que_admin",
+            display_name="Que.fm Platform Controller",
+            email="admin@que.fm",
             password_hash=get_password_hash(settings.ADMIN_INITIAL_PASSWORD),
             bio="Official Platform Administration & Safety Controller",
             active_prompt_deck="general",
