@@ -319,6 +319,33 @@ export default function PublicProfileAskPage() {
     }
   };
 
+  const latestVoiceAnswer = useMemo(
+    () => answers.find((a) => Boolean(a.audio_url) && !a.is_secret) || null,
+    [answers]
+  );
+
+  const availableTopics = useMemo(() => {
+    const tags = new Set<string>();
+    for (const a of answers) {
+      if (a.question_prompt_tag) tags.add(a.question_prompt_tag);
+    }
+    return Array.from(tags).slice(0, 6);
+  }, [answers]);
+
+  const filteredAnswers = useMemo(() => {
+    const q = answerSearch.trim().toLowerCase();
+    return answers.filter((a) => {
+      if (selectedTopic !== "all" && a.question_prompt_tag !== selectedTopic) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (a.question_body || "").toLowerCase().includes(q) ||
+        (a.text_body || "").toLowerCase().includes(q)
+      );
+    });
+  }, [answers, answerSearch, selectedTopic]);
+
   if (loading && !profile) {
     return (
       <div className="space-y-4">
@@ -359,33 +386,6 @@ export default function PublicProfileAskPage() {
   const mediaPhotos = answers
     .map((a) => a.photo_url)
     .filter((url): url is string => Boolean(url));
-
-  const latestVoiceAnswer = useMemo(
-    () => answers.find((a) => Boolean(a.audio_url) && !a.is_secret) || null,
-    [answers]
-  );
-
-  const availableTopics = useMemo(() => {
-    const tags = new Set<string>();
-    for (const a of answers) {
-      if (a.question_prompt_tag) tags.add(a.question_prompt_tag);
-    }
-    return Array.from(tags).slice(0, 6);
-  }, [answers]);
-
-  const filteredAnswers = useMemo(() => {
-    const q = answerSearch.trim().toLowerCase();
-    return answers.filter((a) => {
-      if (selectedTopic !== "all" && a.question_prompt_tag !== selectedTopic) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        (a.question_body || "").toLowerCase().includes(q) ||
-        (a.text_body || "").toLowerCase().includes(q)
-      );
-    });
-  }, [answers, answerSearch, selectedTopic]);
 
   const resolvedCover =
     voxaApi.resolveMediaUrl(profile.cover_url) ||
