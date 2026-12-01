@@ -1,3 +1,4 @@
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -391,4 +392,64 @@ def set_feature_flags(
         _rtdb_ref("admin_config/feature_flags").set(payload)
     else:
         _LOCAL_FEATURE_FLAGS.update(payload)
+    return payload
+
+
+_LOCAL_BLOCKED_WORDS: dict[str, Any] = {
+    "words": "",
+    "updated_by": "que_admin",
+    "updated_at": "",
+}
+_BLOCKED_WORDS_CACHE: tuple[float, list[str]] | None = None
+_BLOCKED_WORDS_TTL_SEC = 30.0
+
+
+def get_global_blocked_words() -> dict[str, Any]:
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref("admin_config/blocked_words").get()
+            if isinstance(raw, dict):
+                return {
+                    "words": str(raw.get("words") or ""),
+                    "updated_by": str(raw.get("updated_by") or ""),
+                    "updated_at": str(raw.get("updated_at") or ""),
+                }
+        except Exception:
+            pass
+    return dict(_LOCAL_BLOCKED_WORDS)
+
+
+def get_cached_blocked_words_list() -> list[str]:
+    global _BLOCKED_WORDS_CACHE
+    now = time.monotonic()
+    if (
+        _BLOCKED_WORDS_CACHE is not None
+        and (now - _BLOCKED_WORDS_CACHE[0]) < _BLOCKED_WORDS_TTL_SEC
+    ):
+        return _BLOCKED_WORDS_CACHE[1]
+    raw_csv = get_global_blocked_words().get("words", "")
+    parsed = [
+        w.strip().lower()
+        for w in str(raw_csv).split(",")
+        if len(w.strip()) >= 2
+    ]
+    _BLOCKED_WORDS_CACHE = (now, parsed)
+    return parsed
+
+
+def set_global_blocked_words(words: str, updated_by: str) -> dict[str, Any]:
+    global _BLOCKED_WORDS_CACHE
+    cleaned = ", ".join(
+        dict.fromkeys(w.strip() for w in words.split(",") if len(w.strip()) >= 2)
+    )[:1500]
+    payload = {
+        "words": cleaned,
+        "updated_by": updated_by,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref("admin_config/blocked_words").set(payload)
+    else:
+        _LOCAL_BLOCKED_WORDS.update(payload)
+    _BLOCKED_WORDS_CACHE = None
     return payload

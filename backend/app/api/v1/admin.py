@@ -956,3 +956,172 @@ async def admin_delete_user(
         status_code=status.HTTP_400_BAD_REQUEST,
         detail="Permanent user deletion requires Firebase user store.",
     )
+
+
+class AdminBlockedWordsPayload(BaseModel):
+    words: str = Field(default="", max_length=1500)
+
+
+@router.get("/blocked-words")
+async def get_admin_blocked_words(
+    admin: User = Depends(require_admin),
+) -> dict:
+    return admin_ops_store.get_global_blocked_words()
+
+
+@router.post("/blocked-words")
+async def update_admin_blocked_words(
+    payload: AdminBlockedWordsPayload,
+    admin: User = Depends(require_admin),
+) -> dict:
+    updated = admin_ops_store.set_global_blocked_words(
+        words=payload.words,
+        updated_by=admin.username,
+    )
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "update_blocked_words",
+        "vibe_shield",
+        updated["words"][:80] or "(cleared)",
+    )
+    return updated
+
+
+@router.get("/bootstrap")
+async def admin_bootstrap_dashboard(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Single-round-trip executive bootstrap returning all /ctrl-admin data in one pass."""
+    today = datetime.now(timezone.utc).date()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    trends: dict[str, dict[str, Any]] = {
+        d: {"date": d, "label": d[5:], "users": 0, "questions": 0, "answers": 0, "blocked": 0}
+        for d in days
+    }
+    content_mix = {"text": 0, "voice": 0, "photo": 0, "secret": 0, "super_ask": 0}
+
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        users = firebase_user_store.list_users()
+        user_by_id = {u.id: u for u in users}
+        questions = firebase_question_store.list_all_questions()
+        answer_ids = firebase_answer_store.list_public_answer_ids()
+        answers = [
+            a
+            for aid in answer_ids
+            if (a := firebase_answer_store.get_answer_record(aid)) is not None
+        ]
+
+        for u in users:
+            dk = _day_key(u.created_at)
+            if dk in trends:
+                trends[dk]["users"] += 1
+        for q in questions:
+            dk = _day_key(q.created_at)
+            if dk in trends:
+                trends[dk]["questions"] += 1
+                if q.status == "blocked":
+                    trends[dk]["blocked"] += 1
+            if q.is_super_ask:
+                content_mix["super_ask"] += 1
+        for a in answers:
+            dk = _day_key(a.get("created_at"))
+            if dk in trends:
+                trends[dk]["answers"] += 1
+            if a.get("audio_url"):
+                content_mix["voice"] += 1
+            elif a.get("photo_url"):
+                content_mix["photo"] += 1
+            else:
+                content_mix["text"] += 1
+            if a.get("is_secret"):
+                content_mix["secret"] += 1
+
+        sorted_users = sorted(users, key=lambda u: u.created_at, reverse=True)
+        all_profiles = [
+            build_firebase_user_public_profile(u, viewer_id=admin.id)
+            for u in sorted_users[:100]
+        ]
+        creator_profiles = [p for p in all_profiles if not p.is_admin]
+        creator_profiles.sort(
+            key=lambda p: (p.total_likes_count, p.answered_count, p.coins_balance),
+            reverse=True,
+        )
+        top_creators = [
+            {
+                "username": p.username,
+                "display_name": p.display_name,
+                "answered_count": p.answered_count,
+                "total_likes_count": p.total_likes_count,
+                "coins_balance": p.coins_balance,
+                "streak_days": p.streak_days,
+            }
+            for p in creator_profiles[:5]
+        ]
+        blocked_items = [
+            AdminModerationQuestionItem(
+                id=q.id,
+                recipient_username=(
+                    user_by_id[q.recipient_id].username
+                    if q.recipient_id in user_by_id
+                    else "unknown"
+                ),
+                body=q.body,
+                vibe_label=q.vibe_label,
+                vibe_reason=q.vibe_reason,
+                status=q.status,
+                is_super_ask=q.is_super_ask,
+                created_at=q.created_at,
+            )
+            for q in questions
+            if q.status == "blocked"
+        ][:40]
+
+        overview = AdminOverviewResponse(
+            total_users=len(users),
+            suspended_users=sum(u.is_suspended for u in users),
+            total_questions=len(questions),
+            pending_questions=sum(q.status == "pending" for q in questions),
+            blocked_questions=sum(q.status == "blocked" for q in questions),
+            total_answers=len(answers),
+            voice_answers=sum(bool(a.get("audio_url")) for a in answers),
+            super_asks=sum(q.is_super_ask for q in questions),
+            boosted_creators=sum(u.is_boosted for u in users),
+        )
+    else:
+        overview = await get_admin_overview(db=db)
+        analytics_res = await get_admin_analytics(admin=admin, db=db)
+        all_profiles = await admin_list_users(q=None, admin=admin, db=db)
+        mod_res = await admin_get_moderation_queue(admin=admin, db=db)
+        blocked_items = mod_res["blocked_questions"]
+        return {
+            "overview": overview,
+            "analytics": analytics_res,
+            "users": all_profiles,
+            "blocked_questions": blocked_items,
+            "announcement": admin_ops_store.get_announcement(),
+            "audit_logs": admin_ops_store.list_audit_logs(limit=50),
+            "verification_requests": admin_ops_store.list_verification_requests(status_filter="all"),
+            "inquiries": admin_ops_store.list_support_inquiries("all"),
+            "content_reports": admin_ops_store.list_content_reports(),
+            "weekly_challenge": admin_ops_store.get_weekly_challenge(),
+            "blocked_words": admin_ops_store.get_global_blocked_words(),
+        }
+
+    return {
+        "overview": overview,
+        "analytics": {
+            "trends_7d": list(trends.values()),
+            "content_mix": content_mix,
+            "top_creators": top_creators,
+        },
+        "users": all_profiles,
+        "blocked_questions": blocked_items,
+        "announcement": admin_ops_store.get_announcement(),
+        "audit_logs": admin_ops_store.list_audit_logs(limit=50),
+        "verification_requests": admin_ops_store.list_verification_requests(status_filter="all"),
+        "inquiries": admin_ops_store.list_support_inquiries("all"),
+        "content_reports": admin_ops_store.list_content_reports(),
+        "weekly_challenge": admin_ops_store.get_weekly_challenge(),
+        "blocked_words": admin_ops_store.get_global_blocked_words(),
+    }

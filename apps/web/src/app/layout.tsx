@@ -7,6 +7,7 @@ import {
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { BottomNavBar } from "@/components/BottomNavBar";
+import { MainContainer } from "@/components/MainContainer";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -64,9 +65,7 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-x-clip">
         <Navbar />
-        <main className="mx-auto w-full max-w-4xl px-3.5 sm:px-4 py-5 sm:py-6">
-          {children}
-        </main>
+        <MainContainer>{children}</MainContainer>
         <BottomNavBar />
       </body>
     </html>

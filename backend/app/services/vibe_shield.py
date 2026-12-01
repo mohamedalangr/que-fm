@@ -172,6 +172,23 @@ def evaluate_question_vibe(body: str, vibe_filter_level: str = "balanced") -> Vi
     Evaluates an incoming question with Gemini Flash if GEMINI_API_KEY is configured,
     falling back seamlessly to the deterministic Zero-Bot & Toxicity heuristic engine.
     """
+    try:
+        from app.services.admin_ops_store import get_cached_blocked_words_list
+
+        body_lower = body.lower()
+        body_ar = _normalize_arabic(body)
+        for blocked_term in get_cached_blocked_words_list():
+            norm_term = _normalize_arabic(blocked_term)
+            if blocked_term in body_lower or (norm_term and norm_term in body_ar):
+                return VibeEvaluation(
+                    toxicity_score=0.92,
+                    vibe_label="spam",
+                    allowed=False,
+                    reason=f"Blocked by Global Platform Keyword Filter ({blocked_term})",
+                )
+    except Exception:
+        pass
+
     if settings.GEMINI_API_KEY:
         try:
             from google import genai

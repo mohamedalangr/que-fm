@@ -11,13 +11,20 @@ import {
   Activity,
   BadgeCheck,
   Ban,
+  BarChart3,
   CheckCircle2,
   ClipboardList,
   Coins,
   Crown,
+  Database,
   Download,
+  ExternalLink,
+  EyeOff,
   FileText,
   Flag,
+  Flame,
+  Heart,
+  Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
   Lock,
@@ -25,6 +32,7 @@ import {
   Mail,
   Megaphone,
   MessageSquare,
+  Mic,
   RefreshCw,
   Search,
   Send,
@@ -32,6 +40,7 @@ import {
   Shield,
   ShieldAlert,
   Trash2,
+  Trophy,
   Users,
   X,
   Zap,
@@ -173,6 +182,12 @@ export default function CtrlAdminPortalPage() {
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [usersList, setUsersList] = useState<UserPublicProfile[]>([]);
   const [userSearch, setUserSearch] = useState("");
+  const [userFilter, setUserFilter] = useState<
+    "all" | "verified" | "boosted" | "suspended" | "admins"
+  >("all");
+  const [blockedWordsInput, setBlockedWordsInput] = useState("");
+  const [savingBlockedWords, setSavingBlockedWords] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [blockedQs, setBlockedQs] = useState<AdminModerationQuestionItem[]>([]);
   const [recentAnswers, setRecentAnswers] = useState<QACardItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
@@ -249,39 +264,44 @@ export default function CtrlAdminPortalPage() {
 
   const loadControllerData = async (search = userSearch) => {
     const t0 = performance.now();
+    setRefreshing(true);
     try {
-      const [ov, an, us, mod, ann, logs, vReqs, inqList, repList, wcRes] = await Promise.all([
-        voxaApi.adminGetOverview(),
-        voxaApi.adminGetAnalytics(),
-        voxaApi.adminListUsers(search),
-        voxaApi.adminGetModeration(),
-        voxaApi.getGlobalAnnouncement(),
-        voxaApi.adminGetAuditLogs(),
-        voxaApi.getAdminVerificationRequests("all").catch(() => []),
-        voxaApi.getAdminInquiries("all").catch(() => []),
-        voxaApi.getAdminReports().catch(() => []),
-        voxaApi.getWeeklyChallenge().catch(() => null),
-      ]);
+      const boot = await voxaApi.adminBootstrap();
       setApiLatencyMs(Math.round(performance.now() - t0));
-      setOverview(ov);
-      setAnalytics(an);
-      setUsersList(us);
-      setBlockedQs(mod.blocked_questions);
-      setRecentAnswers(mod.recent_answers);
-      setBannerActive(ann.active);
-      setBannerMessage(ann.message || "");
-      setAuditLogs(logs);
-      setVerifRequests(vReqs);
-      setInquiries(inqList);
-      setContentReports(repList);
-      if (wcRes) {
-        setWcActive(wcRes.active);
-        setWcTitle(wcRes.title);
-        setWcPrompt(wcRes.prompt);
-        setWcCoins(String(wcRes.reward_coins ?? 25));
+      setOverview(boot.overview);
+      setAnalytics(boot.analytics);
+      if (search && search.trim()) {
+        const q = search.trim().toLowerCase();
+        setUsersList(
+          boot.users.filter(
+            (u) =>
+              u.username.toLowerCase().includes(q) ||
+              u.display_name.toLowerCase().includes(q)
+          )
+        );
+      } else {
+        setUsersList(boot.users);
+      }
+      setBlockedQs(boot.blocked_questions);
+      setBannerActive(boot.announcement.active);
+      setBannerMessage(boot.announcement.message || "");
+      setAuditLogs(boot.audit_logs);
+      setVerifRequests(boot.verification_requests);
+      setInquiries(boot.inquiries);
+      setContentReports(boot.content_reports);
+      if (boot.weekly_challenge) {
+        setWcActive(boot.weekly_challenge.active);
+        setWcTitle(boot.weekly_challenge.title);
+        setWcPrompt(boot.weekly_challenge.prompt);
+        setWcCoins(String(boot.weekly_challenge.reward_coins ?? 25));
+      }
+      if (boot.blocked_words) {
+        setBlockedWordsInput(boot.blocked_words.words || "");
       }
     } catch {
       // ignore
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -486,8 +506,16 @@ export default function CtrlAdminPortalPage() {
     )
   );
 
+  const filteredUsers = usersList.filter((u) => {
+    if (userFilter === "verified") return Boolean(u.is_verified);
+    if (userFilter === "boosted") return Boolean(u.is_boosted);
+    if (userFilter === "suspended") return Boolean(u.is_suspended);
+    if (userFilter === "admins") return Boolean(u.is_admin);
+    return true;
+  });
+
   return (
-    <div className="w-full lg:w-[min(1240px,calc(100vw-4rem))] lg:relative lg:left-1/2 lg:-translate-x-1/2 px-1 sm:px-2 py-2 space-y-5">
+    <div className="w-full py-1 space-y-5">
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-bold text-white shadow-2xl">
           <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
@@ -521,6 +549,16 @@ export default function CtrlAdminPortalPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => loadControllerData(userSearch)}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setAutoRefresh(!autoRefresh)}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
               autoRefresh
@@ -528,9 +566,7 @@ export default function CtrlAdminPortalPage() {
                 : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
             }`}
           >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${autoRefresh ? "animate-spin" : ""}`}
-            />
+            <Activity className="h-3.5 w-3.5" />
             <span>{autoRefresh ? "Live 15s" : "Auto-Refresh"}</span>
           </button>
 
@@ -550,7 +586,7 @@ export default function CtrlAdminPortalPage() {
                   className="fixed inset-0 z-30"
                   onClick={() => setExportMenuOpen(false)}
                 />
-                <div className="absolute right-0 mt-2 z-40 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 text-slate-800 shadow-2xl">
+                <div className="absolute end-0 mt-2 z-40 w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 text-slate-800 shadow-2xl">
                   <button
                     type="button"
                     onClick={async () => {
@@ -563,17 +599,18 @@ export default function CtrlAdminPortalPage() {
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
                         a.href = url;
-                        a.download = `voxa-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                        a.download = `quefm-backup-${new Date().toISOString().slice(0, 10)}.json`;
                         a.click();
                         URL.revokeObjectURL(url);
-                        showToast("Full Database JSON Backup downloaded ✓");
+                        showToast("Full Database JSON Backup downloaded");
                       } catch {
                         showToast("Could not export backup");
                       }
                     }}
-                    className="flex w-full items-center gap-2 px-4 py-2 text-xs font-bold hover:bg-slate-50"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-semibold hover:bg-slate-50"
                   >
-                    <span>💾 Full DB Backup (JSON)</span>
+                    <Database className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Full DB Backup (JSON)</span>
                   </button>
                   <button
                     type="button"
@@ -581,9 +618,10 @@ export default function CtrlAdminPortalPage() {
                       setExportMenuOpen(false);
                       handleExportUsersCsv();
                     }}
-                    className="flex w-full items-center gap-2 px-4 py-2 text-xs font-bold hover:bg-slate-50"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-semibold hover:bg-slate-50"
                   >
-                    <span>👥 Users Directory (CSV)</span>
+                    <Users className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Users Directory (CSV)</span>
                   </button>
                   <button
                     type="button"
@@ -591,9 +629,10 @@ export default function CtrlAdminPortalPage() {
                       setExportMenuOpen(false);
                       handleExportModerationJson();
                     }}
-                    className="flex w-full items-center gap-2 px-4 py-2 text-xs font-bold hover:bg-slate-50"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-semibold hover:bg-slate-50"
                   >
-                    <span>🛡️ Moderation Report (JSON)</span>
+                    <Shield className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Moderation Report (JSON)</span>
                   </button>
                 </div>
               </>
@@ -783,10 +822,11 @@ export default function CtrlAdminPortalPage() {
           {/* 7-Day Activity Trend Bar Chart */}
           {analytics && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-sm font-black text-slate-900">
-                    📈 7-Day Platform Activity
+                  <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <BarChart3 className="h-4 w-4 text-[#FF5A36]" />
+                    <span>7-Day Platform Activity</span>
                   </h2>
                   <div className="flex items-center gap-3 text-[10px] font-bold text-slate-500">
                     <span className="inline-flex items-center gap-1">
@@ -852,54 +892,79 @@ export default function CtrlAdminPortalPage() {
 
               {/* Content Mix + Top Creators */}
               <div className="lg:col-span-5 space-y-4">
-                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h2 className="text-sm font-black text-slate-900 mb-3">
-                    🎨 Content Mix Breakdown
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                  <h2 className="text-sm font-bold text-slate-900 mb-3">
+                    Content Mix Breakdown
                   </h2>
-                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                    <div className="rounded-xl bg-slate-50 p-2.5 flex justify-between">
-                      <span className="text-slate-500">💬 Text</span>
-                      <span className="font-black text-slate-900">
+                  <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+                    <div className="rounded-xl bg-slate-50 p-2.5 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-slate-600">
+                        <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
+                        Text
+                      </span>
+                      <span className="font-bold text-slate-900">
                         {analytics.content_mix.text}
                       </span>
                     </div>
-                    <div className="rounded-xl bg-orange-50 p-2.5 flex justify-between">
-                      <span className="text-[#FF5A36]">🎙️ Voice</span>
-                      <span className="font-black text-slate-900">
+                    <div className="rounded-xl bg-orange-50 p-2.5 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-[#FF5A36]">
+                        <Mic className="h-3.5 w-3.5" />
+                        Voice
+                      </span>
+                      <span className="font-bold text-slate-900">
                         {analytics.content_mix.voice}
                       </span>
                     </div>
-                    <div className="rounded-xl bg-sky-50 p-2.5 flex justify-between">
-                      <span className="text-sky-600">🖼️ Photo</span>
-                      <span className="font-black text-slate-900">
+                    <div className="rounded-xl bg-sky-50 p-2.5 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-sky-600">
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        Photo
+                      </span>
+                      <span className="font-bold text-slate-900">
                         {analytics.content_mix.photo}
                       </span>
                     </div>
-                    <div className="rounded-xl bg-amber-50 p-2.5 flex justify-between">
-                      <span className="text-amber-700">🙈 Secret</span>
-                      <span className="font-black text-slate-900">
+                    <div className="rounded-xl bg-amber-50 p-2.5 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-amber-700">
+                        <EyeOff className="h-3.5 w-3.5" />
+                        Secret
+                      </span>
+                      <span className="font-bold text-slate-900">
                         {analytics.content_mix.secret}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h2 className="text-sm font-black text-slate-900 mb-2.5">
-                    🏆 Top 5 Creators
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                  <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 mb-2.5">
+                    <Trophy className="h-4 w-4 text-amber-500" />
+                    <span>Top 5 Creators</span>
                   </h2>
                   <div className="divide-y divide-slate-100">
                     {analytics.top_creators.map((c, idx) => (
                       <div
                         key={c.username}
-                        className="flex items-center justify-between py-2 text-xs"
+                        className="flex items-center justify-between gap-2 py-2 text-xs"
                       >
-                        <span className="font-extrabold text-slate-900 truncate">
+                        <a
+                          href={`/u/${c.username}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold text-slate-900 hover:text-[#FF5A36] truncate"
+                        >
                           #{idx + 1} @{c.username}
-                        </span>
-                        <span className="font-bold text-slate-500 shrink-0">
-                          {c.total_likes_count} ❤️ • {c.answered_count} ans •{" "}
-                          {c.coins_balance} 🔥
+                        </a>
+                        <span className="inline-flex items-center gap-2 font-semibold text-slate-500 shrink-0">
+                          <span className="inline-flex items-center gap-0.5">
+                            {c.total_likes_count}
+                            <Heart className="h-3 w-3 text-rose-500" />
+                          </span>
+                          <span>· {c.answered_count} ans ·</span>
+                          <span className="inline-flex items-center gap-0.5">
+                            {c.coins_balance}
+                            <Flame className="h-3 w-3 text-amber-500" />
+                          </span>
                         </span>
                       </div>
                     ))}
@@ -914,19 +979,58 @@ export default function CtrlAdminPortalPage() {
       {/* TAB 2: USERS CONTROLLER + INSPECTOR */}
       {activeTab === "users" && (
         <div className="space-y-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
-              placeholder="Search accounts by @username or display name..."
-              className="w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-xs font-semibold text-slate-900 focus:border-[#FF5A36] focus:outline-none"
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search accounts by @username or display name..."
+                className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2 text-xs font-semibold text-slate-900 focus:border-[#FF5A36] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "all", label: `All (${usersList.length})` },
+                  {
+                    id: "verified",
+                    label: `Verified (${usersList.filter((u) => u.is_verified).length})`,
+                  },
+                  {
+                    id: "boosted",
+                    label: `Boosted (${usersList.filter((u) => u.is_boosted).length})`,
+                  },
+                  {
+                    id: "suspended",
+                    label: `Suspended (${usersList.filter((u) => u.is_suspended).length})`,
+                  },
+                  {
+                    id: "admins",
+                    label: `Admins (${usersList.filter((u) => u.is_admin).length})`,
+                  },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setUserFilter(f.id)}
+                  className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                    userFilter === f.id
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-            {usersList.map((u) => (
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+            {filteredUsers.map((u) => (
               <div
                 key={u.id}
                 className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-50/70 transition"
@@ -946,38 +1050,51 @@ export default function CtrlAdminPortalPage() {
                       `https://api.dicebear.com/9.x/glass/svg?seed=${u.username}`
                     }
                     alt={u.display_name}
-                    className="h-11 w-11 rounded-full border border-slate-200 object-cover shrink-0"
+                    className="h-10 w-10 rounded-full border border-slate-200 object-cover shrink-0"
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-black text-slate-900 hover:text-[#FF5A36]">
+                      <span className="truncate text-sm font-bold text-slate-900 hover:text-[#FF5A36]">
                         {u.display_name}
                       </span>
+                      {u.is_verified && (
+                        <BadgeCheck className="h-4 w-4 text-[#FF5A36] shrink-0" />
+                      )}
                       {u.is_admin && (
-                        <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[9px] font-black text-white">
+                        <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold text-white">
                           ADMIN
                         </span>
                       )}
                       {u.is_boosted && (
-                        <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[9px] font-black text-[#FF5A36]">
-                          ⚡ VIP
+                        <span className="inline-flex items-center gap-0.5 rounded bg-orange-100 px-1.5 py-0.5 text-[9px] font-bold text-[#FF5A36]">
+                          <Zap className="h-2.5 w-2.5" />
+                          BOOSTED
                         </span>
                       )}
                       {u.is_suspended && (
-                        <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-black text-rose-600">
+                        <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-600">
                           SUSPENDED
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] font-semibold text-slate-500">
-                      @{u.username} • {u.coins_balance || 0} 🔥 •{" "}
-                      {u.answered_count} answers • {u.followers_count} followers
-                      (click to inspect)
+                    <div className="text-[11px] font-medium text-slate-500">
+                      @{u.username} · {u.coins_balance || 0} coins ·{" "}
+                      {u.answered_count} answers · {u.followers_count} followers
                     </div>
                   </div>
                 </button>
 
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <a
+                    href={`/u/${u.username}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
+                  >
+                    <span>Profile</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+
                   <button
                     type="button"
                     onClick={async () => {
@@ -987,12 +1104,12 @@ export default function CtrlAdminPortalPage() {
                       setUsersList((prev) =>
                         prev.map((x) => (x.id === u.id ? updated : x))
                       );
-                      showToast(`Gifted +100 🔥 Coins to @${u.username}`);
+                      showToast(`Gifted +100 Coins to @${u.username}`);
                     }}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-extrabold text-amber-800 hover:bg-amber-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
                   >
                     <Coins className="h-3 w-3" />
-                    <span>+100 🔥</span>
+                    <span>+100</span>
                   </button>
 
                   <button
@@ -1010,9 +1127,10 @@ export default function CtrlAdminPortalPage() {
                           : `Unboosted @${u.username}`
                       );
                     }}
-                    className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-[11px] font-extrabold text-[#FF5A36] hover:bg-orange-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-[#FF5A36] hover:bg-orange-100"
                   >
-                    {u.is_boosted ? "Unboost" : "⚡ Boost"}
+                    <Zap className="h-3 w-3" />
+                    <span>{u.is_boosted ? "Unboost" : "Boost"}</span>
                   </button>
 
                   {u.id !== adminUser.id && (
@@ -1031,7 +1149,7 @@ export default function CtrlAdminPortalPage() {
                             : `Restored @${u.username}`
                         );
                       }}
-                      className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                         u.is_suspended
                           ? "bg-emerald-600 text-white"
                           : "border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
@@ -1102,9 +1220,10 @@ export default function CtrlAdminPortalPage() {
           </div>
 
           {/* Weekly Challenge Editor */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-            <h2 className="text-sm font-black text-slate-900">
-              🏆 Weekly Hot Take Challenge Editor
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Trophy className="h-4 w-4 text-amber-500" />
+              <span>Weekly Hot Take Challenge Editor</span>
             </h2>
             <label className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
               <input
@@ -1159,8 +1278,9 @@ export default function CtrlAdminPortalPage() {
 
             {/* Change My Admin Password */}
             <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="text-xs font-black text-slate-800">
-                🔒 Change My Admin Password
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <Lock className="h-3.5 w-3.5 text-slate-400" />
+                <span>Change My Admin Password</span>
               </div>
               <div className="flex gap-2">
                 <input
@@ -1230,42 +1350,86 @@ export default function CtrlAdminPortalPage() {
             >
               {sendingBroadcast
                 ? "Broadcasting..."
-                : "📢 Send to Every Active User's Inbox"}
+                : "Send to Every Active User's Inbox"}
             </button>
           </div>
         </div>
       )}
 
-      {/* TAB 4: GLOBAL MODERATION QUEUE */}
+      {/* TAB 4: GLOBAL MODERATION QUEUE & BLOCKED KEYWORDS */}
       {activeTab === "moderation" && (
-        <div className="space-y-6">
+        <div className="space-y-5">
+          {/* Global Blocked Keywords Manager */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <Shield className="h-4 w-4 text-[#FF5A36]" />
+                  <span>Global Blocked Keywords (Vibe Shield)</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Comma-separated words or domains blocked automatically across all user inboxes
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingBlockedWords}
+                onClick={async () => {
+                  setSavingBlockedWords(true);
+                  try {
+                    const res = await voxaApi.updateAdminBlockedWords(
+                      blockedWordsInput
+                    );
+                    setBlockedWordsInput(res.words);
+                    showToast("Global blocked keywords saved");
+                  } catch {
+                    showToast("Could not save blocked keywords");
+                  } finally {
+                    setSavingBlockedWords(false);
+                  }
+                }}
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition"
+              >
+                {savingBlockedWords ? "Saving..." : "Save Keywords"}
+              </button>
+            </div>
+            <textarea
+              rows={2}
+              value={blockedWordsInput}
+              onChange={(e) => setBlockedWordsInput(e.target.value)}
+              placeholder="e.g. scamlink.com, free crypto, spamword1, spamword2"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+          </section>
+
           <section className="space-y-2.5">
-            <h2 className="text-sm font-black text-slate-900">
-              🛡️ Vibe-Shielded &amp; Muted Questions ({blockedQs.length})
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+              <ShieldAlert className="h-4 w-4 text-[#FF5A36]" />
+              <span>Vibe-Shielded &amp; Muted Questions ({blockedQs.length})</span>
             </h2>
             {blockedQs.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-400">
                 No blocked questions in the moderation queue.
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+              <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
                 {blockedQs.map((q) => (
                   <div
                     key={q.id}
                     className="flex flex-wrap items-center justify-between gap-3 p-4"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400">
-                        <span className="text-[#FF5A36]">
+                      <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
+                        <span className="text-[#FF5A36] font-bold">
                           To @{q.recipient_username}
                         </span>
-                        <span>•</span>
-                        <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-600">
+                        <span>·</span>
+                        <span className="rounded bg-rose-50 px-1.5 py-0.5 font-bold text-rose-600">
                           {q.vibe_label.toUpperCase()}
                         </span>
                         {q.vibe_reason && <span>({q.vibe_reason})</span>}
                       </div>
-                      <p className="mt-1 text-sm font-bold text-slate-900">
+                      <p className="mt-1 text-sm font-semibold text-slate-900">
                         {q.body}
                       </p>
                     </div>
@@ -1278,11 +1442,11 @@ export default function CtrlAdminPortalPage() {
                           setBlockedQs((prev) =>
                             prev.filter((item) => item.id !== q.id)
                           );
-                          showToast("Question approved and delivered to inbox!");
+                          showToast("Question approved and delivered to inbox");
                         }}
-                        className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700"
+                        className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
-                        Approve
+                        Approve to Inbox
                       </button>
                       <button
                         type="button"
@@ -1291,9 +1455,9 @@ export default function CtrlAdminPortalPage() {
                           setBlockedQs((prev) =>
                             prev.filter((item) => item.id !== q.id)
                           );
-                          showToast("Question permanently deleted.");
+                          showToast("Question permanently deleted");
                         }}
-                        className="rounded-full border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                        className="rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1303,48 +1467,6 @@ export default function CtrlAdminPortalPage() {
               </div>
             )}
           </section>
-
-          <section className="space-y-2.5">
-            <h2 className="text-sm font-black text-slate-900">
-              📝 Recent Published Q&amp;As Across Platform
-            </h2>
-            <div className="divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              {recentAnswers.map((ans) => (
-                <div
-                  key={ans.answer_id}
-                  className="flex flex-wrap items-center justify-between gap-3 p-4"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-bold text-[#FF5A36]">
-                      @{ans.author.username} answered:
-                    </div>
-                    <p className="text-xs font-extrabold text-slate-900">
-                      {ans.question_body}
-                    </p>
-                    {ans.text_body && (
-                      <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">
-                        {ans.text_body}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await voxaApi.adminDeleteAnswer(ans.answer_id);
-                      setRecentAnswers((prev) =>
-                        prev.filter((a) => a.answer_id !== ans.answer_id)
-                      );
-                      showToast("Answer removed by Platform Controller.");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>Remove</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
       )}
 
@@ -1353,8 +1475,8 @@ export default function CtrlAdminPortalPage() {
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2">
             <ClipboardList className="h-4 w-4 text-[#FF5A36]" />
-            <h2 className="text-sm font-black text-slate-900">
-              🧾 Platform Controller Audit Log
+            <h2 className="text-sm font-bold text-slate-900">
+              Platform Controller Audit Log
             </h2>
           </div>
 
@@ -1416,8 +1538,9 @@ export default function CtrlAdminPortalPage() {
       {activeTab === "verifications" && (
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-slate-900">
-              ✓ Verified Badge Requests ({verifRequests.length})
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+              <BadgeCheck className="h-4 w-4 text-[#FF5A36]" />
+              <span>Verified Badge Requests ({verifRequests.length})</span>
             </h2>
           </div>
 
@@ -1513,8 +1636,9 @@ export default function CtrlAdminPortalPage() {
       {activeTab === "inquiries" && (
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-black text-slate-900">
-              📩 Guest & User Inquiries ({inquiries.length})
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Mail className="h-4 w-4 text-[#FF5A36]" />
+              <span>Guest &amp; User Inquiries ({inquiries.length})</span>
             </h2>
             <div className="flex items-center gap-1.5">
               {(["all", "open", "replied", "resolved"] as const).map((f) => (
@@ -1651,8 +1775,9 @@ export default function CtrlAdminPortalPage() {
       {/* REPORTED CONTENT TAB */}
       {activeTab === "reports" && (
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-          <h2 className="text-sm font-black text-slate-900">
-            🚩 User-Reported Q&amp;A Content ({contentReports.length})
+          <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+            <Flag className="h-4 w-4 text-[#FF5A36]" />
+            <span>User-Reported Q&amp;A Content ({contentReports.length})</span>
           </h2>
           {contentReports.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs font-bold text-slate-400">
@@ -1761,30 +1886,58 @@ export default function CtrlAdminPortalPage() {
                       className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
                     >
                       <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                          <a
+                            href={`/u/${a.author_username}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-[#FF5A36] hover:underline"
+                          >
+                            @{a.author_username}
+                          </a>
+                          <span className="rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                            {a.answer_type}
+                          </span>
+                          <span>· {a.likes_count} reactions</span>
+                          {a.created_at && (
+                            <span>
+                              · {new Date(a.created_at).toLocaleDateString()}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs font-bold text-slate-900">
                           Q: {a.question_body}
                         </div>
                         <div className="text-xs text-slate-700">
-                          A ({a.answer_type}): {a.answer_body || "(Voice/Photo)"}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          @{a.author_username} · {a.likes_count} reactions
+                          {a.answer_body || "(Voice / Photo reply)"}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!window.confirm("Delete this Q&A permanently?")) return;
-                          await voxaApi.deleteAnswer(a.answer_id);
-                          setLiveAnswers((prev) =>
-                            prev.filter((x) => x.answer_id !== a.answer_id)
-                          );
-                          showToast("Answer deleted");
-                        }}
-                        className="shrink-0 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
-                      >
-                        Delete
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={`/q/${a.answer_id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <span>View</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm("Delete this Q&A permanently?")) return;
+                            await voxaApi.adminDeleteAnswer(a.answer_id);
+                            setLiveAnswers((prev) =>
+                              prev.filter((x) => x.answer_id !== a.answer_id)
+                            );
+                            showToast("Answer deleted");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1946,8 +2099,8 @@ export default function CtrlAdminPortalPage() {
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-black text-slate-900">
-                  🔎 Inspect @{inspectedUser.username}
+                <h3 className="text-base font-bold text-slate-900">
+                  Inspect @{inspectedUser.username}
                 </h3>
                 <p className="text-[11px] font-semibold text-slate-400">
                   Joined{" "}

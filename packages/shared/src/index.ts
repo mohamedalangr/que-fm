@@ -977,6 +977,107 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         method: 'DELETE',
       });
     },
+    getAdminBlockedWords(): Promise<{
+      words: string;
+      updated_by: string;
+      updated_at: string;
+    }> {
+      return request('/admin/blocked-words');
+    },
+    updateAdminBlockedWords(words: string): Promise<{
+      words: string;
+      updated_by: string;
+      updated_at: string;
+    }> {
+      return request('/admin/blocked-words', {
+        method: 'POST',
+        body: JSON.stringify({ words }),
+      });
+    },
+    adminBootstrap(): Promise<{
+      overview: AdminOverviewResponse;
+      analytics: {
+        trends_7d: Array<{
+          date: string;
+          label: string;
+          users: number;
+          questions: number;
+          answers: number;
+          blocked: number;
+        }>;
+        content_mix: {
+          text: number;
+          voice: number;
+          photo: number;
+          secret: number;
+          super_ask: number;
+        };
+        top_creators: Array<{
+          username: string;
+          display_name: string;
+          answered_count: number;
+          total_likes_count: number;
+          coins_balance: number;
+          streak_days: number;
+        }>;
+      };
+      users: UserPublicProfile[];
+      blocked_questions: AdminModerationQuestionItem[];
+      announcement: { active: boolean; message: string };
+      audit_logs: Array<{
+        id: string;
+        admin_username: string;
+        action: string;
+        target: string;
+        details: string;
+        created_at: string;
+      }>;
+      verification_requests: Array<{
+        user_id: string;
+        username: string;
+        display_name: string;
+        avatar_url?: string;
+        reason: string;
+        social_link?: string;
+        status: 'pending' | 'approved' | 'rejected';
+        admin_note?: string;
+        reviewed_by?: string;
+        created_at: string;
+      }>;
+      inquiries: Array<{
+        tracking_code: string;
+        name: string;
+        email: string;
+        username: string;
+        topic: string;
+        message: string;
+        status: string;
+        admin_reply: string;
+        replied_by: string;
+        created_at: string;
+      }>;
+      content_reports: Array<{
+        id: string;
+        answer_id: string;
+        reporter: string;
+        reason: string;
+        status: string;
+        created_at: string;
+      }>;
+      weekly_challenge: {
+        active: boolean;
+        title: string;
+        prompt: string;
+        reward_coins: number;
+      };
+      blocked_words: {
+        words: string;
+        updated_by: string;
+        updated_at: string;
+      };
+    }> {
+      return request('/admin/bootstrap');
+    },
     getWeeklyChallenge(): Promise<{
       active: boolean;
       title: string;
