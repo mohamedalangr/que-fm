@@ -517,20 +517,34 @@ def list_following_users(user_id: str) -> list[FirebaseUser]:
 
 
 def list_follower_users(target_user_id: str) -> list[FirebaseUser]:
-    raw = db.reference("/userFollowing", app=_app()).get()
-    if not isinstance(raw, dict):
-        return []
-    follower_ids = [
-        str(fid)
-        for fid, targets in raw.items()
-        if isinstance(targets, dict) and targets.get(target_user_id) is True
-    ]
-    return [
-        user
-        for fid in follower_ids
-        if (user := get_user_by_id(fid)) is not None
-        and not user.is_suspended
-    ]
+    try:
+        raw = db.reference("/userFollowing", app=_app()).get()
+        if isinstance(raw, dict):
+            follower_ids = [
+                str(fid)
+                for fid, targets in raw.items()
+                if isinstance(targets, dict) and targets.get(target_user_id) is True
+            ]
+            return [
+                user
+                for fid in follower_ids
+                if (user := get_user_by_id(fid)) is not None
+                and not user.is_suspended
+            ]
+    except Exception:
+        pass
+
+    # Fallback: check /userFollowing/{u.id} per active user (same path as get_following_ids)
+    followers: list[FirebaseUser] = []
+    for u in list_users():
+        if u.id == target_user_id or u.is_suspended:
+            continue
+        try:
+            if target_user_id in get_following_ids(u.id):
+                followers.append(u)
+        except Exception:
+            continue
+    return followers
 
 
 def boost_profile(user_id: str, cost: int = 50) -> tuple[bool, int]:
