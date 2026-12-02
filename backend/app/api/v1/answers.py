@@ -206,7 +206,7 @@ async def get_my_notifications(
                             kind="like",
                             title=f"{answer['likes_count']} people liked your answer",
                             subtitle=f'"{question.body[:65]}"',
-                            link=f"/u/{current_user.username}",
+                            link=f"/q/{answer_id}",
                             created_at=datetime.fromisoformat(
                                 str(answer["created_at"]).replace("Z", "+00:00")
                             ),
@@ -223,7 +223,7 @@ async def get_my_notifications(
                             kind="comment",
                             title=f"{comment['author_label']} replied to your answer",
                             subtitle=f'"{comment["body"][:70]}"',
-                            link=f"/u/{current_user.username}",
+                            link=f"/q/{answer_id}",
                             created_at=datetime.fromisoformat(
                                 str(comment["created_at"]).replace("Z", "+00:00")
                             ),
@@ -290,7 +290,7 @@ async def get_my_notifications(
                     kind="like",
                     title=f"{ans.likes_count} people liked your answer",
                     subtitle=f'"{ans.question.body[:65]}"',
-                    link=f"/u/{current_user.username}",
+                    link=f"/q/{ans.id}",
                     created_at=ans.created_at,
                 )
             )
@@ -301,7 +301,7 @@ async def get_my_notifications(
                     kind="comment",
                     title=f"{c.author_label} replied to your answer",
                     subtitle=f'"{c.body[:70]}"',
-                    link=f"/u/{current_user.username}",
+                    link=f"/q/{ans.id}",
                     created_at=c.created_at,
                 )
             )

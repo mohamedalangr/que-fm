@@ -69,6 +69,7 @@ export function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [navSearchOpen, setNavSearchOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationActivityItem[]>([]);
+  const [readNotifIds, setReadNotifIds] = useState<Set<string>>(new Set());
   const [sfxMuted, setSfxMuted] = useState(false);
   const [theme, setTheme] = useState<VoxaTheme>("light");
   const [accentHex, setAccentHex] = useState("#FF5A36");
@@ -255,11 +256,86 @@ export function Navbar() {
   }, [drawerOpen, navSearchOpen, searchQuery]);
 
   useEffect(() => {
+    if (typeof window === "undefined" || !currentUser?.id) {
+      setReadNotifIds(new Set());
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(`que_read_notifs_${currentUser.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setReadNotifIds(new Set(parsed.map(String)));
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    setReadNotifIds(new Set());
+  }, [currentUser?.id]);
+
+  const persistReadNotifIds = (next: Set<string>) => {
+    setReadNotifIds(next);
+    if (typeof window !== "undefined" && currentUser?.id) {
+      try {
+        window.localStorage.setItem(
+          `que_read_notifs_${currentUser.id}`,
+          JSON.stringify(Array.from(next).slice(-120))
+        );
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const markNotificationRead = (notifId: string) => {
+    if (readNotifIds.has(notifId)) return;
+    const next = new Set(readNotifIds);
+    next.add(notifId);
+    persistReadNotifIds(next);
+  };
+
+  const markAllNotificationsRead = () => {
+    const next = new Set(readNotifIds);
+    notifications.forEach((n) => next.add(n.id));
+    persistReadNotifIds(next);
+  };
+
+  const unreadCount = notifications.filter((n) => !readNotifIds.has(n.id)).length;
+
+  const refreshNotifications = () => {
+    if (!getStoredToken() || isStandalonePublicPage) {
+      setNotifications([]);
+      return;
+    }
+    voxaApi
+      .getNotifications()
+      .then(setNotifications)
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (isStandalonePublicPage) return;
+    refreshNotifications();
+    const onLive = () => refreshNotifications();
+    window.addEventListener("voxa-live-event", onLive);
+    window.addEventListener("voxa-inbox-change", onLive);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible" && getStoredToken()) {
+        refreshNotifications();
+      }
+    }, 30000);
+    return () => {
+      window.removeEventListener("voxa-live-event", onLive);
+      window.removeEventListener("voxa-inbox-change", onLive);
+      window.clearInterval(poll);
+    };
+  }, [currentUser?.id, isStandalonePublicPage]);
+
+  useEffect(() => {
     if (notifOpen && getStoredToken()) {
-      voxaApi
-        .getNotifications()
-        .then(setNotifications)
-        .catch(() => setNotifications([]));
+      refreshNotifications();
     }
   }, [notifOpen]);
 
@@ -453,9 +529,9 @@ export function Navbar() {
                 }`}
               >
                 <Bell className="h-4 w-4" />
-                {currentUser && notifications.length > 0 && (
+                {currentUser && unreadCount > 0 && (
                   <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FF3B5C] px-1 text-[9px] font-black text-white ring-2 ring-white">
-                    {notifications.length > 9 ? "9+" : notifications.length}
+                    {unreadCount > 9 ? "9+" : unreadCount}
                   </span>
                 )}
               </button>
@@ -466,22 +542,38 @@ export function Navbar() {
                     className="fixed inset-0 z-30"
                     onClick={() => setNotifOpen(false)}
                   />
-                  <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2.5 z-40 sm:w-96 max-h-[75dvh] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl animate-voxa-pop">
+                  <div
+                    dir={lang === "ar" ? "rtl" : "ltr"}
+                    className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2.5 z-40 sm:w-96 max-h-[75dvh] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl animate-voxa-pop"
+                  >
                     <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                       <div className="flex items-center gap-2">
                         <Bell className="h-4 w-4 text-flame" />
                         <h3 className="text-xs font-black text-slate-900">
-                          Notifications &amp; Activity
+                          {lang === "ar"
+                            ? "الإشعارات والنشاط"
+                            : "Notifications & Activity"}
                         </h3>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setNotifOpen(false)}
-                        aria-label="Close notifications"
-                        className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {currentUser && unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={markAllNotificationsRead}
+                            className="rounded-full bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-[#FF5A36] hover:bg-orange-100 transition"
+                          >
+                            {lang === "ar" ? "تحديد الكل كمقروء" : "Mark all read"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setNotifOpen(false)}
+                          aria-label="Close notifications"
+                          className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
 
                     {!currentUser ? (
@@ -510,44 +602,58 @@ export function Navbar() {
                       </div>
                     ) : (
                       <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 px-2 py-1.5">
-                        {notifications.map((n) => (
-                          <Link
-                            key={n.id}
-                            href={n.link}
-                            onClick={() => setNotifOpen(false)}
-                            className="flex items-start gap-3 rounded-2xl px-2.5 py-2.5 hover:bg-slate-50 transition"
-                          >
-                            <div
-                              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                                n.kind === "like"
-                                  ? "bg-rose-50 text-[#FF3B5C]"
-                                  : n.kind === "comment"
-                                  ? "bg-sky-50 text-sky-500"
-                                  : n.kind === "follow"
-                                  ? "bg-violet-50 text-violet-600"
-                                  : "bg-orange-50 text-flame"
+                        {notifications.map((n) => {
+                          const isRead = readNotifIds.has(n.id);
+                          return (
+                            <Link
+                              key={n.id}
+                              href={n.link}
+                              onClick={() => {
+                                markNotificationRead(n.id);
+                                setNotifOpen(false);
+                              }}
+                              className={`flex items-start gap-3 rounded-2xl px-2.5 py-2.5 hover:bg-slate-50 transition ${
+                                isRead ? "opacity-65" : "bg-orange-50/35"
                               }`}
                             >
-                              {n.kind === "like" ? (
-                                <Heart className="h-4 w-4 fill-current" />
-                              ) : n.kind === "comment" ? (
-                                <MessageCircle className="h-4 w-4" />
-                              ) : n.kind === "follow" ? (
-                                <UserPlus className="h-4 w-4" />
-                              ) : (
-                                <Inbox className="h-4 w-4" />
+                              <div
+                                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                                  n.kind === "like"
+                                    ? "bg-rose-50 text-[#FF3B5C]"
+                                    : n.kind === "comment"
+                                    ? "bg-sky-50 text-sky-500"
+                                    : n.kind === "follow"
+                                    ? "bg-violet-50 text-violet-600"
+                                    : "bg-orange-50 text-flame"
+                                }`}
+                              >
+                                {n.kind === "like" ? (
+                                  <Heart className="h-4 w-4 fill-current" />
+                                ) : n.kind === "comment" ? (
+                                  <MessageCircle className="h-4 w-4" />
+                                ) : n.kind === "follow" ? (
+                                  <UserPlus className="h-4 w-4" />
+                                ) : (
+                                  <Inbox className="h-4 w-4" />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-extrabold text-slate-900">
+                                  {n.title}
+                                </p>
+                                <p className="truncate text-[11px] text-slate-500">
+                                  {n.subtitle}
+                                </p>
+                              </div>
+                              {!isRead && (
+                                <span
+                                  className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#FF5A36]"
+                                  aria-label="Unread"
+                                />
                               )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-extrabold text-slate-900">
-                                {n.title}
-                              </p>
-                              <p className="truncate text-[11px] text-slate-500">
-                                {n.subtitle}
-                              </p>
-                            </div>
-                          </Link>
-                        ))}
+                            </Link>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -558,7 +664,9 @@ export function Navbar() {
                           onClick={() => setNotifOpen(false)}
                           className="text-xs font-extrabold text-flame hover:underline"
                         >
-                          Open Full Inbox →
+                          {lang === "ar"
+                            ? "فتح صندوق الوارد ←"
+                            : "Open Full Inbox →"}
                         </Link>
                       </div>
                     )}
