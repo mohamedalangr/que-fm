@@ -4,9 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { QACardItem } from "@voxa/shared";
-import { ArrowLeft, MessageCircleQuestion } from "lucide-react";
+import { ArrowLeft, EyeOff, Send } from "lucide-react";
 import { voxaApi } from "@/lib/api";
 import { useVoxaLang } from "@/lib/i18n";
+import { playVoxaSfx } from "@/lib/sfx";
 import { QACard } from "@/components/QACard";
 import { StoryCardModal } from "@/components/StoryCardModal";
 
@@ -21,6 +22,10 @@ export default function SingleQuestionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [storyItem, setStoryItem] = useState<QACardItem | null>(null);
+  const [followUpText, setFollowUpText] = useState("");
+  const [followUpAnon, setFollowUpAnon] = useState(true);
+  const [sendingFollowUp, setSendingFollowUp] = useState(false);
+  const [followUpReceipt, setFollowUpReceipt] = useState<string | null>(null);
 
   useEffect(() => {
     if (!answerId) return;
@@ -85,31 +90,106 @@ export default function SingleQuestionPage() {
             onOpenStoryModal={(c) => setStoryItem(c)}
           />
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-900 truncate">
+          <form
+            dir={lang === "ar" ? "rtl" : "ltr"}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!card || followUpText.trim().length < 2) return;
+              setSendingFollowUp(true);
+              setFollowUpReceipt(null);
+              try {
+                const res = await voxaApi.submitQuestion({
+                  recipient_username: card.author.username,
+                  body: followUpText.trim(),
+                  is_anonymous: followUpAnon,
+                  question_mode: "friend",
+                });
+                playVoxaSfx("success");
+                setFollowUpReceipt(res.message);
+                if (res.vibe_shield_passed) setFollowUpText("");
+              } catch (err: unknown) {
+                setFollowUpReceipt(
+                  err instanceof Error ? err.message : "Could not send question."
+                );
+              } finally {
+                setSendingFollowUp(false);
+              }
+            }}
+            className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-900">
                 {lang === "ar"
-                  ? `اسأل @${card.author.username} سؤالاً مجهولاً`
+                  ? `اسأل @${card.author.username} سؤالاً`
                   : `Ask @${card.author.username} a question`}
               </div>
-              <div className="text-[11px] text-slate-500">
-                {lang === "ar"
-                  ? "احصل على رد نصي أو صوتي خلال ثوانٍ"
-                  : "Get a text or 15-second voice reply"}
-              </div>
+              <Link
+                href={`/@${card.author.username}`}
+                className="text-[11px] font-bold text-[#FF5A36] hover:underline"
+              >
+                {lang === "ar" ? "عرض الملف الشخصي" : "View Profile"}
+              </Link>
             </div>
-            <Link
-              href={`/@${card.author.username}`}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e94d2b] transition shrink-0"
-            >
-              <MessageCircleQuestion className="h-3.5 w-3.5" />
-              <span>
-                {lang === "ar"
-                  ? `اسأل @${card.author.username}`
-                  : `Ask @${card.author.username} →`}
-              </span>
-            </Link>
-          </div>
+
+            <textarea
+              rows={2}
+              maxLength={300}
+              value={followUpText}
+              onChange={(e) => setFollowUpText(e.target.value)}
+              placeholder={
+                lang === "ar"
+                  ? `اكتب سؤالك لـ @${card.author.username}...`
+                  : `Write a question for @${card.author.username}...`
+              }
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setFollowUpAnon((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold border transition ${
+                  followUpAnon
+                    ? "border-slate-200 bg-slate-100 text-slate-700"
+                    : "border-[#FF5A36]/30 bg-orange-50 text-[#FF5A36]"
+                }`}
+              >
+                <EyeOff className="h-3 w-3" />
+                <span>
+                  {followUpAnon
+                    ? lang === "ar"
+                      ? "مجهول"
+                      : "Anonymous"
+                    : lang === "ar"
+                    ? "باسمك"
+                    : "Signed-in"}
+                </span>
+              </button>
+
+              <button
+                type="submit"
+                disabled={sendingFollowUp || followUpText.trim().length < 2}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#e94d2b] disabled:opacity-45 transition"
+              >
+                <Send className="h-3 w-3" />
+                <span>
+                  {sendingFollowUp
+                    ? lang === "ar"
+                      ? "جارٍ الإرسال..."
+                      : "Sending..."
+                    : lang === "ar"
+                    ? "إرسال"
+                    : "Send"}
+                </span>
+              </button>
+            </div>
+
+            {followUpReceipt && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700">
+                {followUpReceipt}
+              </div>
+            )}
+          </form>
         </>
       )}
 

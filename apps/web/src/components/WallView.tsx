@@ -75,7 +75,22 @@ export function WallView() {
   const [composerPhotoUrl, setComposerPhotoUrl] = useState("");
   const [uploadingComposerPhoto, setUploadingComposerPhoto] = useState(false);
   const composerFileRef = useRef<HTMLInputElement | null>(null);
+  const wallSearchInputRef = useRef<HTMLInputElement | null>(null);
   const [publishingComposer, setPublishingComposer] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
+        e.preventDefault();
+        wallSearchInputRef.current?.focus();
+      } else if (e.key === "Escape") {
+        setStoryCardItem(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -680,6 +695,7 @@ export function WallView() {
             <div className="relative min-w-[190px]">
               <Search className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-slate-400" />
               <input
+                ref={wallSearchInputRef}
                 type="text"
                 value={wallSearchQuery}
                 onChange={(e) => setWallSearchQuery(e.target.value)}

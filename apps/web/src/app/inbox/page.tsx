@@ -29,6 +29,8 @@ import {
   Megaphone,
   MessageSquareReply,
   Palette,
+  PauseCircle,
+  PlayCircle,
   Search,
   Send,
   Share2,
@@ -84,6 +86,22 @@ export default function CreatorInboxPage() {
   const [isSecretReply, setIsSecretReply] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [togglingPause, setTogglingPause] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "Escape") {
+        setReplyingToId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const [voicePayload, setVoicePayload] = useState<{
     audioBase64: string;
@@ -385,6 +403,56 @@ export default function CreatorInboxPage() {
             <Share2 className="h-3 w-3" />
             <span>{t.shareToStory}</span>
           </button>
+          {currentUser && (
+            <button
+              type="button"
+              disabled={togglingPause}
+              onClick={async () => {
+                if (!currentUser) return;
+                setTogglingPause(true);
+                const nextAllow = currentUser.allow_anonymous === false;
+                try {
+                  const updated = await voxaApi.updateProfile({
+                    allow_anonymous: nextAllow,
+                  });
+                  setCurrentUser(updated);
+                  window.localStorage.setItem(
+                    AUTH_USER_KEY,
+                    JSON.stringify(updated)
+                  );
+                  window.dispatchEvent(new Event("voxa-auth-change"));
+                  showToast(
+                    nextAllow
+                      ? lang === "ar"
+                        ? "تم تفعيل استقبال الأسئلة المجهولة"
+                        : "Anonymous questions resumed"
+                      : lang === "ar"
+                      ? "تم إيقاف الأسئلة المجهولة مؤقتاً"
+                      : "Anonymous questions paused"
+                  );
+                } finally {
+                  setTogglingPause(false);
+                }
+              }}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                currentUser.allow_anonymous === false
+                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36]"
+              }`}
+            >
+              {currentUser.allow_anonymous === false ? (
+                <>
+                  <PlayCircle className="h-3 w-3" />
+                  <span>{lang === "ar" ? "استئناف المجهول" : "Paused"}</span>
+                </>
+              ) : (
+                <>
+                  <PauseCircle className="h-3 w-3" />
+                  <span>{lang === "ar" ? "إيقاف مؤقت" : "Pause Anon"}</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -472,6 +540,7 @@ export default function CreatorInboxPage() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
+            ref={searchInputRef}
             type="text"
             value={inboxQuery}
             onChange={(e) => setInboxQuery(e.target.value)}
