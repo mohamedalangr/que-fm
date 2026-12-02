@@ -169,9 +169,10 @@ export function BottomNavBar() {
       <AskComposerModal
         isOpen={askModalOpen}
         onClose={() => setAskModalOpen(false)}
-        recipientUsername={currentUser?.username || "layla"}
-        recipientDisplayName={currentUser?.display_name || "Layla Al-Mansoor"}
+        recipientUsername={currentUser?.username}
+        recipientDisplayName={currentUser?.display_name}
         recipientAvatar={currentUser?.avatar_url}
+        allowRecipientPicker={true}
         onSentSuccess={() => {
           if (typeof window !== "undefined") {
             window.dispatchEvent(new Event("voxa-inbox-change"));

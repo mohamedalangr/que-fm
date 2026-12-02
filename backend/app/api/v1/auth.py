@@ -33,7 +33,9 @@ from app.services.firebase_user_store import (
 from app.schemas import (
     AuthTokenResponse,
     FirebaseCustomTokenResponse,
+    ForgotPasswordRequest,
     PasswordChangeRequest,
+    ResetPasswordConfirmRequest,
     SocialLoginRequest,
     UserLoginRequest,
     UserPublicProfile,
@@ -125,8 +127,8 @@ async def social_login_with_firebase(
     uid = str(decoded.get("uid") or "")
     email = str(decoded.get("email") or "").strip().lower()
     if not email:
-        email = f"fb_{uid[:12]}@voxa.fm"
-    display_name = str(decoded.get("name") or email.split("@")[0] or "Voxa User").strip()[:60]
+        email = f"fb_{uid[:12]}@que.fm"
+    display_name = str(decoded.get("name") or email.split("@")[0] or "Que.fm User").strip()[:60]
     picture = str(decoded.get("picture") or "").strip() or None
 
     raw_base = (payload.preferred_username or email.split("@")[0] or "que_user").strip().lower()
@@ -487,3 +489,107 @@ async def change_password(
         current_user.password_hash = get_password_hash(payload.new_password)
         db.commit()
     return {"updated": True, "message": "Password updated successfully."}
+
+
+@router.post("/forgot-password")
+async def request_password_reset(
+    payload: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.core.rate_limiter import rate_limiter
+    from app.services.email_otp_service import send_password_reset_otp
+
+    ident = payload.username_or_email.strip().lower()
+    allowed, retry_after = rate_limiter.check_rate_limit(
+        f"forgot_pw:{ident}", max_requests=4, window_seconds=600
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Please wait {retry_after}s before requesting another reset code.",
+        )
+
+    if not settings.SMTP_USER or not settings.SMTP_PASS:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Automated email reset is not configured yet. Please contact Admin Support on the home page.",
+        )
+
+    user: User | FirebaseUser | None = None
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        user = get_user_by_login(ident)
+    else:
+        user = db.execute(
+            select(User).where(or_(User.username == ident, User.email == ident))
+        ).scalar_one_or_none()
+
+    generic_resp = {
+        "sent": True,
+        "message": "If an account with a valid email matches, a 6-digit reset code has been sent.",
+    }
+    email = getattr(user, "email", "") if user else ""
+    if (
+        not user
+        or not email
+        or "@" not in email
+        or email.endswith("@que.fm")
+        or email.endswith("@voxa.fm")
+    ):
+        return generic_resp
+
+    try:
+        send_password_reset_otp(user.id, email, user.display_name)
+    except Exception as exc:
+        logger.exception("Could not send password reset email.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not send reset email right now. ({type(exc).__name__})",
+        ) from exc
+
+    return generic_resp
+
+
+@router.post("/reset-password")
+async def confirm_password_reset(
+    payload: ResetPasswordConfirmRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.core.rate_limiter import rate_limiter
+    from app.services.email_otp_service import verify_password_reset_otp
+
+    ident = payload.username_or_email.strip().lower()
+    allowed, retry_after = rate_limiter.check_rate_limit(
+        f"reset_pw:{ident}", max_requests=6, window_seconds=600
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many attempts. Please wait {retry_after}s and try again.",
+        )
+
+    user: User | FirebaseUser | None = None
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        user = get_user_by_login(ident)
+    else:
+        user = db.execute(
+            select(User).where(or_(User.username == ident, User.email == ident))
+        ).scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid reset code or account.",
+        )
+
+    ok, msg = verify_password_reset_otp(user.id, payload.code)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+
+    new_hash = get_password_hash(payload.new_password)
+    if isinstance(user, FirebaseUser):
+        update_password_hash(user.id, new_hash)
+    else:
+        user.password_hash = new_hash
+        db.commit()
+
+    return {"reset": True, "message": "Password reset successfully! You can now log in."}

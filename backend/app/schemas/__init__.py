@@ -40,6 +40,16 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(..., min_length=6, max_length=128)
 
 
+class ForgotPasswordRequest(BaseModel):
+    username_or_email: str = Field(..., min_length=2, max_length=120)
+
+
+class ResetPasswordConfirmRequest(BaseModel):
+    username_or_email: str = Field(..., min_length=2, max_length=120)
+    code: str = Field(..., min_length=6, max_length=6)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
 class UserUpdateProfileRequest(BaseModel):
     display_name: Optional[str] = Field(default=None, min_length=1, max_length=60)
     bio: Optional[str] = Field(default=None, max_length=160)
@@ -312,7 +322,7 @@ class VibeCheckResponse(BaseModel):
 
 class NotificationActivityItem(BaseModel):
     id: str
-    kind: Literal["question", "like", "comment", "reward"]
+    kind: Literal["question", "like", "comment", "reward", "follow"]
     title: str
     subtitle: str
     link: str

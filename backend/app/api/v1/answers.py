@@ -25,6 +25,7 @@ from app.services.firebase_question_store import list_user_questions
 from app.services.firebase_user_store import (
     FirebaseUser,
     get_following_ids,
+    list_recent_follower_events,
 )
 from app.schemas import (
     AnswerCommentCreateRequest,
@@ -168,6 +169,10 @@ async def get_my_notifications(
     - Likes & Flame Coin rewards on their answers
     """
     items: list[NotificationActivityItem] = []
+    prefs = getattr(current_user, "notification_prefs", None) or {}
+    allow_follow_notif = (
+        prefs.get("push_follower", True) if isinstance(prefs, dict) else True
+    )
 
     if isinstance(current_user, FirebaseUser):
         try:
@@ -223,6 +228,20 @@ async def get_my_notifications(
                             created_at=datetime.fromisoformat(
                                 str(comment["created_at"]).replace("Z", "+00:00")
                             ),
+                        )
+                    )
+            if allow_follow_notif:
+                for follower, followed_at in list_recent_follower_events(
+                    current_user.id, limit=6
+                ):
+                    items.append(
+                        NotificationActivityItem(
+                            id=f"notif-follow-{follower.id}",
+                            kind="follow",
+                            title=f"@{follower.username} started following you",
+                            subtitle=follower.display_name,
+                            link=f"/@{follower.username}",
+                            created_at=followed_at,
                         )
                     )
             items.sort(key=lambda item: item.created_at, reverse=True)
@@ -285,6 +304,26 @@ async def get_my_notifications(
                     subtitle=f'"{c.body[:70]}"',
                     link=f"/u/{current_user.username}",
                     created_at=c.created_at,
+                )
+            )
+
+    if allow_follow_notif:
+        recent_follows = db.execute(
+            select(Follow, User)
+            .join(User, Follow.follower_id == User.id)
+            .where(Follow.following_id == current_user.id, User.is_suspended.is_(False))
+            .order_by(Follow.created_at.desc())
+            .limit(6)
+        ).all()
+        for follow_row, follower in recent_follows:
+            items.append(
+                NotificationActivityItem(
+                    id=f"notif-follow-{follower.id}",
+                    kind="follow",
+                    title=f"@{follower.username} started following you",
+                    subtitle=follower.display_name,
+                    link=f"/@{follower.username}",
+                    created_at=follow_row.created_at,
                 )
             )
 

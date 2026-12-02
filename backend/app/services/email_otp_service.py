@@ -14,6 +14,7 @@ from app.services.firebase_admin_app import get_firebase_admin_app
 logger = logging.getLogger(__name__)
 
 _LOCAL_OTPS: dict[str, dict[str, Any]] = {}
+_LOCAL_RESET_OTPS: dict[str, dict[str, Any]] = {}
 _LOCAL_VERIFIED_EMAILS: set[str] = set()
 _OTP_TTL_SECONDS = 600  # 10 minutes
 
@@ -70,7 +71,7 @@ def send_email_otp(user_id: str, email: str, display_name: str) -> dict[str, Any
     msg["To"] = email
     msg.set_content(
         f"Hi {display_name},\n\n"
-        f"Your 6-digit Voxa email verification code is: {code}\n\n"
+        f"Your 6-digit Que.fm email verification code is: {code}\n\n"
         f"This code expires in 10 minutes.\n\n"
         f"— Que.fm Team"
     )
@@ -129,3 +130,90 @@ def verify_email_otp(user_id: str, code: str) -> tuple[bool, str]:
         _LOCAL_OTPS.pop(user_id, None)
 
     return True, "Email verified successfully!"
+
+
+def send_password_reset_otp(user_id: str, email: str, display_name: str) -> dict[str, Any]:
+    code = f"{random.randint(100000, 999999)}"
+    record = {
+        "code_hash": _hash_code(user_id, code),
+        "email": email.strip().lower(),
+        "expires_at": time.time() + _OTP_TTL_SECONDS,
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref(f"password_reset_otps/{user_id}").set(record)
+    else:
+        _LOCAL_RESET_OTPS[user_id] = record
+
+    if not settings.SMTP_USER or not settings.SMTP_PASS:
+        logger.warning("SMTP_USER/SMTP_PASS not configured; reset OTP generated for %s", email)
+        return {
+            "sent": False,
+            "configured": False,
+            "message": "Email reset service is not configured yet. Please contact Admin Support on the home page.",
+        }
+
+    msg = EmailMessage()
+    sender = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
+    msg["Subject"] = f"Your Que.fm password reset code: {code}"
+    msg["From"] = f"Que.fm <{sender}>"
+    msg["To"] = email
+    msg.set_content(
+        f"Hi {display_name},\n\n"
+        f"Your 6-digit Que.fm password reset code is: {code}\n\n"
+        f"This code expires in 10 minutes.\n\n"
+        f"— Que.fm Team"
+    )
+    msg.add_alternative(
+        f"""
+        <div style="font-family:system-ui,sans-serif;max-width:460px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+          <h2 style="margin:0 0 8px;color:#14121F;">que<span style="color:#FF5A36;">.fm</span></h2>
+          <p style="color:#475569;font-size:14px;">Hi <strong>{display_name}</strong>, use the code below to reset your password:</p>
+          <div style="margin:20px 0;padding:16px;background:#FFF8F3;border:1px solid #FED7AA;border-radius:12px;text-align:center;font-size:28px;font-weight:900;letter-spacing:6px;color:#FF5A36;">
+            {code}
+          </div>
+          <p style="color:#94a3b8;font-size:12px;">This code expires in 10 minutes. If you didn't request a password reset, you can safely ignore it.</p>
+        </div>
+        """,
+        subtype="html",
+    )
+
+    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+        server.starttls()
+        server.login(settings.SMTP_USER, settings.SMTP_PASS)
+        server.send_message(msg)
+
+    return {
+        "sent": True,
+        "configured": True,
+        "message": "A 6-digit reset code has been sent to your registered email.",
+    }
+
+
+def verify_password_reset_otp(user_id: str, code: str) -> tuple[bool, str]:
+    clean = code.strip()
+    if len(clean) != 6 or not clean.isdigit():
+        return False, "Please enter a valid 6-digit code."
+
+    record = (
+        _rtdb_ref(f"password_reset_otps/{user_id}").get()
+        if settings.FIREBASE_USER_STORE_ENABLED
+        else _LOCAL_RESET_OTPS.get(user_id)
+    )
+    if not isinstance(record, dict):
+        return False, "No active reset code found. Please request a new code."
+
+    if time.time() > float(record.get("expires_at", 0)):
+        return False, "This reset code has expired. Please request a new one."
+
+    if record.get("code_hash") != _hash_code(user_id, clean):
+        return False, "Incorrect reset code. Please try again."
+
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            _rtdb_ref(f"password_reset_otps/{user_id}").delete()
+        except Exception:
+            pass
+    else:
+        _LOCAL_RESET_OTPS.pop(user_id, None)
+
+    return True, "Code verified."

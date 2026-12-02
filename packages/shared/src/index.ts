@@ -309,7 +309,7 @@ export interface VibeCheckResponse {
 
 export interface NotificationActivityItem {
   id: string;
-  kind: 'question' | 'like' | 'comment' | 'reward';
+  kind: 'question' | 'like' | 'comment' | 'reward' | 'follow';
   title: string;
   subtitle: string;
   link: string;
@@ -489,6 +489,22 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       return request<{ updated: boolean; message: string }>('/auth/change-password', {
         method: 'POST',
         body: JSON.stringify({ current_password, new_password }),
+      });
+    },
+    requestPasswordReset(username_or_email: string): Promise<{ sent: boolean; message: string }> {
+      return request<{ sent: boolean; message: string }>('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ username_or_email }),
+      });
+    },
+    confirmPasswordReset(
+      username_or_email: string,
+      code: string,
+      new_password: string
+    ): Promise<{ reset: boolean; message: string }> {
+      return request<{ reset: boolean; message: string }>('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ username_or_email, code, new_password }),
       });
     },
     updateProfile(payload: Partial<{

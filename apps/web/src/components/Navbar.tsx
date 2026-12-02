@@ -523,6 +523,8 @@ export function Navbar() {
                                   ? "bg-rose-50 text-[#FF3B5C]"
                                   : n.kind === "comment"
                                   ? "bg-sky-50 text-sky-500"
+                                  : n.kind === "follow"
+                                  ? "bg-violet-50 text-violet-600"
                                   : "bg-orange-50 text-flame"
                               }`}
                             >
@@ -530,6 +532,8 @@ export function Navbar() {
                                 <Heart className="h-4 w-4 fill-current" />
                               ) : n.kind === "comment" ? (
                                 <MessageCircle className="h-4 w-4" />
+                              ) : n.kind === "follow" ? (
+                                <UserPlus className="h-4 w-4" />
                               ) : (
                                 <Inbox className="h-4 w-4" />
                               )}
@@ -897,9 +901,10 @@ export function Navbar() {
       <AskComposerModal
         isOpen={askModalOpen}
         onClose={() => setAskModalOpen(false)}
-        recipientUsername={currentUser?.username || "layla"}
-        recipientDisplayName={currentUser?.display_name || "Layla Al-Mansoor"}
+        recipientUsername={currentUser?.username}
+        recipientDisplayName={currentUser?.display_name}
         recipientAvatar={currentUser?.avatar_url}
+        allowRecipientPicker={true}
       />
 
       <WelcomeTourModal

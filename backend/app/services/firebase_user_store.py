@@ -495,6 +495,17 @@ def toggle_follow(follower_id: str, following_id: str) -> bool:
     db.reference(f"/users/{following_id}/followers_count", app=_app()).transaction(
         adjust_count
     )
+    try:
+        event_ref = db.reference(
+            f"/userFollowEvents/{following_id}/{follower_id}",
+            app=_app(),
+        )
+        if is_following:
+            event_ref.set(datetime.now(timezone.utc).isoformat())
+        else:
+            event_ref.delete()
+    except Exception:
+        pass
     _invalidate_users_cache()
     return is_following
 
@@ -559,6 +570,36 @@ def list_follower_users(target_user_id: str) -> list[FirebaseUser]:
         _invalidate_users_cache()
 
     return result
+
+
+def list_recent_follower_events(
+    target_user_id: str,
+    limit: int = 6,
+) -> list[tuple[FirebaseUser, datetime]]:
+    events_raw: Any = {}
+    try:
+        events_raw = db.reference(
+            f"/userFollowEvents/{target_user_id}",
+            app=_app(),
+        ).get() or {}
+    except Exception:
+        events_raw = {}
+
+    followers = list_follower_users(target_user_id)
+    paired: list[tuple[FirebaseUser, datetime]] = []
+    for u in followers:
+        followed_at = u.created_at
+        if isinstance(events_raw, dict):
+            ts = events_raw.get(u.id)
+            if isinstance(ts, str) and ts.strip():
+                try:
+                    followed_at = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                except ValueError:
+                    pass
+        paired.append((u, followed_at))
+
+    paired.sort(key=lambda pair: pair[1], reverse=True)
+    return paired[:limit]
 
 
 def boost_profile(user_id: str, cost: int = 50) -> tuple[bool, int]:

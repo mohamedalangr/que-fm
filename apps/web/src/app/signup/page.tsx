@@ -105,7 +105,9 @@ export default function StandaloneSignupPage() {
         .replace(/[^a-z0-9_]/g, "");
       if (cleanUname.length < 3) {
         throw new Error(
-          "Username must be at least 3 letters or numbers (e.g. omar_99)."
+          lang === "ar"
+            ? "يجب أن يكون اسم المستخدم 3 أحرف أو أرقام على الأقل (مثال: omar_99)."
+            : "Username must be at least 3 letters or numbers (e.g. omar_99)."
         );
       }
 
@@ -195,7 +197,9 @@ export default function StandaloneSignupPage() {
           </div>
           <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-wider">
             <span className="bg-white px-2.5 text-slate-400">
-              or create with email
+              {lang === "ar"
+                ? "أو أنشئ حساباً بالبريد الإلكتروني"
+                : "or create with email"}
             </span>
           </div>
         </div>
@@ -240,7 +244,7 @@ export default function StandaloneSignupPage() {
               type="text"
               required
               autoFocus
-              placeholder="e.g. omar"
+              placeholder={lang === "ar" ? "مثال: omar" : "e.g. omar"}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
@@ -254,7 +258,7 @@ export default function StandaloneSignupPage() {
             <input
               type="text"
               required
-              placeholder="e.g. Omar Al-Harbi"
+              placeholder={lang === "ar" ? "مثال: عمر الحربي" : "e.g. Omar Al-Harbi"}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"

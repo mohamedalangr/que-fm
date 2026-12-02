@@ -2,7 +2,17 @@
 
 import React, { useState } from "react";
 import { CARD_THEMES, CardTheme, QACardItem } from "@voxa/shared";
-import { Check, Copy, Download, Palette, Volume2, X } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Crown,
+  Download,
+  Palette,
+  Share2,
+  Volume2,
+  X,
+} from "lucide-react";
+import { useVoxaLang } from "@/lib/i18n";
 import { playVoxaSfx } from "@/lib/sfx";
 
 interface StoryCardModalProps {
@@ -69,9 +79,14 @@ const STORY_PALETTES: Record<
   },
 };
 
+const hasArabicText = (text: string): boolean => /[\u0600-\u06FF]/.test(text);
+
 export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
+  const { lang } = useVoxaLang();
+  const isAr = lang === "ar";
   const [copiedLink, setCopiedLink] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<CardTheme>(
     card?.card_theme || "sunset-glow"
   );
@@ -83,140 +98,195 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
     STORY_PALETTES[selectedTheme] || STORY_PALETTES["sunset-glow"];
 
   const handleCopyShareLink = () => {
-    const url = `${window.location.origin}/@${card.author.username}`;
-    navigator.clipboard.writeText(url);
+    const url = `${window.location.origin}/q/${card.answer_id}`;
+    navigator.clipboard.writeText(url).catch(() => {});
     playVoxaSfx("pop");
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const renderStoryCanvas = (): HTMLCanvasElement | null => {
+    const isStory = aspectRatio === "9:16";
+    const width = 1080;
+    const height = isStory ? 1920 : 1080;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    // Background gradient
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, palette.bgStart);
+    grad.addColorStop(1, palette.bgEnd);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Card container frame
+    const cardTop = isStory ? 280 : 100;
+    const cardHeight = isStory ? 1360 : 880;
+    ctx.fillStyle = palette.cardBg;
+    ctx.strokeStyle = palette.borderHex;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(90, cardTop, 900, cardHeight, 44);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top badge
+    ctx.direction = "ltr";
+    ctx.textAlign = "left";
+    ctx.fillStyle = palette.accentHex;
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText(
+      card.is_super_ask
+        ? "VIP SUPER ASK · QUE.FM"
+        : "ASKED ANONYMOUSLY · QUE.FM",
+      150,
+      cardTop + 85
+    );
+
+    // Question text (auto RTL if Arabic)
+    const qRtl = hasArabicText(card.question_body);
+    ctx.direction = qRtl ? "rtl" : "ltr";
+    ctx.textAlign = qRtl ? "right" : "left";
+    ctx.fillStyle = palette.titleHex;
+    ctx.font = "bold 44px sans-serif";
+    const qLines = wrapCanvasText(ctx, card.question_body, 780);
+    let y = cardTop + 160;
+    const qX = qRtl ? 930 : 150;
+    qLines.slice(0, isStory ? 5 : 3).forEach((line) => {
+      ctx.fillText(line, qX, y);
+      y += 58;
+    });
+
+    ctx.direction = "ltr";
+    ctx.textAlign = "left";
+    y += 20;
+    ctx.strokeStyle = palette.borderHex;
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(150, y);
+    ctx.lineTo(930, y);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    y += 64;
+
+    // Animated Waveform Bars if Voice Answer exists
+    if (card.audio_url) {
+      ctx.fillStyle = palette.accentHex;
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText(
+        `15S VOICE REPLY (${card.audio_duration_sec || 7}S)`,
+        150,
+        y
+      );
+      y += 35;
+
+      const peaks =
+        card.waveform_peaks && card.waveform_peaks.length > 0
+          ? card.waveform_peaks
+          : [0.35, 0.7, 0.55, 0.9, 0.6, 0.8, 0.45, 0.95, 0.75, 0.5, 0.85, 0.6];
+      const barW = 14;
+      const barGap = 10;
+      peaks.slice(0, 28).forEach((p, idx) => {
+        const bh = Math.max(14, Math.round(p * 64));
+        const bx = 150 + idx * (barW + barGap);
+        const by = y + (68 - bh) / 2;
+        ctx.fillStyle = palette.accentHex;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, barW, bh, 7);
+        ctx.fill();
+      });
+      y += 105;
+    }
+
+    if (card.text_body) {
+      const aRtl = hasArabicText(card.text_body);
+      ctx.direction = aRtl ? "rtl" : "ltr";
+      ctx.textAlign = aRtl ? "right" : "left";
+      ctx.fillStyle = palette.bodyHex;
+      ctx.font = "36px sans-serif";
+      const aLines = wrapCanvasText(ctx, card.text_body, 780);
+      const aX = aRtl ? 930 : 150;
+      aLines.slice(0, isStory ? 8 : 4).forEach((line) => {
+        ctx.fillText(line, aX, y);
+        y += 50;
+      });
+      ctx.direction = "ltr";
+      ctx.textAlign = "left";
+    }
+
+    // Footer Watermark
+    const footerY = cardTop + cardHeight - 95;
+    ctx.fillStyle = palette.titleHex;
+    ctx.font = "bold 34px sans-serif";
+    ctx.fillText(
+      `${card.author.display_name} (@${card.author.username})`,
+      150,
+      footerY
+    );
+    ctx.fillStyle = palette.accentHex;
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText(
+      `Ask me anything → que.fm/@${card.author.username}`,
+      150,
+      footerY + 46
+    );
+
+    return canvas;
   };
 
   const handleDownloadStoryPng = () => {
     setDownloading(true);
     playVoxaSfx("success");
     try {
-      const isStory = aspectRatio === "9:16";
-      const width = 1080;
-      const height = isStory ? 1920 : 1080;
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      // Background gradient
-      const grad = ctx.createLinearGradient(0, 0, width, height);
-      grad.addColorStop(0, palette.bgStart);
-      grad.addColorStop(1, palette.bgEnd);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Card container frame
-      const cardTop = isStory ? 280 : 100;
-      const cardHeight = isStory ? 1360 : 880;
-      ctx.fillStyle = palette.cardBg;
-      ctx.strokeStyle = palette.borderHex;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.roundRect(90, cardTop, 900, cardHeight, 44);
-      ctx.fill();
-      ctx.stroke();
-
-      // Top badge
-      ctx.fillStyle = palette.accentHex;
-      ctx.font = "bold 28px sans-serif";
-      ctx.fillText(
-        card.is_super_ask
-          ? "👑 VIP SUPER ASK • QUE.FM"
-          : "ASKED ANONYMOUSLY • QUE.FM",
-        150,
-        cardTop + 85
-      );
-
-      // Question text
-      ctx.fillStyle = palette.titleHex;
-      ctx.font = "bold 44px sans-serif";
-      const qLines = wrapCanvasText(ctx, card.question_body, 780);
-      let y = cardTop + 160;
-      qLines.slice(0, isStory ? 5 : 3).forEach((line) => {
-        ctx.fillText(line, 150, y);
-        y += 58;
-      });
-
-      y += 20;
-      ctx.strokeStyle = palette.borderHex;
-      ctx.globalAlpha = 0.25;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(150, y);
-      ctx.lineTo(930, y);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      y += 64;
-
-      // Animated Waveform Bars if Voice Answer exists
-      if (card.audio_url) {
-        ctx.fillStyle = palette.accentHex;
-        ctx.font = "bold 30px sans-serif";
-        ctx.fillText(
-          `🎙️ 15s Voice Reply (${card.audio_duration_sec || 7}s)`,
-          150,
-          y
-        );
-        y += 35;
-
-        const peaks =
-          card.waveform_peaks && card.waveform_peaks.length > 0
-            ? card.waveform_peaks
-            : [0.35, 0.7, 0.55, 0.9, 0.6, 0.8, 0.45, 0.95, 0.75, 0.5, 0.85, 0.6];
-        const barW = 14;
-        const barGap = 10;
-        peaks.slice(0, 28).forEach((p, idx) => {
-          const bh = Math.max(14, Math.round(p * 64));
-          const bx = 150 + idx * (barW + barGap);
-          const by = y + (68 - bh) / 2;
-          ctx.fillStyle = palette.accentHex;
-          ctx.beginPath();
-          ctx.roundRect(bx, by, barW, bh, 7);
-          ctx.fill();
-        });
-        y += 105;
-      }
-
-      if (card.text_body) {
-        ctx.fillStyle = palette.bodyHex;
-        ctx.font = "36px sans-serif";
-        const aLines = wrapCanvasText(ctx, card.text_body, 780);
-        aLines.slice(0, isStory ? 8 : 4).forEach((line) => {
-          ctx.fillText(line, 150, y);
-          y += 50;
-        });
-      }
-
-      // Footer Watermark
-      const footerY = cardTop + cardHeight - 95;
-      ctx.fillStyle = palette.titleHex;
-      ctx.font = "bold 34px sans-serif";
-      ctx.fillText(
-        `${card.author.display_name} (@${card.author.username})`,
-        150,
-        footerY
-      );
-      ctx.fillStyle = palette.accentHex;
-      ctx.font = "bold 28px sans-serif";
-      ctx.fillText(
-        `Ask me anything → que.fm/@${card.author.username}`,
-        150,
-        footerY + 46
-      );
-
+      const canvas = renderStoryCanvas();
+      if (!canvas) return;
       const link = document.createElement("a");
-      link.download = `voxa-${aspectRatio.replace(":", "x")}-${
+      link.download = `quefm-${aspectRatio.replace(":", "x")}-${
         card.author.username
       }.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleNativeShareStory = async () => {
+    setSharing(true);
+    try {
+      const canvas = renderStoryCanvas();
+      if (!canvas) return;
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/png")
+      );
+      if (blob && typeof navigator !== "undefined") {
+        const file = new File(
+          [blob],
+          `quefm-${card.author.username}.png`,
+          { type: "image/png" }
+        );
+        if (
+          typeof navigator.canShare === "function" &&
+          navigator.canShare({ files: [file] })
+        ) {
+          await navigator.share({
+            files: [file],
+            title: `Que.fm — @${card.author.username}`,
+            url: `${window.location.origin}/q/${card.answer_id}`,
+          });
+          playVoxaSfx("success");
+          return;
+        }
+      }
+      handleDownloadStoryPng();
+    } catch {
+      // user cancelled or native share unsupported
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -227,15 +297,17 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        dir={isAr ? "rtl" : "ltr"}
         className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
       >
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-base font-extrabold text-slate-900">
-            Share Q&A Story Card
+            {isAr ? "مشاركة بطاقة القصة" : "Share Q&A Story Card"}
           </h3>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close"
             className="rounded-full bg-slate-100 p-2 text-slate-500 hover:bg-slate-200"
           >
             <X className="h-4 w-4" />
@@ -244,7 +316,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
 
         {/* Theme & Aspect Ratio Selector Row */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <Palette className="h-3.5 w-3.5 text-slate-400" />
             {(Object.keys(CARD_THEMES) as CardTheme[]).map((th) => (
               <button
@@ -273,7 +345,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
                   : "text-slate-600"
               }`}
             >
-              9:16 Story
+              {isAr ? "9:16 قصة" : "9:16 Story"}
             </button>
             <button
               type="button"
@@ -284,7 +356,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
                   : "text-slate-600"
               }`}
             >
-              1:1 Square
+              {isAr ? "1:1 مربع" : "1:1 Square"}
             </button>
           </div>
         </div>
@@ -298,13 +370,21 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
           }}
         >
           <div
-            className="text-[11px] font-extrabold uppercase tracking-wider mb-2"
+            className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider mb-2"
             style={{ color: palette.accentHex }}
           >
-            {card.is_super_ask ? "👑 VIP Super Ask" : "Asked anonymously"}
+            {card.is_super_ask ? (
+              <>
+                <Crown className="h-3.5 w-3.5" />
+                <span>{isAr ? "سؤال VIP مميز" : "VIP Super Ask"}</span>
+              </>
+            ) : (
+              <span>{isAr ? "سؤال مجهول" : "Asked anonymously"}</span>
+            )}
           </div>
 
           <p
+            dir="auto"
             className="text-base font-extrabold leading-snug mb-3"
             style={{ color: palette.titleHex }}
           >
@@ -318,6 +398,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
 
           {card.text_body && (
             <p
+              dir="auto"
               className="text-sm leading-relaxed mb-3"
               style={{ color: palette.bodyHex }}
             >
@@ -334,7 +415,11 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
               }}
             >
               <Volume2 className="h-3.5 w-3.5" />
-              <span>15s Voice Note ({card.audio_duration_sec || 7}s)</span>
+              <span>
+                {isAr
+                  ? `رد صوتي (${card.audio_duration_sec || 7}ث)`
+                  : `15s Voice Note (${card.audio_duration_sec || 7}s)`}
+              </span>
             </div>
           )}
 
@@ -351,33 +436,45 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2.5">
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={handleNativeShareStory}
+            disabled={sharing}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF5A36] px-3 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#e94d2b] transition"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span>
+              {sharing ? "..." : isAr ? "مشاركة" : "Share"}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={handleDownloadStoryPng}
             disabled={downloading}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF5A36] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#e94d2b] transition"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5" />
             <span>
-              {downloading ? "Saving..." : `Save ${aspectRatio} PNG`}
+              {downloading ? "..." : isAr ? "حفظ" : "Save PNG"}
             </span>
           </button>
 
           <button
             type="button"
             onClick={handleCopyShareLink}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
             {copiedLink ? (
               <>
-                <Check className="h-4 w-4 text-emerald-600" />
-                <span>Link Copied!</span>
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <span>{isAr ? "تم النسخ" : "Copied"}</span>
               </>
             ) : (
               <>
-                <Copy className="h-4 w-4" />
-                <span>Copy Profile Link</span>
+                <Copy className="h-3.5 w-3.5" />
+                <span>{isAr ? "نسخ الرابط" : "Copy Link"}</span>
               </>
             )}
           </button>
