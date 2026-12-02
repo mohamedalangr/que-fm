@@ -2,7 +2,7 @@ import hashlib
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from firebase_admin import db
@@ -31,7 +31,7 @@ _PROFILE_DEFAULTS: dict[str, Any] = {
     "mood_emoji": "😂",
     "location": "Cairo • Dubai",
     "website_url": None,
-    "hashtags": "#design #music #late_night #voxa",
+    "hashtags": "#design #music #late_night #quefm",
     "is_online": True,
     "allow_anonymous": True,
     "vibe_filter_level": "balanced",
@@ -39,6 +39,7 @@ _PROFILE_DEFAULTS: dict[str, Any] = {
     "theme_preference": "midnight",
     "coins_balance": 150,
     "streak_days": 3,
+    "last_streak_date": None,
     "ama_topic": None,
     "is_boosted": False,
     "profile_views": 42,
@@ -94,6 +95,7 @@ class FirebaseUser:
     accent_color: Optional[str] = None
     coins_balance: int = 150
     streak_days: int = 3
+    last_streak_date: Optional[str] = None
     ama_topic: Optional[str] = None
     is_boosted: bool = False
     profile_views: int = 42
@@ -154,6 +156,7 @@ def _decode_user(user_id: str, record: Any) -> Optional[FirebaseUser]:
             accent_color=record.get("accent_color"),
             coins_balance=int(record.get("coins_balance", 150)),
             streak_days=int(record.get("streak_days", 3)),
+            last_streak_date=record.get("last_streak_date"),
             ama_topic=record.get("ama_topic"),
             is_boosted=bool(record.get("is_boosted", False)),
             profile_views=int(record.get("profile_views", 42)),
@@ -602,6 +605,20 @@ def list_recent_follower_events(
     return paired[:limit]
 
 
+def compute_next_streak(
+    current_streak: int,
+    last_date: Optional[str],
+    today: str,
+    yesterday: str,
+) -> tuple[int, str]:
+    """Increment streak at most once per calendar day (UTC)."""
+    if last_date == today:
+        return max(1, current_streak), today
+    if last_date == yesterday or last_date is None:
+        return max(0, current_streak) + 1, today
+    return 1, today
+
+
 def boost_profile(user_id: str, cost: int = 50) -> tuple[bool, int]:
     can_boost = False
 
@@ -624,11 +641,14 @@ def boost_profile(user_id: str, cost: int = 50) -> tuple[bool, int]:
     record = db.reference(f"/users/{user_id}", app=_app()).transaction(update)
     if not isinstance(record, dict):
         raise KeyError("User not found.")
+    _invalidate_users_cache()
     return can_boost, int(record.get("coins_balance", 0))
 
 
 def claim_daily_reward(user_id: str) -> dict[str, Any]:
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now_utc = datetime.now(timezone.utc)
+    today = now_utc.strftime("%Y-%m-%d")
+    yesterday = (now_utc - timedelta(days=1)).strftime("%Y-%m-%d")
     claimed = False
     reward = 0
 
@@ -639,9 +659,15 @@ def claim_daily_reward(user_id: str) -> dict[str, Any]:
             reward = 0
             return record
         updated = dict(record)
-        streak = int(record.get("streak_days", 3)) + 1
+        streak, next_date = compute_next_streak(
+            int(record.get("streak_days", 3)),
+            record.get("last_streak_date"),
+            today,
+            yesterday,
+        )
         reward = min(50, 15 + (streak * 5))
         updated["streak_days"] = streak
+        updated["last_streak_date"] = next_date
         updated["coins_balance"] = int(record.get("coins_balance", 0)) + reward
         updated["last_daily_claim"] = today
         claimed = True
@@ -650,6 +676,7 @@ def claim_daily_reward(user_id: str) -> dict[str, Any]:
     record = db.reference(f"/users/{user_id}", app=_app()).transaction(claim)
     if not isinstance(record, dict):
         raise KeyError("User not found.")
+    _invalidate_users_cache()
     return {
         "claimed": claimed,
         "reward_coins": reward,

@@ -32,11 +32,12 @@ def _ensure_new_columns() -> None:
         "ALTER TABLE users ADD COLUMN cover_url TEXT",
         "ALTER TABLE users ADD COLUMN mood_emoji VARCHAR(16) NOT NULL DEFAULT '😂'",
         "ALTER TABLE users ADD COLUMN location VARCHAR(80) DEFAULT 'Cairo • Dubai'",
-        "ALTER TABLE users ADD COLUMN website_url VARCHAR(160) DEFAULT 'voxa.fm'",
-        "ALTER TABLE users ADD COLUMN hashtags VARCHAR(160) DEFAULT '#design #music #late_night #voxa'",
+        "ALTER TABLE users ADD COLUMN website_url VARCHAR(160) DEFAULT 'que.fm'",
+        "ALTER TABLE users ADD COLUMN hashtags VARCHAR(160) DEFAULT '#design #music #late_night #quefm'",
         "ALTER TABLE users ADD COLUMN is_online BOOLEAN NOT NULL DEFAULT 1",
         "ALTER TABLE users ADD COLUMN notification_prefs TEXT",
         "ALTER TABLE users ADD COLUMN streak_days INTEGER NOT NULL DEFAULT 3",
+        "ALTER TABLE users ADD COLUMN last_streak_date VARCHAR(32)",
         "ALTER TABLE users ADD COLUMN ama_topic VARCHAR(120)",
         "ALTER TABLE users ADD COLUMN is_boosted BOOLEAN NOT NULL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN profile_views INTEGER NOT NULL DEFAULT 42",
@@ -133,7 +134,7 @@ def init_db_and_seed() -> None:
 try:
     init_db_and_seed()
 except Exception as exc:
-    print(f"[voxa] Startup init warning: {exc}")
+    print(f"[quefm] Startup init warning: {exc}")
 
 
 @asynccontextmanager
@@ -145,7 +146,7 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     description=(
-        "Voxa — Next-Generation Q&A and Voice-Card Social Platform API. "
+        "Que.fm — Next-Generation Q&A and Voice-Card Social Platform API. "
         "Includes Zero-Bot Fingerprint Rate-Limiting, Smart Vibe Shield AI Moderation, "
         "Top Questions Wall, Photo & 15s Voice Replies, and Anonymous Chat Threads."
     ),

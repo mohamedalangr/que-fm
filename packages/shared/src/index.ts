@@ -432,19 +432,34 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     getUserAnswers(
       username: string,
       sort: 'latest' | 'top' = 'latest',
-      filterType: 'all' | 'answers' | 'media' = 'all'
+      filterType: 'all' | 'answers' | 'media' = 'all',
+      limit = 20,
+      offset = 0
     ): Promise<QACardItem[]> {
+      const params = new URLSearchParams({
+        sort,
+        filter_type: filterType,
+        limit: String(limit),
+      });
+      if (offset > 0) params.set('offset', String(offset));
       return request<QACardItem[]>(
-        `/users/${encodeURIComponent(username.replace(/^@/, ''))}/answers?sort=${sort}&filter_type=${filterType}`
+        `/users/${encodeURIComponent(username.replace(/^@/, ''))}/answers?${params.toString()}`
       );
     },
     getTopQuestions(): Promise<TopQuestionCard[]> {
       return request<TopQuestionCard[]>('/top-questions');
     },
-    getFeed(tab: 'discover' | 'voice' | 'following' | 'saved' = 'discover', promptTag?: string, searchQuery?: string): Promise<QACardItem[]> {
-      const params = new URLSearchParams({ tab });
+    getFeed(
+      tab: 'discover' | 'voice' | 'following' | 'saved' = 'discover',
+      promptTag?: string,
+      searchQuery?: string,
+      limit = 20,
+      offset = 0
+    ): Promise<QACardItem[]> {
+      const params = new URLSearchParams({ tab, limit: String(limit) });
       if (promptTag && promptTag !== 'all') params.set('prompt_tag', promptTag);
       if (searchQuery && searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (offset > 0) params.set('offset', String(offset));
       return request<QACardItem[]>(`/feed?${params.toString()}`);
     },
     getAnswerById(answerId: string): Promise<QACardItem> {

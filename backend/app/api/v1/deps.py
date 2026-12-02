@@ -305,6 +305,7 @@ def build_firebase_user_public_profile(
 def build_firebase_qa_card_item(
     bundle: dict[str, Any],
     viewer_id: Optional[str] = None,
+    bookmarked_ids: Optional[set[str]] = None,
 ) -> QACardItem:
     answer = bundle["answer"]
     question = bundle["question"]
@@ -385,7 +386,9 @@ def build_firebase_qa_card_item(
         is_pinned=bool(bundle["is_pinned"]),
         is_secret=bool(answer.get("is_secret", False)),
         is_bookmarked=(
-            is_bookmarked(viewer_id, str(answer["id"])) if viewer_id else False
+            (str(answer["id"]) in bookmarked_ids)
+            if bookmarked_ids is not None
+            else (is_bookmarked(viewer_id, str(answer["id"])) if viewer_id else False)
         ),
         reactions=reactions,
         comments=comments,

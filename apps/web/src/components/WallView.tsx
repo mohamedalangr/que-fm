@@ -10,6 +10,7 @@ import {
   Check,
   Copy,
   Image as ImageIcon,
+  Loader2,
   MessageSquarePlus,
   Mic,
   Search,
@@ -29,10 +30,14 @@ import { VerifiedBadge } from "@/components/QueBadges";
 import { StoryCardModal } from "@/components/StoryCardModal";
 import { VoiceRecorderStudio } from "@/components/VoiceRecorderStudio";
 
+const WALL_PAGE_SIZE = 20;
+
 export function WallView() {
   const { lang, t } = useVoxaLang();
   const [creators, setCreators] = useState<UserPublicProfile[]>([]);
   const [feed, setFeed] = useState<QACardItem[]>([]);
+  const [hasMoreFeed, setHasMoreFeed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeTab, setActiveTab] = useState<
     "discover" | "voice" | "following" | "saved"
   >("discover");
@@ -208,14 +213,45 @@ export function WallView() {
     try {
       const [usersData, feedData] = await Promise.all([
         voxaApi.listCreators(),
-        voxaApi.getFeed(tab, undefined, query.trim() || undefined),
+        voxaApi.getFeed(
+          tab,
+          undefined,
+          query.trim() || undefined,
+          WALL_PAGE_SIZE,
+          0
+        ),
       ]);
       setCreators(usersData);
       setFeed(feedData);
+      setHasMoreFeed(feedData.length >= WALL_PAGE_SIZE);
     } catch {
       // ignore
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleLoadMoreFeed = async () => {
+    if (loadingMore || !hasMoreFeed) return;
+    setLoadingMore(true);
+    try {
+      const more = await voxaApi.getFeed(
+        activeTab,
+        undefined,
+        wallSearchQuery.trim() || undefined,
+        WALL_PAGE_SIZE,
+        feed.length
+      );
+      setFeed((prev) => {
+        const existing = new Set(prev.map((item) => item.answer_id));
+        const uniqueMore = more.filter((item) => !existing.has(item.answer_id));
+        return [...prev, ...uniqueMore];
+      });
+      setHasMoreFeed(more.length >= WALL_PAGE_SIZE);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -233,7 +269,13 @@ export function WallView() {
     const interval = setInterval(async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
-        const fresh = await voxaApi.getFeed(activeTab, undefined, undefined);
+        const fresh = await voxaApi.getFeed(
+          activeTab,
+          undefined,
+          undefined,
+          WALL_PAGE_SIZE,
+          0
+        );
         if (!fresh || fresh.length === 0) return;
         const currentIds = new Set(feed.map((f) => f.answer_id));
         const unseen = fresh.filter((item) => !currentIds.has(item.answer_id));
@@ -809,6 +851,28 @@ export function WallView() {
                   onOpenStoryModal={(card) => setStoryCardItem(card)}
                 />
               ))}
+
+              {hasMoreFeed && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={handleLoadMoreFeed}
+                    disabled={loadingMore}
+                    className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-60 transition"
+                  >
+                    {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>
+                      {loadingMore
+                        ? lang === "ar"
+                          ? "جارٍ التحميل..."
+                          : "Loading..."
+                        : lang === "ar"
+                        ? "تحميل المزيد"
+                        : "Load more"}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -46,6 +46,7 @@ from app.services.firebase_user_store import (
     FirebaseUser,
     get_user_by_id,
     get_user_by_username,
+    is_following as is_firebase_following,
     list_users as list_firebase_users,
 )
 
@@ -56,16 +57,16 @@ logger = logging.getLogger(__name__)
 def _detect_device_clue(user_agent: str) -> str:
     ua = user_agent.lower()
     if "instagram" in ua:
-        return "📱 Instagram Story Link"
+        return "Instagram Story Link"
     if "tiktok" in ua:
-        return "🎵 TikTok Bio Link"
+        return "TikTok Bio Link"
     if "whatsapp" in ua:
-        return "💬 WhatsApp Status Link"
+        return "WhatsApp Status Link"
     if "iphone" in ua or "ipad" in ua or "ios" in ua:
-        return "🍎 Sent from iPhone"
+        return "Sent from iPhone"
     if "android" in ua:
-        return "🤖 Sent from Android"
-    return "💻 Sent from Web Browser"
+        return "Sent from Android"
+    return "Sent from Web Browser"
 
 
 def _build_safe_clues(
@@ -85,7 +86,7 @@ def _build_safe_clues(
     """
     clues: list[str] = []
     if sender_hint:
-        clues.append(f"📍 {sender_hint}")
+        clues.append(sender_hint)
 
     if fingerprint:
         repeat_count = (
@@ -98,9 +99,9 @@ def _build_safe_clues(
             or 1
         )
         if repeat_count > 1:
-            clues.append(f"🔁 Repeat Asker ({repeat_count}× questions)")
+            clues.append(f"Repeat Asker ({repeat_count}x)")
         else:
-            clues.append("✨ First-time Asker")
+            clues.append("First-time Asker")
 
     if sender_id:
         follows_creator = db.execute(
@@ -110,9 +111,9 @@ def _build_safe_clues(
             )
         ).scalar_one_or_none()
         if follows_creator:
-            clues.append("🤝 Mutual Follower (Follows you)")
+            clues.append("Follows you")
 
-    clues.append(f"🛡️ Vibe Shield: {vibe_label.upper()}")
+    clues.append(f"Vibe Shield: {vibe_label.upper()}")
     return clues
 
 
@@ -121,17 +122,21 @@ def _build_firebase_safe_clues(
 ) -> list[str]:
     clues: list[str] = []
     if question.sender_hint:
-        clues.append(f"📍 {question.sender_hint}")
+        clues.append(question.sender_hint)
     if question.sender_fingerprint:
         repeat_count = count_fingerprint_questions(
             question.recipient_id,
             question.sender_fingerprint,
         )
         if repeat_count > 1:
-            clues.append(f"🔁 Repeat Asker ({repeat_count}× questions)")
+            clues.append(f"Repeat Asker ({repeat_count}x)")
         else:
-            clues.append("✨ First-time Asker")
-    clues.append(f"🛡️ Vibe Shield: {question.vibe_label.upper()}")
+            clues.append("First-time Asker")
+    if question.sender_id and is_firebase_following(
+        question.sender_id, question.recipient_id
+    ):
+        clues.append("Follows you")
+    clues.append(f"Vibe Shield: {question.vibe_label.upper()}")
     return clues
 
 

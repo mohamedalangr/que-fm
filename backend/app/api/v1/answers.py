@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -24,6 +24,7 @@ from app.services import firebase_answer_store
 from app.services.firebase_question_store import list_user_questions
 from app.services.firebase_user_store import (
     FirebaseUser,
+    compute_next_streak,
     get_following_ids,
     list_recent_follower_events,
 )
@@ -194,11 +195,9 @@ async def get_my_notifications(
             answer_ids = firebase_answer_store.list_user_answer_ids(
                 current_user.id
             )[:6]
-            for answer_id in answer_ids:
-                bundle = firebase_answer_store.get_answer_bundle(answer_id)
-                if not bundle:
-                    continue
+            for bundle in firebase_answer_store.get_answer_bundles(answer_ids):
                 answer = bundle["answer"]
+                answer_id = str(answer["id"])
                 question = bundle["question"]
                 if int(answer.get("likes_count", 0)) > 0:
                     items.append(
@@ -462,10 +461,18 @@ async def create_answer(
     )
     question.status = "answered"
 
-    # Reward +25 flame coins (+20 extra VIP bonus if answering a Super Ask!) and increment Daily Answer Streak
+    # Reward +25 flame coins (+20 extra VIP bonus if answering a Super Ask!) and increment Daily Answer Streak (once per day)
     super_bonus = 20 if bool(getattr(question, "is_super_ask", False)) else 0
     current_user.coins_balance = (getattr(current_user, "coins_balance", 150) or 150) + 25 + super_bonus
-    current_user.streak_days = (getattr(current_user, "streak_days", 3) or 3) + 1
+    now_utc = datetime.now(timezone.utc)
+    next_streak, next_date = compute_next_streak(
+        int(getattr(current_user, "streak_days", 0) or 0),
+        getattr(current_user, "last_streak_date", None),
+        now_utc.strftime("%Y-%m-%d"),
+        (now_utc - timedelta(days=1)).strftime("%Y-%m-%d"),
+    )
+    current_user.streak_days = next_streak
+    current_user.last_streak_date = next_date
 
     db.add(answer)
     db.commit()
@@ -1109,20 +1116,31 @@ async def get_public_feed(
                 ]
             else:
                 answer_ids = firebase_answer_store.list_public_answer_ids()
+
+            has_search = bool(q and q.strip())
+            has_tag = bool(prompt_tag and prompt_tag != "all")
+            if tab == "discover" and not has_search and not has_tag:
+                target_ids = answer_ids[offset : offset + limit]
+                bundles = firebase_answer_store.get_answer_bundles(target_ids)
+            else:
+                bundles = firebase_answer_store.get_answer_bundles(answer_ids)
+
+            viewer_id = current_user.id if current_user else None
+            bookmarked_ids = (
+                firebase_answer_store.get_user_bookmark_set(viewer_id)
+                if viewer_id
+                else set()
+            )
             cards: list[QACardItem] = []
-            for answer_id in answer_ids:
-                bundle = firebase_answer_store.get_answer_bundle(answer_id)
-                if not bundle:
-                    continue
+            for bundle in bundles:
                 answer = bundle["answer"]
                 question = bundle["question"]
                 if tab == "voice" and not answer.get("audio_url"):
                     continue
-                if prompt_tag and prompt_tag != "all":
-                    if question.prompt_tag != prompt_tag:
-                        continue
-                if q and q.strip():
-                    term = q.strip().lstrip("#").lower()
+                if has_tag and question.prompt_tag != prompt_tag:
+                    continue
+                if has_search:
+                    term = (q or "").strip().lstrip("#").lower()
                     searchable = " ".join(
                         str(value or "")
                         for value in (
@@ -1136,10 +1154,13 @@ async def get_public_feed(
                 cards.append(
                     build_firebase_qa_card_item(
                         bundle,
-                        viewer_id=current_user.id if current_user else None,
+                        viewer_id=viewer_id,
+                        bookmarked_ids=bookmarked_ids,
                     )
                 )
             cards.sort(key=lambda card: card.answered_at, reverse=True)
+            if tab == "discover" and not has_search and not has_tag:
+                return cards
             return cards[offset : offset + limit]
         except (FirebaseError, FirebaseAdminConfigurationError) as exc:
             raise _firebase_storage_error(exc, "feed") from exc
@@ -1167,7 +1188,9 @@ async def get_public_feed(
         if not saved_ids:
             return []
         stmt = stmt.where(Answer.id.in_(saved_ids))
-    elif tab == "following" and current_user is not None:
+    elif tab == "following":
+        if not current_user:
+            return []
         followed_ids = (
             db.execute(
                 select(Follow.following_id).where(Follow.follower_id == current_user.id)
@@ -1175,8 +1198,9 @@ async def get_public_feed(
             .scalars()
             .all()
         )
-        if followed_ids:
-            stmt = stmt.where(Answer.author_id.in_(followed_ids))
+        if not followed_ids:
+            return []
+        stmt = stmt.where(Answer.author_id.in_(followed_ids))
 
     if prompt_tag and prompt_tag != "all":
         stmt = stmt.where(Question.prompt_tag == prompt_tag)

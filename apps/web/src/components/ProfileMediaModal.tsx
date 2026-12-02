@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { UserPublicProfile } from "@voxa/shared";
 import { Camera, Image as ImageIcon, Loader2, Sparkles, X } from "lucide-react";
 import { AUTH_USER_KEY, voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 import { playVoxaSfx } from "@/lib/sfx";
 
 interface ProfileMediaModalProps {
@@ -55,6 +56,8 @@ export function ProfileMediaModal({
   onClose,
   onUpdated,
 }: ProfileMediaModalProps) {
+  const { lang } = useVoxaLang();
+  const isAr = lang === "ar";
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -185,6 +188,7 @@ export function ProfileMediaModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
     >
       <div
+        dir={isAr ? "rtl" : "ltr"}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
       >
@@ -208,7 +212,11 @@ export function ProfileMediaModal({
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h3 className="text-base font-black text-slate-900">
             {target === "avatar"
-              ? "Update Profile Picture"
+              ? isAr
+                ? "تحديث الصورة الشخصية"
+                : "Update Profile Picture"
+              : isAr
+              ? "تحديث صورة الغلاف"
               : "Update Cover Banner"}
           </h3>
           <button
@@ -244,14 +252,14 @@ export function ProfileMediaModal({
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#e94d2b]"
               >
                 <Camera className="h-4 w-4" />
-                <span>📸 Snap &amp; Save Photo</span>
+                <span>{isAr ? "التقط واحفظ الصورة" : "Snap & Save Photo"}</span>
               </button>
               <button
                 type="button"
                 onClick={stopWebcam}
                 className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600"
               >
-                Cancel
+                {isAr ? "إلغاء" : "Cancel"}
               </button>
             </div>
           </div>
@@ -273,10 +281,10 @@ export function ProfileMediaModal({
                   )}
                 </div>
                 <span className="text-xs font-extrabold text-slate-900">
-                  🖼️ Choose from Gallery
+                  {isAr ? "اختر من المعرض" : "Choose from Gallery"}
                 </span>
                 <span className="text-[10px] font-semibold text-slate-400">
-                  Upload from photos/files
+                  {isAr ? "رفع من الصور أو الملفات" : "Upload from photos/files"}
                 </span>
               </button>
 
@@ -290,10 +298,10 @@ export function ProfileMediaModal({
                   <Camera className="h-5 w-5" />
                 </div>
                 <span className="text-xs font-extrabold text-slate-900">
-                  📸 Open Camera
+                  {isAr ? "افتح الكاميرا" : "Open Camera"}
                 </span>
                 <span className="text-[10px] font-semibold text-slate-400">
-                  Take a live photo now
+                  {isAr ? "التقط صورة مباشرة الآن" : "Take a live photo now"}
                 </span>
               </button>
             </div>
@@ -303,8 +311,13 @@ export function ProfileMediaModal({
               <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
                 <Sparkles className="h-3.5 w-3.5 text-[#FF5A36]" />
                 <span>
-                  Or Pick an Instant{" "}
-                  {target === "cover" ? "Cover Banner" : "Avatar"}
+                  {target === "cover"
+                    ? isAr
+                      ? "أو اختر غلافاً جاهزاً"
+                      : "Or Pick an Instant Cover Banner"
+                    : isAr
+                    ? "أو اختر صورة رمزية جاهزة"
+                    : "Or Pick an Instant Avatar"}
                 </span>
               </div>
 

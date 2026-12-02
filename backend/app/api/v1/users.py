@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from firebase_admin.exceptions import FirebaseError
@@ -30,6 +30,7 @@ from app.services.firebase_user_store import (
     FirebaseUser,
     boost_profile as boost_firebase_profile,
     claim_daily_reward as claim_firebase_daily_reward,
+    compute_next_streak,
     get_following_ids,
     get_user_by_username,
     increment_profile_views,
@@ -314,7 +315,9 @@ async def claim_daily_flame_reward(
             )
         return DailyClaimResponse(message=message, **claim)
 
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now_utc = datetime.now(timezone.utc)
+    today_str = now_utc.strftime("%Y-%m-%d")
+    yesterday_str = (now_utc - timedelta(days=1)).strftime("%Y-%m-%d")
     last_claim = getattr(current_user, "last_daily_claim", None)
     streak = int(getattr(current_user, "streak_days", 3) or 3)
     balance = int(getattr(current_user, "coins_balance", 150) or 150)
@@ -328,9 +331,15 @@ async def claim_daily_flame_reward(
             message="You already claimed your Daily Flame Reward today! Come back tomorrow 🔥",
         )
 
-    new_streak = streak + 1
+    new_streak, next_date = compute_next_streak(
+        streak,
+        getattr(current_user, "last_streak_date", None),
+        today_str,
+        yesterday_str,
+    )
     reward = min(50, 15 + (new_streak * 5))
     current_user.streak_days = new_streak
+    current_user.last_streak_date = next_date
     current_user.coins_balance = balance + reward
     current_user.last_daily_claim = today_str
     db.commit()
@@ -359,11 +368,7 @@ async def get_my_creator_analytics(
             answer_ids = firebase_answer_store.list_user_answer_ids(
                 current_user.id
             )
-            bundles = [
-                firebase_answer_store.get_answer_bundle(answer_id)
-                for answer_id in answer_ids
-            ]
-            answer_bundles = [bundle for bundle in bundles if bundle]
+            answer_bundles = firebase_answer_store.get_answer_bundles(answer_ids)
         except FirebaseAdminConfigurationError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -530,13 +535,10 @@ async def export_my_account_archive(
             answer_ids = firebase_answer_store.list_user_answer_ids(
                 current_user.id
             )
-            cards = []
-            for answer_id in answer_ids:
-                bundle = firebase_answer_store.get_answer_bundle(answer_id)
-                if bundle:
-                    cards.append(
-                        build_firebase_qa_card_item(bundle).model_dump(mode="json")
-                    )
+            cards = [
+                build_firebase_qa_card_item(bundle).model_dump(mode="json")
+                for bundle in firebase_answer_store.get_answer_bundles(answer_ids)
+            ]
         except (FirebaseError, FirebaseAdminConfigurationError) as exc:
             logger.exception("Could not export Firebase account data.")
             raise HTTPException(
@@ -545,7 +547,7 @@ async def export_my_account_archive(
             ) from exc
         return {
             "exported_at": datetime.now(timezone.utc).isoformat(),
-            "platform": "Voxa.fm",
+            "platform": "Que.fm",
             "profile": profile.model_dump(mode="json"),
             "answers_count": len(cards),
             "answers": cards,
@@ -570,7 +572,7 @@ async def export_my_account_archive(
     cards = [build_qa_card_item(db, a).model_dump(mode="json") for a in my_answers]
     return {
         "exported_at": datetime.now(timezone.utc).isoformat(),
-        "platform": "Voxa.fm",
+        "platform": "Que.fm",
         "profile": profile.model_dump(mode="json"),
         "answers_count": len(cards),
         "answers": cards,
@@ -733,6 +735,8 @@ async def get_user_answered_cards(
     username: str,
     sort: str = Query(default="latest", pattern="^(latest|top)$"),
     filter_type: str = Query(default="all", pattern="^(all|answers|media)$"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=5000),
     db: Session = Depends(get_db),
     viewer: Optional[User] = Depends(get_optional_current_user),
 ) -> list[QACardItem]:
@@ -746,30 +750,41 @@ async def get_user_answered_cards(
                     detail=f"Creator @{clean_username} not found.",
                 )
             answer_ids = firebase_answer_store.list_user_answer_ids(user.id)
-            bundles = [
-                firebase_answer_store.get_answer_bundle(answer_id)
-                for answer_id in answer_ids
-            ]
-            valid_bundles = [bundle for bundle in bundles if bundle]
-            if filter_type == "media":
-                valid_bundles = [
-                    bundle
-                    for bundle in valid_bundles
-                    if bundle["answer"].get("audio_url")
-                    or bundle["answer"].get("photo_url")
-                ]
-            if sort == "top":
-                valid_bundles.sort(
-                    key=lambda bundle: (
-                        bool(bundle["is_pinned"]),
-                        int(bundle["answer"].get("likes_count", 0)),
-                        str(bundle["answer"].get("created_at", "")),
-                    ),
-                    reverse=True,
+            if sort == "latest" and filter_type != "media":
+                valid_bundles = firebase_answer_store.get_answer_bundles(
+                    answer_ids[offset : offset + limit]
                 )
+            else:
+                valid_bundles = firebase_answer_store.get_answer_bundles(answer_ids)
+                if filter_type == "media":
+                    valid_bundles = [
+                        bundle
+                        for bundle in valid_bundles
+                        if bundle["answer"].get("audio_url")
+                        or bundle["answer"].get("photo_url")
+                    ]
+                if sort == "top":
+                    valid_bundles.sort(
+                        key=lambda bundle: (
+                            bool(bundle["is_pinned"]),
+                            int(bundle["answer"].get("likes_count", 0)),
+                            str(bundle["answer"].get("created_at", "")),
+                        ),
+                        reverse=True,
+                    )
+                valid_bundles = valid_bundles[offset : offset + limit]
             viewer_id = viewer.id if viewer else None
+            bookmarked_ids = (
+                firebase_answer_store.get_user_bookmark_set(viewer_id)
+                if viewer_id
+                else set()
+            )
             return [
-                build_firebase_qa_card_item(bundle, viewer_id=viewer_id)
+                build_firebase_qa_card_item(
+                    bundle,
+                    viewer_id=viewer_id,
+                    bookmarked_ids=bookmarked_ids,
+                )
                 for bundle in valid_bundles
             ]
         except HTTPException:
@@ -803,6 +818,7 @@ async def get_user_answered_cards(
     else:
         stmt = stmt.order_by(Answer.is_pinned.desc(), Answer.created_at.desc())
 
+    stmt = stmt.offset(offset).limit(limit)
     answers = db.execute(stmt).unique().scalars().all()
     viewer_id = viewer.id if viewer else None
     return [build_qa_card_item(db, ans, viewer_id=viewer_id) for ans in answers]

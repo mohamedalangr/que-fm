@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { UserPublicProfile } from "@voxa/shared";
 import { Download, Flame, Heart, MessageCircle, Users, X } from "lucide-react";
+import { useVoxaLang } from "@/lib/i18n";
 
 interface WeeklyRecapModalProps {
   isOpen: boolean;
@@ -15,6 +16,8 @@ export function WeeklyRecapModal({
   onClose,
   user,
 }: WeeklyRecapModalProps) {
+  const { lang } = useVoxaLang();
+  const isAr = lang === "ar";
   const [downloading, setDownloading] = useState(false);
 
   if (!isOpen || !user) return null;
@@ -41,7 +44,7 @@ export function WeeklyRecapModal({
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 46px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("QUE.FM RECAP", 540, 240);
+      ctx.fillText(isAr ? "ملخص QUE.FM" : "QUE.FM RECAP", 540, 240);
 
       ctx.fillStyle = "rgba(255,255,255,0.75)";
       ctx.font = "600 34px sans-serif";
@@ -53,12 +56,19 @@ export function WeeklyRecapModal({
       ctx.roundRect(100, 420, 880, 960, 48);
       ctx.fill();
 
-      const stats = [
-        { label: "ANSWERS PUBLISHED", value: String(user.answered_count || 0) },
-        { label: "TOTAL REACTIONS", value: String(user.total_likes_count || 0) },
-        { label: "ACTIVE STREAK", value: `${user.streak_days || 0} DAYS` },
-        { label: "FOLLOWERS", value: String(user.followers_count || 0) },
-      ];
+      const stats = isAr
+        ? [
+            { label: "إجمالي الإجابات", value: String(user.answered_count || 0) },
+            { label: "إجمالي التفاعلات", value: String(user.total_likes_count || 0) },
+            { label: "سلسلة النشاط", value: `${user.streak_days || 0} يوم` },
+            { label: "المتابعون", value: String(user.followers_count || 0) },
+          ]
+        : [
+            { label: "ANSWERS PUBLISHED", value: String(user.answered_count || 0) },
+            { label: "TOTAL REACTIONS", value: String(user.total_likes_count || 0) },
+            { label: "ACTIVE STREAK", value: `${user.streak_days || 0} DAYS` },
+            { label: "FOLLOWERS", value: String(user.followers_count || 0) },
+          ];
 
       let y = 570;
       stats.forEach((s) => {
@@ -74,7 +84,13 @@ export function WeeklyRecapModal({
       // Footer
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 36px sans-serif";
-      ctx.fillText(`Ask me anything: que.fm/@${user.username}`, 540, 1680);
+      ctx.fillText(
+        isAr
+          ? `اسألني أي شيء: que.fm/@${user.username}`
+          : `Ask me anything: que.fm/@${user.username}`,
+        540,
+        1680
+      );
 
       const link = document.createElement("a");
       link.download = `quefm-recap-${user.username}.png`;
@@ -87,19 +103,22 @@ export function WeeklyRecapModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 text-white shadow-2xl"
+        dir={isAr ? "rtl" : "ltr"}
+        className="w-full max-w-sm overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl animate-voxa-pop"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
-          <h3 className="text-sm font-bold">Your Que.fm Recap</h3>
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+          <h3 className="text-sm font-bold text-slate-900">
+            {isAr ? "ملخص حسابك على Que.fm" : "Your Que.fm Recap"}
+          </h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+            className="rounded-full bg-slate-100 p-1 text-slate-500 hover:bg-slate-200"
           >
             <X className="h-4 w-4" />
           </button>
@@ -107,48 +126,50 @@ export function WeeklyRecapModal({
 
         <div className="p-5 space-y-4">
           <div className="text-center space-y-1">
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-xs font-semibold tracking-wider text-slate-400">
               @{user.username}
             </div>
-            <h4 className="text-lg font-bold">{user.display_name}</h4>
+            <h4 className="text-lg font-bold text-slate-900">{user.display_name}</h4>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-center">
               <MessageCircle
                 className="mx-auto mb-1 h-4 w-4"
                 style={{ color: accent }}
               />
-              <div className="text-xl font-bold">{user.answered_count || 0}</div>
-              <div className="text-[11px] text-slate-400">Answers</div>
+              <div className="text-xl font-bold text-slate-900">{user.answered_count || 0}</div>
+              <div className="text-[11px] text-slate-500">{isAr ? "الإجابات" : "Answers"}</div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-center">
               <Heart
                 className="mx-auto mb-1 h-4 w-4"
                 style={{ color: accent }}
               />
-              <div className="text-xl font-bold">
+              <div className="text-xl font-bold text-slate-900">
                 {user.total_likes_count || 0}
               </div>
-              <div className="text-[11px] text-slate-400">Reactions</div>
+              <div className="text-[11px] text-slate-500">{isAr ? "التفاعلات" : "Reactions"}</div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-center">
               <Flame
                 className="mx-auto mb-1 h-4 w-4"
                 style={{ color: accent }}
               />
-              <div className="text-xl font-bold">{user.streak_days || 0}d</div>
-              <div className="text-[11px] text-slate-400">Streak</div>
+              <div className="text-xl font-bold text-slate-900">
+                {isAr ? `${user.streak_days || 0} ي` : `${user.streak_days || 0}d`}
+              </div>
+              <div className="text-[11px] text-slate-500">{isAr ? "السلسلة" : "Streak"}</div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-center">
               <Users
                 className="mx-auto mb-1 h-4 w-4"
                 style={{ color: accent }}
               />
-              <div className="text-xl font-bold">
+              <div className="text-xl font-bold text-slate-900">
                 {user.followers_count || 0}
               </div>
-              <div className="text-[11px] text-slate-400">Followers</div>
+              <div className="text-[11px] text-slate-500">{isAr ? "المتابعون" : "Followers"}</div>
             </div>
           </div>
 
@@ -161,7 +182,13 @@ export function WeeklyRecapModal({
           >
             <Download className="h-4 w-4" />
             <span>
-              {downloading ? "Generating Story Card..." : "Download Story Card"}
+              {downloading
+                ? isAr
+                  ? "جارٍ إنشاء بطاقة القصة..."
+                  : "Generating Story Card..."
+                : isAr
+                ? "تحميل بطاقة القصة"
+                : "Download Story Card"}
             </span>
           </button>
         </div>

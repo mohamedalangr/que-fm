@@ -42,8 +42,8 @@ class User(Base):
     )
     mood_emoji: Mapped[str] = mapped_column(String(16), default="😂", nullable=False)
     location: Mapped[Optional[str]] = mapped_column(String(80), default="Cairo • Dubai", nullable=True)
-    website_url: Mapped[Optional[str]] = mapped_column(String(160), default="voxa.fm", nullable=True)
-    hashtags: Mapped[Optional[str]] = mapped_column(String(160), default="#design #music #late_night #voxa", nullable=True)
+    website_url: Mapped[Optional[str]] = mapped_column(String(160), default="que.fm", nullable=True)
+    hashtags: Mapped[Optional[str]] = mapped_column(String(160), default="#design #music #late_night #quefm", nullable=True)
     is_online: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     allow_anonymous: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     vibe_filter_level: Mapped[str] = mapped_column(String(20), default="balanced", nullable=False)  # chill, balanced, strict
@@ -51,6 +51,7 @@ class User(Base):
     theme_preference: Mapped[str] = mapped_column(String(30), default="midnight", nullable=False)
     coins_balance: Mapped[int] = mapped_column(Integer, default=150, nullable=False)
     streak_days: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    last_streak_date: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     ama_topic: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     is_boosted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     profile_views: Mapped[int] = mapped_column(Integer, default=42, nullable=False)

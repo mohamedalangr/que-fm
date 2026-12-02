@@ -1,14 +1,27 @@
 ﻿"use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { UserPublicProfile } from "@voxa/shared";
 import { Check, Copy, Download, Link as LinkIcon, Sparkles, X } from "lucide-react";
+import { useVoxaLang } from "@/lib/i18n";
 
 interface StoryLinkStickerModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: UserPublicProfile | null;
 }
+
+const PRESETS_EN = [
+  "Ask me anything anonymously!",
+  "Send me a hot take — I'll reply with a 15s voice note",
+  "Drop an anonymous confession or question",
+];
+
+const PRESETS_AR = [
+  "اسألني أي شيء بشكل مجهول!",
+  "أرسل لي رأيك الجريء وسأرد عليك برسالة صوتية",
+  "اترك لي اعترافاً أو سؤالاً مجهولاً الآن",
+];
 
 /**
  * Feature 5: Direct Instagram / TikTok / WhatsApp Story "Link Sticker" Generator.
@@ -20,18 +33,23 @@ export function StoryLinkStickerModal({
   onClose,
   user,
 }: StoryLinkStickerModalProps) {
+  const { lang } = useVoxaLang();
+  const isAr = lang === "ar";
+  const presets = isAr ? PRESETS_AR : PRESETS_EN;
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [promptHeadline, setPromptHeadline] = useState(
-    "Ask me anything anonymously! 👇"
-  );
+  const [promptHeadline, setPromptHeadline] = useState(presets[0]);
+
+  useEffect(() => {
+    setPromptHeadline(isAr ? PRESETS_AR[0] : PRESETS_EN[0]);
+  }, [isAr]);
 
   if (!isOpen || !user) return null;
 
   const profileUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/u/${user.username}`
-      : `https://que-fm.vercel.app/u/${user.username}`;
+      ? `${window.location.origin}/@${user.username}`
+      : `https://que-fm.vercel.app/@${user.username}`;
 
   const accent = user.accent_color || "#FF5A36";
 
@@ -81,7 +99,13 @@ export function StoryLinkStickerModal({
       // Subtext
       ctx.fillStyle = "#64748B";
       ctx.font = "bold 32px sans-serif";
-      ctx.fillText("100% Anonymous • Voice & Text Replies", 540, 990);
+      ctx.fillText(
+        isAr
+          ? "مجهول 100% • ردود صوتية ونصية"
+          : "100% Anonymous • Voice & Text Replies",
+        540,
+        990
+      );
 
       // Dashed Link Sticker Target Zone at Bottom
       ctx.strokeStyle = "#FFFFFF";
@@ -94,12 +118,16 @@ export function StoryLinkStickerModal({
 
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 40px sans-serif";
-      ctx.fillText("🔗 PASTE LINK STICKER HERE", 540, 1355);
+      ctx.fillText(
+        isAr ? "أضف ملصق الرابط هنا" : "PASTE LINK STICKER HERE",
+        540,
+        1355
+      );
       ctx.font = "32px sans-serif";
       ctx.fillText(`que.fm/@${user.username}`, 540, 1415);
 
       const a = document.createElement("a");
-      a.download = `voxa-instagram-story-${user.username}.png`;
+      a.download = `quefm-story-${user.username}.png`;
       a.href = canvas.toDataURL("image/png");
       a.click();
     } finally {
@@ -113,6 +141,7 @@ export function StoryLinkStickerModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
     >
       <div
+        dir={isAr ? "rtl" : "ltr"}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
       >
@@ -120,7 +149,9 @@ export function StoryLinkStickerModal({
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-[#FF5A36]" />
             <h3 className="text-base font-black text-slate-900">
-              Instagram & WhatsApp Story Kit
+              {isAr
+                ? "عدّة قصص إنستغرام وواتساب"
+                : "Instagram & WhatsApp Story Kit"}
             </h3>
           </div>
           <button
@@ -134,11 +165,7 @@ export function StoryLinkStickerModal({
 
         {/* Preset Headline Chips */}
         <div className="flex flex-wrap gap-1.5 mb-4">
-          {[
-            "Ask me anything anonymously! 👇",
-            "Send me a hot take — I'll reply in a 15s voice note 🎙️",
-            "Drop an anonymous confession or question 👀",
-          ].map((preset) => (
+          {presets.map((preset) => (
             <button
               key={preset}
               type="button"
@@ -164,7 +191,9 @@ export function StoryLinkStickerModal({
               {promptHeadline}
             </p>
             <span className="text-[10px] font-bold text-slate-400">
-              100% Anonymous • Zero Fake Bots
+              {isAr
+                ? "مجهول 100% • بدون حسابات وهمية"
+                : "100% Anonymous • Zero Fake Bots"}
             </span>
           </div>
 
@@ -174,7 +203,9 @@ export function StoryLinkStickerModal({
               <span>QUE.FM/@{user.username.toUpperCase()}</span>
             </div>
             <p className="text-[10px] font-bold text-white/90 mt-1.5">
-              Paste your Link Sticker right here on Instagram/WhatsApp
+              {isAr
+                ? "ألصق ملصق الرابط هنا في إنستغرام أو واتساب"
+                : "Paste your Link Sticker right here on Instagram/WhatsApp"}
             </p>
           </div>
         </div>
@@ -190,7 +221,11 @@ export function StoryLinkStickerModal({
             <Download className="h-4 w-4" />
             <span>
               {downloading
-                ? "Preparing Story..."
+                ? isAr
+                  ? "جارٍ تجهيز القصة..."
+                  : "Preparing Story..."
+                : isAr
+                ? "1. انسخ الرابط وحمّل قالب القصة (9:16)"
                 : "1. Copy My Link & Download Story Template (9:16)"}
             </span>
           </button>
@@ -207,12 +242,18 @@ export function StoryLinkStickerModal({
             {copied ? (
               <>
                 <Check className="h-4 w-4 text-emerald-600" />
-                <span>Copied: {profileUrl}</span>
+                <span>
+                  {isAr ? `تم النسخ: ${profileUrl}` : `Copied: ${profileUrl}`}
+                </span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" />
-                <span>Copy Link Only ({profileUrl})</span>
+                <span>
+                  {isAr
+                    ? `نسخ الرابط فقط`
+                    : `Copy Link Only (${profileUrl})`}
+                </span>
               </>
             )}
           </button>

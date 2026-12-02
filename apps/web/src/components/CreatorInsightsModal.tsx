@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { CreatorAnalyticsResponse } from "@voxa/shared";
-import { BarChart3, Crown, Eye, Flame, Heart, Mic, ShieldCheck, X } from "lucide-react";
+import { BarChart3, Crown, Eye, EyeOff, Flame, Heart, Mic, ShieldCheck, Trophy, X } from "lucide-react";
 import { voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 
 interface CreatorInsightsModalProps {
   isOpen: boolean;
@@ -16,6 +17,8 @@ export function CreatorInsightsModal({
   onClose,
   username = "layla",
 }: CreatorInsightsModalProps) {
+  const { lang } = useVoxaLang();
+  const isAr = lang === "ar";
   const [data, setData] = useState<CreatorAnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -37,6 +40,7 @@ export function CreatorInsightsModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
     >
       <div
+        dir={isAr ? "rtl" : "ltr"}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-voxa-pop"
       >
@@ -47,10 +51,10 @@ export function CreatorInsightsModal({
             </div>
             <div>
               <h3 className="text-base font-black text-slate-900">
-                Creator Insights & Performance
+                {isAr ? "إحصائيات وأداء الحساب" : "Creator Insights & Performance"}
               </h3>
               <p className="text-[11px] font-semibold text-slate-400">
-                que.fm/@{username} • Live Wall Analytics
+                que.fm/@{username} • {isAr ? "تحليلات مباشرة" : "Live Wall Analytics"}
               </p>
             </div>
           </div>
@@ -66,7 +70,7 @@ export function CreatorInsightsModal({
 
         {loading || !data ? (
           <div className="py-10 text-center text-xs font-bold text-slate-400">
-            Loading your creator insights...
+            {isAr ? "جارٍ تحميل الإحصائيات..." : "Loading your creator insights..."}
           </div>
         ) : (
           <div className="mt-4 space-y-4">
@@ -75,7 +79,7 @@ export function CreatorInsightsModal({
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
                   <Eye className="h-3.5 w-3.5 text-[#FF5A36]" />
-                  <span>Profile Views</span>
+                  <span>{isAr ? "زيارات الملف" : "Profile Views"}</span>
                 </div>
                 <div className="mt-1 text-2xl font-black text-slate-900">
                   {data.profile_views}
@@ -85,7 +89,7 @@ export function CreatorInsightsModal({
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                  <span>Response Rate</span>
+                  <span>{isAr ? "معدل الرد" : "Response Rate"}</span>
                 </div>
                 <div className="mt-1 text-2xl font-black text-emerald-600">
                   {data.response_rate_percent}%
@@ -95,7 +99,7 @@ export function CreatorInsightsModal({
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
                   <Heart className="h-3.5 w-3.5 text-[#FF3B5C]" />
-                  <span>Total Likes & Reacts</span>
+                  <span>{isAr ? "الإعجابات والتفاعلات" : "Total Likes & Reacts"}</span>
                 </div>
                 <div className="mt-1 text-2xl font-black text-slate-900">
                   {data.total_likes_count}
@@ -105,7 +109,7 @@ export function CreatorInsightsModal({
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
                   <Crown className="h-3.5 w-3.5 text-amber-500" />
-                  <span>VIP Super Asks</span>
+                  <span>{isAr ? "أسئلة VIP المميزة" : "VIP Super Asks"}</span>
                 </div>
                 <div className="mt-1 text-2xl font-black text-amber-600">
                   {data.super_asks_received}
@@ -116,7 +120,7 @@ export function CreatorInsightsModal({
             {/* Reactions Breakdown Strip */}
             <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
-                Audience Reactions Breakdown
+                {isAr ? "تفصيل تفاعلات الجمهور" : "Audience Reactions Breakdown"}
               </div>
               <div className="grid grid-cols-4 gap-2 text-center">
                 <div className="rounded-xl bg-rose-50/70 py-2">
@@ -147,25 +151,41 @@ export function CreatorInsightsModal({
             </div>
 
             {/* Voice & Vibe Shield Summary */}
-            <div className="flex items-center justify-between rounded-2xl border border-orange-200/80 bg-orange-50/50 px-4 py-3 text-xs font-bold text-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-200/80 bg-orange-50/50 px-4 py-3 text-xs font-bold text-slate-700">
               <span className="inline-flex items-center gap-1.5">
                 <Mic className="h-3.5 w-3.5 text-[#FF5A36]" />
-                <span>{data.voice_answers_count} Voice Replies</span>
+                <span>
+                  {data.voice_answers_count} {isAr ? "رد صوتي" : "Voice Replies"}
+                </span>
               </span>
-              <span>•</span>
-              <span>🙈 {data.secret_answers_count} Secret Cards</span>
-              <span>•</span>
-              <span>🛡️ {data.blocked_spam_count} Bots Blocked</span>
+              <span className="inline-flex items-center gap-1.5">
+                <EyeOff className="h-3.5 w-3.5 text-slate-500" />
+                <span>
+                  {data.secret_answers_count} {isAr ? "بطاقة سرية" : "Secret Cards"}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span>
+                  {data.blocked_spam_count} {isAr ? "رسائل محجوبة" : "Bots Blocked"}
+                </span>
+              </span>
             </div>
 
             {/* Top Performing Answer */}
             {data.top_answer_question && (
-              <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white">
-                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-orange-300 mb-1">
-                  <span>🏆 Top Performing Q&A Card</span>
-                  <span>{data.top_answer_likes} ❤️</span>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-900">
+                <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#FF5A36] mb-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Trophy className="h-3.5 w-3.5" />
+                    <span>{isAr ? "أفضل إجابة تفاعلاً" : "Top Performing Q&A Card"}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Heart className="h-3 w-3 fill-current" />
+                    <span>{data.top_answer_likes}</span>
+                  </span>
                 </div>
-                <p className="text-xs font-bold text-white line-clamp-2">
+                <p className="text-xs font-bold text-slate-900 line-clamp-2">
                   &ldquo;{data.top_answer_question}&rdquo;
                 </p>
               </div>
@@ -175,7 +195,9 @@ export function CreatorInsightsModal({
               <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#FF5A36]">
                 <Flame className="h-4 w-4 fill-[#FF5A36]" />
                 <span>
-                  {data.streak_days}d Streak • {data.coins_balance} 🔥 Coins
+                  {isAr
+                    ? `سلسلة ${data.streak_days} يوم • ${data.coins_balance} عملة`
+                    : `${data.streak_days}d Streak • ${data.coins_balance} Coins`}
                 </span>
               </span>
               <button
@@ -183,7 +205,7 @@ export function CreatorInsightsModal({
                 onClick={onClose}
                 className="rounded-full bg-slate-900 px-5 py-2 text-xs font-extrabold text-white hover:bg-slate-800"
               >
-                Done
+                {isAr ? "تم" : "Done"}
               </button>
             </div>
           </div>

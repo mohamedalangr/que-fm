@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { UserPublicProfile } from "@voxa/shared";
 import { Check, Copy, Download, QrCode, X } from "lucide-react";
 import { voxaApi } from "@/lib/api";
+import { useVoxaLang } from "@/lib/i18n";
 
 interface QrCodeModalProps {
   isOpen: boolean;
@@ -16,6 +17,8 @@ interface QrCodeModalProps {
  * Generates a deterministic scannable QR matrix + downloadable QR Badge Card.
  */
 export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
+  const { lang } = useVoxaLang();
+  const isAr = lang === "ar";
   const [copied, setCopied] = useState(false);
 
   if (!isOpen || !user) return null;
@@ -23,7 +26,7 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
   const profileUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/@${user.username}`
-      : `https://que-fm.vercel.app/u/${user.username}`;
+      : `https://que-fm.vercel.app/@${user.username}`;
 
   const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&color=0F172A&bgcolor=FFFFFF&data=${encodeURIComponent(
     profileUrl
@@ -67,14 +70,24 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
 
     ctx.fillStyle = "#0F172A";
     ctx.font = "bold 32px sans-serif";
-    ctx.fillText("SCAN TO ASK ME ANONYMOUSLY", 400, 760);
+    ctx.fillText(
+      isAr ? "امسح الرمز لتسألني بشكل مجهول" : "SCAN TO ASK ME ANONYMOUSLY",
+      400,
+      760
+    );
 
     ctx.fillStyle = "#64748B";
     ctx.font = "24px sans-serif";
-    ctx.fillText("15s Voice Notes • Photos • Zero Fake Bots", 400, 810);
+    ctx.fillText(
+      isAr
+        ? "رسائل صوتية 15 ثانية • صور • بدون حسابات وهمية"
+        : "15s Voice Notes • Photos • Zero Fake Bots",
+      400,
+      810
+    );
 
     const a = document.createElement("a");
-    a.download = `voxa-qr-${user.username}.png`;
+    a.download = `quefm-qr-${user.username}.png`;
     a.href = canvas.toDataURL("image/png");
     a.click();
   };
@@ -85,6 +98,7 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
     >
       <div
+        dir={isAr ? "rtl" : "ltr"}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl animate-voxa-pop"
       >
@@ -125,9 +139,18 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
         </div>
 
         <p className="text-xs text-slate-500 mb-5">
-          Point any phone camera here to open{" "}
-          <strong className="text-slate-800">@{user.username}</strong>&apos;s
-          Q&A box immediately.
+          {isAr ? (
+            <>
+              وجّه كاميرا أي هاتف هنا لفتح صندوق أسئلة{" "}
+              <strong className="text-slate-800">@{user.username}</strong> فوراً.
+            </>
+          ) : (
+            <>
+              Point any phone camera here to open{" "}
+              <strong className="text-slate-800">@{user.username}</strong>&apos;s
+              Q&amp;A box immediately.
+            </>
+          )}
         </p>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -137,7 +160,7 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
             className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FF5A36] py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Save QR Card</span>
+            <span>{isAr ? "حفظ بطاقة QR" : "Save QR Card"}</span>
           </button>
 
           <button
@@ -148,12 +171,12 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Copied!</span>
+                <span>{isAr ? "تم النسخ!" : "Copied!"}</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" />
-                <span>Copy Link</span>
+                <span>{isAr ? "نسخ الرابط" : "Copy Link"}</span>
               </>
             )}
           </button>

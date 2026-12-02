@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { CARD_THEMES, CardTheme, QACardItem } from "@voxa/shared";

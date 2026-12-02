@@ -18,6 +18,7 @@ import {
   Hash,
   Heart,
   Link as LinkIcon,
+  Loader2,
   Lock,
   MapPin,
   MessageCircleQuestion,
@@ -49,6 +50,8 @@ import { VoiceWaveformPlayer } from "@/components/VoiceWaveformPlayer";
 import { IncognitoAvatar } from "@/components/IncognitoAvatar";
 import { EarnedBadgesRow, VerifiedBadge } from "@/components/QueBadges";
 
+const PROFILE_PAGE_SIZE = 20;
+
 export default function PublicProfileAskPage() {
   const params = useParams<{ username: string }>();
   const rawUsername = (params?.username || "layla").replace(/^@/, "");
@@ -56,6 +59,8 @@ export default function PublicProfileAskPage() {
 
   const [profile, setProfile] = useState<UserPublicProfile | null>(null);
   const [answers, setAnswers] = useState<QACardItem[]>([]);
+  const [hasMoreAnswers, setHasMoreAnswers] = useState(false);
+  const [loadingMoreAnswers, setLoadingMoreAnswers] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
@@ -132,17 +137,49 @@ export default function PublicProfileAskPage() {
     try {
       const [prof, ans] = await Promise.all([
         voxaApi.getProfile(rawUsername),
-        voxaApi.getUserAnswers(rawUsername, sortMode, filterMode),
+        voxaApi.getUserAnswers(
+          rawUsername,
+          sortMode,
+          filterMode,
+          PROFILE_PAGE_SIZE,
+          0
+        ),
       ]);
       setProfile(prof);
       setIsFollowing(Boolean(prof.is_followed_by_me));
       setAnswers(ans);
+      setHasMoreAnswers(ans.length >= PROFILE_PAGE_SIZE);
     } catch (err: unknown) {
       setNotFoundError(
         err instanceof Error ? err.message : "Profile not found."
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleLoadMoreAnswers = async () => {
+    if (loadingMoreAnswers || !hasMoreAnswers) return;
+    setLoadingMoreAnswers(true);
+    try {
+      const sortParam = mainTab === "top" ? "top" : "latest";
+      const more = await voxaApi.getUserAnswers(
+        rawUsername,
+        sortParam,
+        subFilter,
+        PROFILE_PAGE_SIZE,
+        answers.length
+      );
+      setAnswers((prev) => {
+        const existing = new Set(prev.map((item) => item.answer_id));
+        const uniqueMore = more.filter((item) => !existing.has(item.answer_id));
+        return [...prev, ...uniqueMore];
+      });
+      setHasMoreAnswers(more.length >= PROFILE_PAGE_SIZE);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingMoreAnswers(false);
     }
   };
 
@@ -1266,6 +1303,30 @@ export default function PublicProfileAskPage() {
                     />
                   </div>
                 ))}
+
+              {hasMoreAnswers && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={handleLoadMoreAnswers}
+                    disabled={loadingMoreAnswers}
+                    className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-60 transition"
+                  >
+                    {loadingMoreAnswers && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    <span>
+                      {loadingMoreAnswers
+                        ? lang === "ar"
+                          ? "جارٍ التحميل..."
+                          : "Loading..."
+                        : lang === "ar"
+                        ? "تحميل المزيد من الإجابات"
+                        : "Load more answers"}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
