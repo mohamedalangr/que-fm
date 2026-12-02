@@ -75,6 +75,8 @@ export default function PublicProfileAskPage() {
   const [followersOpen, setFollowersOpen] = useState(false);
   const [followersList, setFollowersList] = useState<UserPublicProfile[]>([]);
   const [loadingFollowers, setLoadingFollowers] = useState(false);
+  const [followersError, setFollowersError] = useState<string | null>(null);
+  const [followBackBusy, setFollowBackBusy] = useState<string | null>(null);
 
   const [mainTab, setMainTab] = useState<"latest" | "top" | "bio">("latest");
   const [subFilter, setSubFilter] = useState<"all" | "answers" | "media">(
@@ -326,13 +328,55 @@ export default function PublicProfileAskPage() {
     if (!profile) return;
     setFollowersOpen(true);
     setLoadingFollowers(true);
+    setFollowersError(null);
     try {
       const list = await voxaApi.getUserFollowers(profile.username);
       setFollowersList(list);
-    } catch {
+      setProfile((prev) =>
+        prev ? { ...prev, followers_count: list.length } : prev
+      );
+    } catch (err: unknown) {
       setFollowersList([]);
+      setFollowersError(
+        err instanceof Error ? err.message : "Could not load followers list."
+      );
     } finally {
       setLoadingFollowers(false);
+    }
+  };
+
+  const handleToggleFollowerFollowBack = async (
+    follower: UserPublicProfile
+  ) => {
+    if (!getStoredToken()) {
+      window.location.href = "/login";
+      return;
+    }
+    setFollowBackBusy(follower.username);
+    try {
+      const res = await voxaApi.toggleFollow(follower.username);
+      setFollowersList((prev) =>
+        prev.map((item) =>
+          item.username === follower.username
+            ? { ...item, is_followed_by_me: res.following }
+            : item
+        )
+      );
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              following_count: Math.max(
+                0,
+                prev.following_count + (res.following ? 1 : -1)
+              ),
+            }
+          : prev
+      );
+    } catch {
+      // ignore
+    } finally {
+      setFollowBackBusy(null);
     }
   };
 
@@ -1549,13 +1593,22 @@ export default function PublicProfileAskPage() {
               <div>
                 <h3 className="text-base font-bold text-slate-900">
                   {lang === "ar"
-                    ? `المتابِعون لـ @${profile.username} (${profile.followers_count})`
-                    : `Followers of @${profile.username} (${profile.followers_count})`}
+                    ? `متابعو @${profile.username} (${
+                        loadingFollowers
+                          ? profile.followers_count
+                          : followersList.length
+                      })`
+                    : `Followers of @${profile.username} (${
+                        loadingFollowers
+                          ? profile.followers_count
+                          : followersList.length
+                      })`}
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  {lang === "ar"
-                    ? "الأشخاص الذين يتابعون هذا الحساب"
-                    : "People following this profile"}
+                <p className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                  <Lock className="h-3 w-3" />
+                  <span>
+                    {lang === "ar" ? "مرئي لك فقط" : "Only visible to you"}
+                  </span>
                 </p>
               </div>
               <button
@@ -1572,48 +1625,77 @@ export default function PublicProfileAskPage() {
                 <div className="py-8 text-center text-xs text-slate-400">
                   {lang === "ar" ? "جارٍ التحميل..." : "Loading followers..."}
                 </div>
+              ) : followersError ? (
+                <div className="py-6 text-center space-y-2.5">
+                  <p className="text-xs font-medium text-rose-600">
+                    {followersError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenFollowersModal}
+                    className="rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#FF5A36] transition"
+                  >
+                    {lang === "ar" ? "إعادة المحاولة" : "Retry"}
+                  </button>
+                </div>
               ) : followersList.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-400">
-                  {profile.followers_count > 0
-                    ? lang === "ar"
-                      ? `لديك ${profile.followers_count} متابعين (تظهر هنا الحسابات النشطة التي تابعتك مؤخراً).`
-                      : `You have ${profile.followers_count} follower(s). Active accounts that followed you appear here.`
-                    : lang === "ar"
+                  {lang === "ar"
                     ? "لا يوجد متابِعون بعد."
                     : "No followers yet."}
                 </div>
               ) : (
-                followersList.map((f) => (
-                  <Link
-                    key={f.id}
-                    href={`/@${f.username}`}
-                    onClick={() => setFollowersOpen(false)}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 hover:border-[#FF5A36] hover:bg-white transition"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <img
-                        src={
-                          voxaApi.resolveMediaUrl(f.avatar_url) ||
-                          `https://api.dicebear.com/9.x/glass/svg?seed=${f.username}`
-                        }
-                        alt={f.display_name}
-                        className="h-9 w-9 rounded-full border border-slate-200 object-cover shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 truncate text-xs font-bold text-slate-900">
-                          <span className="truncate">{f.display_name}</span>
-                          {f.is_verified && <VerifiedBadge size="sm" />}
+                followersList.map((f) => {
+                  const followingBack = Boolean(f.is_followed_by_me);
+                  return (
+                    <div
+                      key={f.id}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 hover:border-slate-200 hover:bg-white transition"
+                    >
+                      <Link
+                        href={`/@${f.username}`}
+                        onClick={() => setFollowersOpen(false)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1"
+                      >
+                        <img
+                          src={
+                            voxaApi.resolveMediaUrl(f.avatar_url) ||
+                            `https://api.dicebear.com/9.x/glass/svg?seed=${f.username}`
+                          }
+                          alt={f.display_name}
+                          className="h-9 w-9 rounded-full border border-slate-200 object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 truncate text-xs font-bold text-slate-900">
+                            <span className="truncate">{f.display_name}</span>
+                            {f.is_verified && <VerifiedBadge size="sm" />}
+                          </div>
+                          <div className="truncate text-[11px] font-medium text-[#FF5A36]">
+                            @{f.username}
+                          </div>
                         </div>
-                        <div className="truncate text-[11px] font-medium text-[#FF5A36]">
-                          @{f.username}
-                        </div>
-                      </div>
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={followBackBusy === f.username}
+                        onClick={() => handleToggleFollowerFollowBack(f)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition shrink-0 ${
+                          followingBack
+                            ? "border border-slate-200 bg-white text-slate-600 hover:border-rose-300 hover:text-rose-600"
+                            : "bg-[#FF5A36] text-white hover:bg-[#e94d2b]"
+                        }`}
+                      >
+                        {followingBack
+                          ? lang === "ar"
+                            ? "متابَع"
+                            : "Following"
+                          : lang === "ar"
+                          ? "رد المتابعة"
+                          : "Follow Back"}
+                      </button>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-400 shrink-0">
-                      {lang === "ar" ? "عرض ←" : "View →"}
-                    </span>
-                  </Link>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -1632,11 +1714,15 @@ export default function PublicProfileAskPage() {
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-black text-slate-900">
-                  Creators You Follow ({followingList.length})
+                <h3 className="text-base font-bold text-slate-900">
+                  {lang === "ar"
+                    ? `الأشخاص الذين تتابعهم (${followingList.length})`
+                    : `People You Follow (${followingList.length})`}
                 </h3>
-                <p className="text-[10px] font-semibold text-slate-400">
-                  🔒 Who follows you remains strictly private on Voxa.fm
+                <p className="text-[11px] text-slate-400">
+                  {lang === "ar"
+                    ? "الحسابات التي اخترت متابعتها على Que.fm"
+                    : "Accounts you follow on Que.fm"}
                 </p>
               </div>
               <button
@@ -1650,12 +1736,15 @@ export default function PublicProfileAskPage() {
 
             {loadingFollowing ? (
               <div className="py-8 text-center text-xs text-slate-400">
-                Loading your following list...
+                {lang === "ar"
+                  ? "جارٍ تحميل قائمة المتابَعين..."
+                  : "Loading your following list..."}
               </div>
             ) : followingList.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
-                You aren&apos;t following any creators yet. Explore the Wall to
-                follow friends!
+                {lang === "ar"
+                  ? "لا تتابع أحداً بعد. استكشف الحائط لمتابعة أصدقائك!"
+                  : "You aren't following anyone yet. Explore the Wall to follow friends!"}
               </div>
             ) : (
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 my-2">
@@ -1665,7 +1754,7 @@ export default function PublicProfileAskPage() {
                     className="flex items-center justify-between py-2.5 px-2 hover:bg-slate-50 rounded-xl transition"
                   >
                     <Link
-                      href={`/u/${fUser.username}`}
+                      href={`/@${fUser.username}`}
                       onClick={() => setFollowingOpen(false)}
                       className="flex items-center gap-3 min-w-0"
                     >
@@ -1678,10 +1767,10 @@ export default function PublicProfileAskPage() {
                         className="h-10 w-10 rounded-full border border-slate-200 object-cover shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-extrabold text-slate-900">
+                        <div className="truncate text-xs font-bold text-slate-900">
                           {fUser.display_name}
                         </div>
-                        <div className="text-[11px] font-bold text-[#FF5A36]">
+                        <div className="text-[11px] font-semibold text-[#FF5A36]">
                           @{fUser.username}
                         </div>
                       </div>
@@ -1703,9 +1792,9 @@ export default function PublicProfileAskPage() {
                           // ignore
                         }
                       }}
-                      className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-bold text-slate-600 hover:border-rose-300 hover:text-rose-600 transition"
+                      className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-300 hover:text-rose-600 transition"
                     >
-                      Unfollow
+                      {lang === "ar" ? "إلغاء المتابعة" : "Unfollow"}
                     </button>
                   </div>
                 ))}

@@ -668,7 +668,7 @@ async def get_public_profile(
 async def get_user_followers(
     username: str,
     db: Session = Depends(get_db),
-    viewer: Optional[User] = Depends(get_optional_current_user),
+    viewer: Optional[User | FirebaseUser] = Depends(get_optional_current_user),
 ) -> list[UserPublicProfile]:
     """
     Returns the list of users who follow `username`.
@@ -692,9 +692,9 @@ async def get_user_followers(
             viewer_following = get_following_ids(viewer.id) if viewer else set()
             followers = list_follower_users(target.id)
             return [
-                build_public_profile(
+                build_firebase_user_public_profile(
                     user,
-                    db,
+                    viewer_id=viewer.id,
                     is_followed_by_me=user.id in viewer_following,
                 )
                 for user in followers
@@ -723,11 +723,7 @@ async def get_user_followers(
         .where(Follow.following_id == target_user.id, User.is_suspended == False)
     ).scalars().all()
     return [
-        build_public_profile(
-            u,
-            db,
-            is_followed_by_me=is_following(db, viewer.id, u.id) if viewer else False,
-        )
+        build_user_public_profile(db, u, viewer_id=viewer.id)
         for u in follower_rows
     ]
 

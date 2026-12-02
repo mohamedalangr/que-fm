@@ -495,6 +495,7 @@ def toggle_follow(follower_id: str, following_id: str) -> bool:
     db.reference(f"/users/{following_id}/followers_count", app=_app()).transaction(
         adjust_count
     )
+    _invalidate_users_cache()
     return is_following
 
 
@@ -517,34 +518,47 @@ def list_following_users(user_id: str) -> list[FirebaseUser]:
 
 
 def list_follower_users(target_user_id: str) -> list[FirebaseUser]:
+    result: Optional[list[FirebaseUser]] = None
     try:
         raw = db.reference("/userFollowing", app=_app()).get()
-        if isinstance(raw, dict):
+        if raw is None:
+            result = []
+        elif isinstance(raw, dict):
             follower_ids = [
                 str(fid)
                 for fid, targets in raw.items()
-                if isinstance(targets, dict) and targets.get(target_user_id) is True
+                if isinstance(targets, dict) and bool(targets.get(target_user_id))
             ]
-            return [
+            result = [
                 user
                 for fid in follower_ids
                 if (user := get_user_by_id(fid)) is not None
                 and not user.is_suspended
             ]
     except Exception:
-        pass
+        result = None
 
-    # Fallback: check /userFollowing/{u.id} per active user (same path as get_following_ids)
-    followers: list[FirebaseUser] = []
-    for u in list_users():
-        if u.id == target_user_id or u.is_suspended:
-            continue
-        try:
-            if target_user_id in get_following_ids(u.id):
-                followers.append(u)
-        except Exception:
-            continue
-    return followers
+    if result is None:
+        # Fallback: check /userFollowing/{u.id} per active user (same path as get_following_ids)
+        followers: list[FirebaseUser] = []
+        for u in list_users():
+            if u.id == target_user_id or u.is_suspended:
+                continue
+            try:
+                if target_user_id in get_following_ids(u.id):
+                    followers.append(u)
+            except Exception:
+                continue
+        result = followers
+
+    target = get_user_by_id(target_user_id)
+    if target is not None and target.followers_count != len(result):
+        db.reference(f"/users/{target_user_id}/followers_count", app=_app()).set(
+            len(result)
+        )
+        _invalidate_users_cache()
+
+    return result
 
 
 def boost_profile(user_id: str, cost: int = 50) -> tuple[bool, int]:
