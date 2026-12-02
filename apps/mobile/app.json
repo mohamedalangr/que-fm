@@ -12,8 +12,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Voxa needs photo library access so you can upload profile and cover photos.",
-          "cameraPermission": "Voxa needs camera access so you can take profile and cover photos."
+          "photosPermission": "Que.fm needs photo library access so you can upload profile and cover photos.",
+          "cameraPermission": "Que.fm needs camera access so you can take profile and cover photos."
         }
       ]
     ],
@@ -26,9 +26,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.voxa.mobile",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Voxa needs microphone access so you can record 15-second voice replies.",
-        "NSCameraUsageDescription": "Voxa needs camera access so you can take profile and cover photos.",
-        "NSPhotoLibraryUsageDescription": "Voxa needs photo library access so you can upload profile and cover photos."
+        "NSMicrophoneUsageDescription": "Que.fm needs microphone access so you can record 15-second voice replies.",
+        "NSCameraUsageDescription": "Que.fm needs camera access so you can take profile and cover photos.",
+        "NSPhotoLibraryUsageDescription": "Que.fm needs photo library access so you can upload profile and cover photos."
       }
     },
     "android": {

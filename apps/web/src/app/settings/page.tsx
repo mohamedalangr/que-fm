@@ -476,6 +476,58 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {/* Custom Social Bio Link & Share Preview */}
+        {user && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-slate-900">
+                  {lang === "ar"
+                    ? "معاينة رابط البايو للمشاركة"
+                    : "Social Bio Link Preview"}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {lang === "ar"
+                    ? "هكذا يظهر رابطك عند مشاركته في واتساب أو إنستغرام"
+                    : "How your link appears when shared on WhatsApp, X, or Instagram"}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const bioText =
+                    lang === "ar"
+                      ? `اسألني أي شيء بشكل مجهول على Que.fm: https://que-fm.vercel.app/@${user.username}`
+                      : `Ask me anything anonymously on Que.fm: https://que-fm.vercel.app/@${user.username}`;
+                  navigator.clipboard?.writeText(bioText).catch(() => {});
+                  setToast(
+                    lang === "ar"
+                      ? "تم نسخ نص البايو والرابط!"
+                      : "Copied bio snippet & link!"
+                  );
+                }}
+                className="rounded-full bg-[#FF5A36] px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#e94d2b] transition"
+              >
+                {lang === "ar" ? "نسخ نص البايو" : "Copy Bio"}
+              </button>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
+              <div className="text-[11px] font-bold text-[#FF5A36]">
+                que.fm/@{user.username}
+              </div>
+              <div className="text-xs font-bold text-slate-900">
+                {displayName || user.display_name} (@{user.username}) — Que.fm
+              </div>
+              <div className="text-[11px] text-slate-500 line-clamp-2">
+                {bio ||
+                  (lang === "ar"
+                    ? "اسألني أي شيء بشكل مجهول — ردود صوتية ونصية!"
+                    : "Ask me anything anonymously — voice & text replies!")}
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="divide-y divide-slate-100 pt-2">
           <div className="flex items-center justify-between py-3">
             <span className="text-sm font-medium text-slate-800">

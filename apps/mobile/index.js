@@ -17,7 +17,7 @@ class RootErrorBoundary extends React.Component {
         <SafeAreaView style={{ flex: 1, backgroundColor: "#F8FAFC", padding: 24 }}>
           <ScrollView>
             <Text style={{ fontSize: 18, fontWeight: "800", color: "#DC2626", marginBottom: 12 }}>
-              Voxa Startup Error
+              Que.fm Startup Error
             </Text>
             <Text style={{ fontSize: 13, color: "#0F172A" }}>
               {String(this.state.error?.message || this.state.error)}
