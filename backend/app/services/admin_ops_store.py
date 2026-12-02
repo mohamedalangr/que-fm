@@ -34,28 +34,51 @@ def _rtdb_ref(path: str):
 
 
 def get_announcement() -> dict[str, Any]:
+    data = dict(_LOCAL_ANNOUNCEMENT)
     if settings.FIREBASE_USER_STORE_ENABLED:
         try:
             raw = _rtdb_ref("admin_config/announcement").get()
             if isinstance(raw, dict):
-                return {
+                data = {
                     "active": bool(raw.get("active", False)),
                     "message": str(raw.get("message", "") or ""),
                     "updated_by": str(raw.get("updated_by", "") or ""),
                     "updated_at": str(raw.get("updated_at", "") or ""),
+                    "expires_at": str(raw.get("expires_at", "") or ""),
                 }
         except Exception:
             pass
-        return dict(_LOCAL_ANNOUNCEMENT)
-    return dict(_LOCAL_ANNOUNCEMENT)
+    expires_at = str(data.get("expires_at") or "")
+    if data.get("active") and expires_at:
+        try:
+            exp_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            if datetime.now(timezone.utc) >= exp_dt:
+                data["active"] = False
+        except ValueError:
+            pass
+    return data
 
 
-def set_announcement(active: bool, message: str, updated_by: str) -> dict[str, Any]:
+def set_announcement(
+    active: bool,
+    message: str,
+    updated_by: str,
+    expires_in_hours: int = 0,
+) -> dict[str, Any]:
+    from datetime import timedelta
+
+    now_utc = datetime.now(timezone.utc)
+    expires_at = (
+        (now_utc + timedelta(hours=expires_in_hours)).isoformat()
+        if active and expires_in_hours > 0
+        else ""
+    )
     payload = {
         "active": bool(active),
         "message": message.strip()[:240],
         "updated_by": updated_by,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": now_utc.isoformat(),
+        "expires_at": expires_at,
     }
     if settings.FIREBASE_USER_STORE_ENABLED:
         _rtdb_ref("admin_config/announcement").set(payload)

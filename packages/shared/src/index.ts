@@ -625,13 +625,17 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     }> {
       return request('/admin/analytics');
     },
-    getGlobalAnnouncement(): Promise<{ active: boolean; message: string; updated_by: string; updated_at: string }> {
+    getGlobalAnnouncement(): Promise<{ active: boolean; message: string; updated_by: string; updated_at: string; expires_at?: string }> {
       return request('/admin/announcement');
     },
-    adminUpdateAnnouncement(active: boolean, message: string): Promise<{ active: boolean; message: string; updated_by: string; updated_at: string }> {
+    adminUpdateAnnouncement(
+      active: boolean,
+      message: string,
+      expires_in_hours = 0
+    ): Promise<{ active: boolean; message: string; updated_by: string; updated_at: string; expires_at?: string }> {
       return request('/admin/announcement', {
         method: 'POST',
-        body: JSON.stringify({ active, message }),
+        body: JSON.stringify({ active, message, expires_in_hours }),
       });
     },
     adminBroadcastQuestion(

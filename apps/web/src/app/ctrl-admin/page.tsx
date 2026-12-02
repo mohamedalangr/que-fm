@@ -268,6 +268,11 @@ export default function CtrlAdminPortalPage() {
   // Broadcast & Announcement state
   const [bannerActive, setBannerActive] = useState(false);
   const [bannerMessage, setBannerMessage] = useState("");
+  const [bannerExpiresHours, setBannerExpiresHours] = useState<number>(0);
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const [jumpQuery, setJumpQuery] = useState("");
   const [broadcastBody, setBroadcastBody] = useState("");
   const [broadcastAudience, setBroadcastAudience] = useState<
     "all" | "verified" | "boosted" | "active_streaks"
@@ -390,6 +395,21 @@ export default function CtrlAdminPortalPage() {
     }, 15000);
     return () => clearInterval(interval);
   }, [adminUser, autoRefresh, userSearch]);
+
+  // Quick Admin Jump Bar (Ctrl+K / Cmd+K)
+  useEffect(() => {
+    if (!adminUser) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setJumpOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setJumpOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [adminUser]);
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -593,6 +613,21 @@ export default function CtrlAdminPortalPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setJumpQuery("");
+              setJumpOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+          >
+            <Search className="h-3.5 w-3.5 text-[#FF5A36]" />
+            <span>Quick Jump</span>
+            <kbd className="hidden sm:inline rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+              Ctrl+K
+            </kbd>
+          </button>
+
           <button
             type="button"
             onClick={() => loadControllerData(userSearch)}
@@ -1111,12 +1146,157 @@ export default function CtrlAdminPortalPage() {
             </div>
           </div>
 
+          {selectedUserIds.size > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-orange-200 bg-orange-50/70 px-4 py-2.5 text-xs">
+              <span className="font-bold text-slate-900">
+                {selectedUserIds.size} selected
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    setBulkBusy(true);
+                    try {
+                      const targets = usersList.filter((u) =>
+                        selectedUserIds.has(u.id)
+                      );
+                      const updated = await Promise.all(
+                        targets.map((u) =>
+                          voxaApi.adminUpdateUser(u.id, {
+                            coins_balance: (u.coins_balance || 0) + 100,
+                          })
+                        )
+                      );
+                      const byId = new Map(updated.map((u) => [u.id, u]));
+                      setUsersList((prev) =>
+                        prev.map((u) => byId.get(u.id) || u)
+                      );
+                      showToast(`Gifted +100 Coins to ${updated.length} users`);
+                      setSelectedUserIds(new Set());
+                    } finally {
+                      setBulkBusy(false);
+                    }
+                  }}
+                  className="rounded-xl bg-amber-500 px-3 py-1.5 font-bold text-white hover:bg-amber-600 disabled:opacity-50"
+                >
+                  +100 Coins
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    setBulkBusy(true);
+                    try {
+                      const targets = usersList.filter((u) =>
+                        selectedUserIds.has(u.id)
+                      );
+                      const updated = await Promise.all(
+                        targets.map((u) =>
+                          voxaApi.adminUpdateUser(u.id, { is_verified: true })
+                        )
+                      );
+                      const byId = new Map(updated.map((u) => [u.id, u]));
+                      setUsersList((prev) =>
+                        prev.map((u) => byId.get(u.id) || u)
+                      );
+                      showToast(`Verified ${updated.length} users`);
+                      setSelectedUserIds(new Set());
+                    } finally {
+                      setBulkBusy(false);
+                    }
+                  }}
+                  className="rounded-xl bg-sky-500 px-3 py-1.5 font-bold text-white hover:bg-sky-600 disabled:opacity-50"
+                >
+                  Verify
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        `Suspend ${selectedUserIds.size} selected accounts?`
+                      )
+                    ) {
+                      return;
+                    }
+                    setBulkBusy(true);
+                    try {
+                      const targets = usersList.filter(
+                        (u) =>
+                          selectedUserIds.has(u.id) && u.id !== adminUser.id
+                      );
+                      const updated = await Promise.all(
+                        targets.map((u) =>
+                          voxaApi.adminUpdateUser(u.id, { is_suspended: true })
+                        )
+                      );
+                      const byId = new Map(updated.map((u) => [u.id, u]));
+                      setUsersList((prev) =>
+                        prev.map((u) => byId.get(u.id) || u)
+                      );
+                      showToast(`Suspended ${updated.length} users`);
+                      setSelectedUserIds(new Set());
+                    } finally {
+                      setBulkBusy(false);
+                    }
+                  }}
+                  className="rounded-xl bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  Suspend
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserIds(new Set())}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+            <div className="flex items-center gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-bold text-slate-500">
+              <input
+                type="checkbox"
+                checked={
+                  filteredUsers.length > 0 &&
+                  filteredUsers.every((u) => selectedUserIds.has(u.id))
+                }
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setSelectedUserIds(new Set(filteredUsers.map((u) => u.id)));
+                  } else {
+                    setSelectedUserIds(new Set());
+                  }
+                }}
+                aria-label="Select all filtered users"
+                className="h-4 w-4 accent-[#FF5A36]"
+              />
+              <span>Select all ({filteredUsers.length})</span>
+            </div>
             {filteredUsers.map((u) => (
               <div
                 key={u.id}
                 className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-50/70 transition"
               >
+                <div className="flex items-center gap-3 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={selectedUserIds.has(u.id)}
+                    onChange={(e) => {
+                      setSelectedUserIds((prev) => {
+                        const next = new Set(prev);
+                        if (e.target.checked) next.add(u.id);
+                        else next.delete(u.id);
+                        return next;
+                      });
+                    }}
+                    aria-label={`Select @${u.username}`}
+                    className="h-4 w-4 accent-[#FF5A36] shrink-0"
+                  />
                 <button
                   type="button"
                   onClick={() => {
@@ -1172,6 +1352,7 @@ export default function CtrlAdminPortalPage() {
                     </div>
                   </div>
                 </button>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <a
@@ -1289,16 +1470,35 @@ export default function CtrlAdminPortalPage() {
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
               />
 
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-600">
+                  Auto-Expire After
+                </label>
+                <select
+                  value={bannerExpiresHours}
+                  onChange={(e) => setBannerExpiresHours(Number(e.target.value))}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800"
+                >
+                  <option value={0}>Never (Manual off)</option>
+                  <option value={6}>6 hours</option>
+                  <option value={24}>24 hours</option>
+                  <option value={72}>3 days</option>
+                </select>
+              </div>
+
               <button
                 type="button"
                 onClick={async () => {
                   await voxaApi.adminUpdateAnnouncement(
                     bannerActive,
-                    bannerMessage
+                    bannerMessage,
+                    bannerExpiresHours
                   );
                   showToast(
                     bannerActive
-                      ? "Live Announcement Banner published!"
+                      ? bannerExpiresHours > 0
+                        ? `Announcement published (expires in ${bannerExpiresHours}h)`
+                        : "Live Announcement Banner published!"
                       : "Banner turned off."
                   );
                   loadControllerData(userSearch);
@@ -2416,6 +2616,139 @@ export default function CtrlAdminPortalPage() {
 
         </div>
       </div>
+
+      {/* QUICK ADMIN JUMP PALETTE (Ctrl+K) */}
+      {jumpOpen && (
+        <div
+          onClick={() => setJumpOpen(false)}
+          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/60 p-4 pt-20 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-voxa-pop"
+          >
+            <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
+              <Search className="h-4 w-4 text-[#FF5A36]" />
+              <input
+                type="text"
+                autoFocus
+                value={jumpQuery}
+                onChange={(e) => setJumpQuery(e.target.value)}
+                placeholder="Jump to @username, ticket QUE-1234, or tab..."
+                className="flex-1 bg-transparent text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setJumpOpen(false)}
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 p-2 text-xs">
+              {(
+                [
+                  { id: "overview", label: "Tab: Overview" },
+                  { id: "users", label: "Tab: Users" },
+                  { id: "verifications", label: "Tab: Verifications" },
+                  { id: "inquiries", label: "Tab: Support Inquiries" },
+                  { id: "reports", label: "Tab: Reported Content" },
+                  { id: "moderation", label: "Tab: Spam Queue & Banned Devices" },
+                  { id: "content", label: "Tab: Live Answers" },
+                  { id: "broadcast", label: "Tab: Broadcasts & Banner" },
+                  { id: "audit", label: "Tab: Audit Log" },
+                  { id: "system", label: "Tab: System Health" },
+                ] as const
+              )
+                .filter((tb) =>
+                  tb.label.toLowerCase().includes(jumpQuery.trim().toLowerCase())
+                )
+                .map((tb) => (
+                  <button
+                    key={tb.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tb.id);
+                      if (tb.id === "system") handleLoadSystemHealth();
+                      if (tb.id === "content") handleLoadLiveAnswers();
+                      setJumpOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#FF5A36]"
+                  >
+                    <span>{tb.label}</span>
+                    <span className="text-[10px] text-slate-400">Jump</span>
+                  </button>
+                ))}
+
+              {usersList
+                .filter((u) => {
+                  const q = jumpQuery.trim().replace(/^@/, "").toLowerCase();
+                  if (!q) return false;
+                  return (
+                    u.username.toLowerCase().includes(q) ||
+                    u.display_name.toLowerCase().includes(q)
+                  );
+                })
+                .slice(0, 6)
+                .map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("users");
+                      setInspectedUser(u);
+                      setInspectedDetails(null);
+                      setCustomCoinsInput(String(u.coins_balance || 0));
+                      setResetPassInput("");
+                      setLoadingDetails(true);
+                      voxaApi
+                        .adminGetUserDetails(u.id)
+                        .then(setInspectedDetails)
+                        .catch(() => setInspectedDetails(null))
+                        .finally(() => setLoadingDetails(false));
+                      setJumpOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-slate-900 hover:bg-orange-50"
+                  >
+                    <span>
+                      Inspect <strong className="text-[#FF5A36]">@{u.username}</strong> ({u.display_name})
+                    </span>
+                    <span className="text-[10px] text-slate-400">User</span>
+                  </button>
+                ))}
+
+              {inquiries
+                .filter((inq) => {
+                  const q = jumpQuery.trim().toLowerCase();
+                  if (!q) return false;
+                  return (
+                    inq.tracking_code.toLowerCase().includes(q) ||
+                    inq.username.toLowerCase().includes(q) ||
+                    inq.name.toLowerCase().includes(q)
+                  );
+                })
+                .slice(0, 5)
+                .map((inq) => (
+                  <button
+                    key={inq.tracking_code}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("inquiries");
+                      setInquiryFilter("all");
+                      setJumpOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left font-semibold text-slate-900 hover:bg-orange-50"
+                  >
+                    <span>
+                      Ticket <strong className="font-mono text-[#FF5A36]">{inq.tracking_code}</strong> · {inq.topic}
+                    </span>
+                    <span className="text-[10px] text-slate-400">{inq.status}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* DEEP USER INSPECTOR MODAL (Click-Outside-to-Close) */}
       {inspectedUser && (

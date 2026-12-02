@@ -37,6 +37,7 @@ from app.services import (
 class AdminAnnouncementPayload(BaseModel):
     active: bool = True
     message: str = Field(default="", max_length=240)
+    expires_in_hours: int = Field(default=0, ge=0, le=720)
 
 
 class AdminBroadcastQuestionPayload(BaseModel):
@@ -622,7 +623,12 @@ async def update_global_announcement(
     payload: AdminAnnouncementPayload,
     admin: User = Depends(require_admin),
 ) -> dict:
-    saved = admin_ops_store.set_announcement(payload.active, payload.message, admin.username)
+    saved = admin_ops_store.set_announcement(
+        payload.active,
+        payload.message,
+        admin.username,
+        expires_in_hours=payload.expires_in_hours,
+    )
     admin_ops_store.record_audit_log(
         admin.username,
         "update_announcement",
