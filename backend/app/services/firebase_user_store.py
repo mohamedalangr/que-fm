@@ -447,15 +447,47 @@ def delete_user_by_username(username: str) -> bool:
     user = get_user_by_username(normalized)
     if user is None:
         return False
-    db.reference(f"/users/{user.id}", app=_app()).delete()
-    db.reference(f"/userIndexes/usernames/{normalized}", app=_app()).delete()
+    return delete_user_cascade(user.id) is not None
+
+
+def delete_user_cascade(user_id: str) -> Optional[str]:
+    user = get_user_by_id(user_id)
+    if user is None:
+        return None
+    normalized = user.username.strip().lower()
+    updates: dict[str, Any] = {
+        f"users/{user.id}": None,
+        f"userIndexes/usernames/{normalized}": None,
+        f"userAnswers/{user.id}": None,
+        f"userQuestions/{user.id}": None,
+        f"questionRecipientIndex/{user.id}": None,
+        f"userPinnedAnswers/{user.id}": None,
+        f"userFollowing/{user.id}": None,
+        f"userFollowEvents/{user.id}": None,
+        f"bookmarks/{user.id}": None,
+        f"verification_requests/{user.id}": None,
+    }
     if user.email:
-        db.reference(
-            f"/userIndexes/emails/{_email_key(user.email.strip().lower())}",
-            app=_app(),
-        ).delete()
+        updates[f"userIndexes/emails/{_email_key(user.email.strip().lower())}"] = None
+
+    user_answers = db.reference(f"/userAnswers/{user.id}", app=_app()).get()
+    if isinstance(user_answers, dict):
+        for aid in user_answers:
+            updates[f"answers/{aid}"] = None
+            updates[f"publicFeed/{aid}"] = None
+            updates[f"answerComments/{aid}"] = None
+            updates[f"answerReactors/{aid}"] = None
+            updates[f"answerPollVotes/{aid}"] = None
+
+    user_questions = db.reference(f"/userQuestions/{user.id}", app=_app()).get()
+    if isinstance(user_questions, dict):
+        for qid in user_questions:
+            updates[f"questions/{qid}"] = None
+            updates[f"questionAnswers/{qid}"] = None
+
+    db.reference("/", app=_app()).update(updates)
     _invalidate_users_cache()
-    return True
+    return user.username
 
 
 def increment_profile_views(user_id: str) -> None:

@@ -217,3 +217,50 @@ def verify_password_reset_otp(user_id: str, code: str) -> tuple[bool, str]:
         _LOCAL_RESET_OTPS.pop(user_id, None)
 
     return True, "Code verified."
+
+
+def send_support_reply_email(
+    to_email: str,
+    recipient_name: str,
+    tracking_code: str,
+    reply_text: str,
+) -> bool:
+    clean_email = (to_email or "").strip()
+    if not clean_email or "@" not in clean_email:
+        return False
+    if not settings.SMTP_USER or not settings.SMTP_PASS:
+        return False
+
+    try:
+        msg = EmailMessage()
+        sender = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
+        msg["Subject"] = f"Re: Your Que.fm Support Inquiry ({tracking_code})"
+        msg["From"] = f"Que.fm Support <{sender}>"
+        msg["To"] = clean_email
+        msg.set_content(
+            f"Hi {recipient_name or 'there'},\n\n"
+            f"Our team replied to your Que.fm inquiry ({tracking_code}):\n\n"
+            f"{reply_text.strip()}\n\n"
+            f"— Que.fm Support"
+        )
+        msg.add_alternative(
+            f"""
+            <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+              <h2 style="margin:0 0 8px;color:#14121F;">que<span style="color:#FF5A36;">.fm</span> <span style="font-size:13px;color:#64748b;font-weight:600;">Support</span></h2>
+              <p style="color:#475569;font-size:14px;">Hi <strong>{recipient_name or 'there'}</strong>, we updated your inquiry <strong>{tracking_code}</strong>:</p>
+              <div style="margin:16px 0;padding:16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;color:#0F172A;font-size:14px;line-height:1.5;">
+                {reply_text.strip()}
+              </div>
+              <p style="color:#94a3b8;font-size:12px;">You can also track your ticket anytime on the Que.fm home page using code <strong>{tracking_code}</strong>.</p>
+            </div>
+            """,
+            subtype="html",
+        )
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=12) as server:
+            server.starttls()
+            server.login(settings.SMTP_USER, settings.SMTP_PASS)
+            server.send_message(msg)
+        return True
+    except Exception as exc:
+        logger.warning("Failed to send support reply email to %s: %s", clean_email, exc)
+        return False

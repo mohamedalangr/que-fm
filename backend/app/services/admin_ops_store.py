@@ -190,7 +190,7 @@ def create_support_inquiry(
 ) -> dict[str, Any]:
     import random
 
-    code = f"VOXA-{random.randint(1000, 9999)}"
+    code = f"QUE-{random.randint(1000, 9999)}"
     now_iso = datetime.now(timezone.utc).isoformat()
     entry = {
         "tracking_code": code,
@@ -467,3 +467,77 @@ def set_global_blocked_words(words: str, updated_by: str) -> dict[str, Any]:
         _LOCAL_BLOCKED_WORDS.update(payload)
     _BLOCKED_WORDS_CACHE = None
     return payload
+
+
+_LOCAL_BANNED_FINGERPRINTS: dict[str, dict[str, Any]] = {}
+_GLOBAL_BANS_CACHE: tuple[float, set[str]] | None = None
+_GLOBAL_BANS_TTL_SEC = 30.0
+
+
+def list_banned_fingerprints() -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            raw = _rtdb_ref("admin_config/banned_fingerprints").get()
+            if isinstance(raw, dict):
+                items = [v for v in raw.values() if isinstance(v, dict)]
+        except Exception:
+            items = []
+    else:
+        items = list(_LOCAL_BANNED_FINGERPRINTS.values())
+    items.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+    return items
+
+
+def is_fingerprint_globally_banned(fingerprint: str | None) -> bool:
+    global _GLOBAL_BANS_CACHE
+    if not fingerprint:
+        return False
+    now = time.monotonic()
+    if (
+        _GLOBAL_BANS_CACHE is not None
+        and (now - _GLOBAL_BANS_CACHE[0]) < _GLOBAL_BANS_TTL_SEC
+    ):
+        return fingerprint in _GLOBAL_BANS_CACHE[1]
+    banned = {
+        str(item.get("fingerprint") or "")
+        for item in list_banned_fingerprints()
+        if item.get("fingerprint")
+    }
+    _GLOBAL_BANS_CACHE = (now, banned)
+    return fingerprint in banned
+
+
+def ban_fingerprint_globally(
+    fingerprint: str,
+    reason: str,
+    admin_username: str,
+) -> dict[str, Any]:
+    global _GLOBAL_BANS_CACHE
+    clean_fp = fingerprint.strip()[:128]
+    entry = {
+        "fingerprint": clean_fp,
+        "fingerprint_short": clean_fp[:10],
+        "reason": (reason or "Abusive anonymous device").strip()[:200],
+        "banned_by": admin_username,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        _rtdb_ref(f"admin_config/banned_fingerprints/{clean_fp}").set(entry)
+    else:
+        _LOCAL_BANNED_FINGERPRINTS[clean_fp] = entry
+    _GLOBAL_BANS_CACHE = None
+    return entry
+
+
+def unban_fingerprint_globally(fingerprint: str) -> bool:
+    global _GLOBAL_BANS_CACHE
+    clean_fp = fingerprint.strip()[:128]
+    _GLOBAL_BANS_CACHE = None
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        try:
+            _rtdb_ref(f"admin_config/banned_fingerprints/{clean_fp}").delete()
+            return True
+        except Exception:
+            return False
+    return _LOCAL_BANNED_FINGERPRINTS.pop(clean_fp, None) is not None

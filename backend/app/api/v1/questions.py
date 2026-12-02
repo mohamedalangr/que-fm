@@ -27,6 +27,7 @@ from app.schemas import (
     QuestionSubmittedResponse,
     SenderPreview,
 )
+from app.services import admin_ops_store
 from app.services.vibe_shield import evaluate_question_vibe
 from app.services.firebase_admin_app import FirebaseAdminConfigurationError
 from app.services.firebase_question_store import (
@@ -244,7 +245,7 @@ def _submit_firebase_question(
         user_agent,
         payload.client_device_id or "",
     )
-    if is_fingerprint_blocked(recipient.id, fingerprint):
+    if is_fingerprint_blocked(recipient.id, fingerprint) or admin_ops_store.is_fingerprint_globally_banned(fingerprint):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are unable to send questions to this profile.",
@@ -439,7 +440,7 @@ async def submit_question(
             BlockedFingerprint.fingerprint == fingerprint,
         )
     ).scalar_one_or_none()
-    if is_blocked:
+    if is_blocked or admin_ops_store.is_fingerprint_globally_banned(fingerprint):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are unable to send questions to this profile.",

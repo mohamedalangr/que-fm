@@ -381,6 +381,8 @@ class AdminModerationQuestionItem(BaseModel):
     body: str
     vibe_label: str
     vibe_reason: Optional[str] = None
+    sender_fingerprint: Optional[str] = None
+    sender_fingerprint_short: Optional[str] = None
     status: str
     is_super_ask: bool = False
     created_at: datetime

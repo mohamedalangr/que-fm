@@ -114,11 +114,16 @@ export default function CtrlAdminPortalPage() {
   const [liveAnswers, setLiveAnswers] = useState<
     Array<{
       answer_id: string;
+      author_id?: string;
       author_username: string;
       author_display_name: string;
       question_body: string;
       answer_body: string;
       answer_type: string;
+      audio_url?: string | null;
+      photo_url?: string | null;
+      is_secret?: boolean;
+      comments_count?: number;
       likes_count: number;
       created_at: string;
     }>
@@ -239,19 +244,57 @@ export default function CtrlAdminPortalPage() {
       reason: string;
       status: string;
       created_at: string;
+      answer_exists?: boolean;
+      author_id?: string;
+      author_username?: string;
+      author_is_suspended?: boolean;
+      question_body?: string;
+      answer_body?: string;
+      audio_url?: string | null;
+      photo_url?: string | null;
     }>
   >([]);
+  const [bannedFingerprints, setBannedFingerprints] = useState<
+    Array<{
+      fingerprint: string;
+      fingerprint_short: string;
+      reason: string;
+      banned_by: string;
+      created_at: string;
+    }>
+  >([]);
+  const [verifNotes, setVerifNotes] = useState<Record<string, string>>({});
 
   // Broadcast & Announcement state
   const [bannerActive, setBannerActive] = useState(false);
   const [bannerMessage, setBannerMessage] = useState("");
   const [broadcastBody, setBroadcastBody] = useState("");
+  const [broadcastAudience, setBroadcastAudience] = useState<
+    "all" | "verified" | "boosted" | "active_streaks"
+  >("all");
+  const [broadcastTag, setBroadcastTag] = useState("general");
+  const [broadcastSuperAsk, setBroadcastSuperAsk] = useState(false);
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
 
   // Deep User Inspector Modal state
   const [inspectedUser, setInspectedUser] = useState<UserPublicProfile | null>(
     null
   );
+  const [inspectedDetails, setInspectedDetails] = useState<{
+    email: string;
+    vibe_filter_level: string;
+    last_streak_date?: string | null;
+    recent_answers: Array<{
+      answer_id: string;
+      question_body: string;
+      answer_body: string;
+      audio_url?: string | null;
+      photo_url?: string | null;
+      likes_count: number;
+      created_at: string;
+    }>;
+  } | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
   const [customCoinsInput, setCustomCoinsInput] = useState("");
   const [resetPassInput, setResetPassInput] = useState("");
   const [directNoteInput, setDirectNoteInput] = useState("");
@@ -291,6 +334,7 @@ export default function CtrlAdminPortalPage() {
       setVerifRequests(boot.verification_requests);
       setInquiries(boot.inquiries);
       setContentReports(boot.content_reports);
+      setBannedFingerprints(boot.banned_fingerprints || []);
       if (boot.weekly_challenge) {
         setWcActive(boot.weekly_challenge.active);
         setWcTitle(boot.weekly_challenge.title);
@@ -402,7 +446,7 @@ export default function CtrlAdminPortalPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `voxa-users-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `quefm-users-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     showToast("Exported Users CSV!");
@@ -422,7 +466,7 @@ export default function CtrlAdminPortalPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `voxa-moderation-report-${new Date()
+    link.download = `quefm-moderation-report-${new Date()
       .toISOString()
       .slice(0, 10)}.json`;
     link.click();
@@ -448,7 +492,7 @@ export default function CtrlAdminPortalPage() {
           </div>
 
           <h1 className="text-center text-2xl font-black text-slate-900">
-            Voxa Platform Controller
+            Que.fm Platform Controller
           </h1>
           <p className="mt-1 text-center text-xs font-semibold text-slate-500">
             Restricted Administration Portal • Separate from User Access
@@ -1077,8 +1121,15 @@ export default function CtrlAdminPortalPage() {
                   type="button"
                   onClick={() => {
                     setInspectedUser(u);
+                    setInspectedDetails(null);
                     setCustomCoinsInput(String(u.coins_balance || 0));
                     setResetPassInput("");
+                    setLoadingDetails(true);
+                    voxaApi
+                      .adminGetUserDetails(u.id)
+                      .then(setInspectedDetails)
+                      .catch(() => setInspectedDetails(null))
+                      .finally(() => setLoadingDetails(false));
                   }}
                   className="flex items-center gap-3 min-w-0 text-left"
                 >
@@ -1203,121 +1254,65 @@ export default function CtrlAdminPortalPage() {
         </div>
       )}
 
-      {/* TAB 3: GLOBAL ANNOUNCEMENT BANNER & OFFICIAL BROADCAST QUESTION */}
+      {/* TAB 3: GLOBAL ANNOUNCEMENT BANNER, ADMIN SECURITY & TARGETED BROADCAST */}
       {activeTab === "broadcast" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-2">
-              <Megaphone className="h-5 w-5 text-[#FF5A36]" />
-              <h2 className="text-base font-black text-slate-900">
-                Global Announcement Banner
-              </h2>
+          <div className="space-y-5">
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+              <div className="flex items-center gap-2">
+                <Megaphone className="h-5 w-5 text-[#FF5A36]" />
+                <h2 className="text-base font-black text-slate-900">
+                  Global Announcement Banner
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500">
+                Displays a live banner at the top of the Web app for all
+                signed-in users.
+              </p>
+
+              <label className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bannerActive}
+                  onChange={(e) => setBannerActive(e.target.checked)}
+                  className="h-4 w-4 accent-[#FF5A36]"
+                />
+                <span>Banner Active (Visible to all users)</span>
+              </label>
+
+              <textarea
+                rows={3}
+                maxLength={240}
+                value={bannerMessage}
+                onChange={(e) => setBannerMessage(e.target.value)}
+                placeholder="e.g. Weekend Double-Coins Event is LIVE! Answer a question to earn +50 Coins!"
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+              />
+
+              <button
+                type="button"
+                onClick={async () => {
+                  await voxaApi.adminUpdateAnnouncement(
+                    bannerActive,
+                    bannerMessage
+                  );
+                  showToast(
+                    bannerActive
+                      ? "Live Announcement Banner published!"
+                      : "Banner turned off."
+                  );
+                  loadControllerData(userSearch);
+                }}
+                className="w-full rounded-full bg-[#FF5A36] py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
+              >
+                Save Announcement Banner
+              </button>
             </div>
-            <p className="text-xs text-slate-500">
-              Displays a live coral banner at the top of the Web app for all
-              signed-in users.
-            </p>
 
-            <label className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={bannerActive}
-                onChange={(e) => setBannerActive(e.target.checked)}
-                className="h-4 w-4 accent-[#FF5A36]"
-              />
-              <span>Banner Active (Visible to all users)</span>
-            </label>
-
-            <textarea
-              rows={3}
-              maxLength={240}
-              value={bannerMessage}
-              onChange={(e) => setBannerMessage(e.target.value)}
-              placeholder="e.g. 🔥 Weekend Double-Coins Event is LIVE! Answer a question to earn +50 🔥!"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
-            />
-
-            <button
-              type="button"
-              onClick={async () => {
-                await voxaApi.adminUpdateAnnouncement(
-                  bannerActive,
-                  bannerMessage
-                );
-                showToast(
-                  bannerActive
-                    ? "📢 Live Announcement Banner published!"
-                    : "Banner turned off."
-                );
-                loadControllerData(userSearch);
-              }}
-              className="w-full rounded-full bg-[#FF5A36] py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#e94d2b] transition"
-            >
-              Save Announcement Banner
-            </button>
-          </div>
-
-          {/* Weekly Challenge Editor */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
-            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Trophy className="h-4 w-4 text-amber-500" />
-              <span>Weekly Hot Take Challenge Editor</span>
-            </h2>
-            <label className="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={wcActive}
-                onChange={(e) => setWcActive(e.target.checked)}
-                className="h-4 w-4 accent-[#FF5A36]"
-              />
-              <span>Show Weekly Challenge Banner on Wall</span>
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="text"
-                value={wcTitle}
-                onChange={(e) => setWcTitle(e.target.value)}
-                placeholder="Challenge Title"
-                className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
-              />
-              <input
-                type="number"
-                min={0}
-                max={500}
-                value={wcCoins}
-                onChange={(e) => setWcCoins(e.target.value)}
-                placeholder="Coins"
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
-              />
-            </div>
-            <textarea
-              rows={2}
-              value={wcPrompt}
-              onChange={(e) => setWcPrompt(e.target.value)}
-              placeholder="Weekly challenge question..."
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-900"
-            />
-            <button
-              type="button"
-              onClick={async () => {
-                await voxaApi.updateWeeklyChallenge({
-                  active: wcActive,
-                  title: wcTitle,
-                  prompt: wcPrompt,
-                  reward_coins: Number(wcCoins) || 25,
-                });
-                showToast("🏆 Weekly Challenge updated!");
-                loadControllerData(userSearch);
-              }}
-              className="w-full rounded-full bg-slate-900 py-2.5 text-xs font-extrabold text-white hover:bg-slate-800 transition"
-            >
-              Save Weekly Challenge
-            </button>
-
-            {/* Change My Admin Password */}
-            <div className="pt-3 border-t border-slate-100 space-y-2">
+            {/* Admin Password Security Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <Lock className="h-3.5 w-3.5 text-slate-400" />
+                <Lock className="h-4 w-4 text-[#FF5A36]" />
                 <span>Change My Admin Password</span>
               </div>
               <div className="flex gap-2">
@@ -1337,9 +1332,9 @@ export default function CtrlAdminPortalPage() {
                       myNewAdminPass
                     );
                     setMyNewAdminPass("");
-                    showToast("Admin password updated ✓");
+                    showToast("Admin password updated");
                   }}
-                  className="rounded-xl bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
                 >
                   Update
                 </button>
@@ -1351,20 +1346,72 @@ export default function CtrlAdminPortalPage() {
             <div className="flex items-center gap-2">
               <Send className="h-5 w-5 text-[#FF5A36]" />
               <h2 className="text-base font-black text-slate-900">
-                Broadcast Official Question to All Users
+                Targeted Official Broadcast Prompt
               </h2>
             </div>
             <p className="text-xs text-slate-500">
-              Drops an official Voxa prompt directly into every active
-              creator&apos;s inbox at once!
+              Drops an official Que.fm prompt directly into targeted active
+              creators&apos; inboxes.
             </p>
 
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  Target Audience
+                </label>
+                <select
+                  value={broadcastAudience}
+                  onChange={(e) =>
+                    setBroadcastAudience(
+                      e.target.value as
+                        | "all"
+                        | "verified"
+                        | "boosted"
+                        | "active_streaks"
+                    )
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800"
+                >
+                  <option value="all">All Active Users</option>
+                  <option value="verified">Verified Creators Only</option>
+                  <option value="boosted">Boosted Creators Only</option>
+                  <option value="active_streaks">3d+ Streak Creators</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  Topic Tag
+                </label>
+                <select
+                  value={broadcastTag}
+                  onChange={(e) => setBroadcastTag(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800"
+                >
+                  <option value="general">general</option>
+                  <option value="hot_takes">hot_takes</option>
+                  <option value="late_night">late_night</option>
+                  <option value="tech">tech</option>
+                  <option value="music">music</option>
+                </select>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={broadcastSuperAsk}
+                onChange={(e) => setBroadcastSuperAsk(e.target.checked)}
+                className="h-4 w-4 accent-[#FF5A36]"
+              />
+              <span>Pin as VIP Highlight at top of recipients&apos; inbox</span>
+            </label>
+
             <textarea
-              rows={3}
+              rows={4}
               maxLength={300}
               value={broadcastBody}
               onChange={(e) => setBroadcastBody(e.target.value)}
-              placeholder="e.g. 🎙️ Official Voxa Challenge: Drop a 15-second voice note with your #1 goal for this month!"
+              placeholder="e.g. Official Que.fm Prompt: Drop a 15-second voice note with your #1 goal for this month!"
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
             />
 
@@ -1375,7 +1422,10 @@ export default function CtrlAdminPortalPage() {
                 setSendingBroadcast(true);
                 try {
                   const res = await voxaApi.adminBroadcastQuestion(
-                    broadcastBody.trim()
+                    broadcastBody.trim(),
+                    broadcastTag,
+                    broadcastAudience,
+                    broadcastSuperAsk
                   );
                   setBroadcastBody("");
                   showToast(res.message);
@@ -1388,7 +1438,7 @@ export default function CtrlAdminPortalPage() {
             >
               {sendingBroadcast
                 ? "Broadcasting..."
-                : "Send to Every Active User's Inbox"}
+                : "Send Official Prompt to Audience"}
             </button>
           </div>
         </div>
@@ -1441,65 +1491,168 @@ export default function CtrlAdminPortalPage() {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-              <ShieldAlert className="h-4 w-4 text-[#FF5A36]" />
-              <span>Vibe-Shielded &amp; Muted Questions ({blockedQs.length})</span>
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                <ShieldAlert className="h-4 w-4 text-[#FF5A36]" />
+                <span>Vibe-Shielded &amp; Muted Questions ({blockedQs.length})</span>
+              </h2>
+              {blockedQs.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await voxaApi.adminApproveAllBlockedQuestions();
+                      setBlockedQs([]);
+                      showToast(`Approved ${res.approved_count} questions to inboxes`);
+                      loadControllerData(userSearch);
+                    }}
+                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    Approve All ({blockedQs.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(`Permanently delete all ${blockedQs.length} blocked spam questions?`)) return;
+                      const res = await voxaApi.adminPurgeBlockedQuestions();
+                      setBlockedQs([]);
+                      showToast(`Purged ${res.deleted_count} blocked spam questions`);
+                      loadControllerData(userSearch);
+                    }}
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                  >
+                    Purge All Spam
+                  </button>
+                </div>
+              )}
+            </div>
             {blockedQs.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-400">
                 No blocked questions in the moderation queue.
               </div>
             ) : (
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-                {blockedQs.map((q) => (
-                  <div
-                    key={q.id}
-                    className="flex flex-wrap items-center justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
-                        <span className="text-[#FF5A36] font-bold">
-                          To @{q.recipient_username}
-                        </span>
-                        <span>·</span>
-                        <span className="rounded bg-rose-50 px-1.5 py-0.5 font-bold text-rose-600">
-                          {q.vibe_label.toUpperCase()}
-                        </span>
-                        {q.vibe_reason && <span>({q.vibe_reason})</span>}
+                {blockedQs.map((q) => {
+                  const isAlreadyBanned = Boolean(
+                    q.sender_fingerprint &&
+                      bannedFingerprints.some((b) => b.fingerprint === q.sender_fingerprint)
+                  );
+                  return (
+                    <div
+                      key={q.id}
+                      className="flex flex-wrap items-center justify-between gap-3 p-4"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-400">
+                          <span className="text-[#FF5A36] font-bold">
+                            To @{q.recipient_username}
+                          </span>
+                          <span>·</span>
+                          <span className="rounded bg-rose-50 px-1.5 py-0.5 font-bold text-rose-600">
+                            {q.vibe_label.toUpperCase()}
+                          </span>
+                          {q.sender_fingerprint_short && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                              Device #{q.sender_fingerprint_short}
+                            </span>
+                          )}
+                          {q.vibe_reason && <span>({q.vibe_reason})</span>}
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                          {q.body}
+                        </p>
                       </div>
-                      <p className="mt-1 text-sm font-semibold text-slate-900">
-                        {q.body}
-                      </p>
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await voxaApi.adminApproveQuestion(q.id);
-                          setBlockedQs((prev) =>
-                            prev.filter((item) => item.id !== q.id)
-                          );
-                          showToast("Question approved and delivered to inbox");
-                        }}
-                        className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                      >
-                        Approve to Inbox
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await voxaApi.adminDeleteQuestion(q.id);
-                          setBlockedQs((prev) =>
-                            prev.filter((item) => item.id !== q.id)
-                          );
-                          showToast("Question permanently deleted");
-                        }}
-                        className="rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {q.sender_fingerprint && (
+                          <button
+                            type="button"
+                            disabled={isAlreadyBanned}
+                            onClick={async () => {
+                              const entry = await voxaApi.adminBanFingerprint(
+                                q.sender_fingerprint!,
+                                q.vibe_reason || "Abusive anonymous spam"
+                              );
+                              setBannedFingerprints((prev) => [entry, ...prev]);
+                              showToast(`Globally banned Device #${entry.fingerprint_short}`);
+                            }}
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-600 disabled:opacity-50"
+                          >
+                            {isAlreadyBanned ? "Device Banned" : "Ban Device"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await voxaApi.adminApproveQuestion(q.id);
+                            setBlockedQs((prev) =>
+                              prev.filter((item) => item.id !== q.id)
+                            );
+                            showToast("Question approved and delivered to inbox");
+                          }}
+                          className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          Approve to Inbox
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await voxaApi.adminDeleteQuestion(q.id);
+                            setBlockedQs((prev) =>
+                              prev.filter((item) => item.id !== q.id)
+                            );
+                            showToast("Question permanently deleted");
+                          }}
+                          className="rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Globally Banned Anonymous Devices */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
+            <h2 className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Ban className="h-4 w-4 text-rose-500" />
+              <span>Globally Banned Anonymous Devices ({bannedFingerprints.length})</span>
+            </h2>
+            {bannedFingerprints.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                No globally banned device fingerprints. Use &ldquo;Ban Device&rdquo; on any blocked question above.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {bannedFingerprints.map((b) => (
+                  <div
+                    key={b.fingerprint}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-slate-900">
+                        Device #{b.fingerprint_short}
+                      </span>
+                      <span className="ml-2 text-slate-500">
+                        · {b.reason} (by @{b.banned_by})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await voxaApi.adminUnbanFingerprint(b.fingerprint);
+                        setBannedFingerprints((prev) =>
+                          prev.filter((item) => item.fingerprint !== b.fingerprint)
+                        );
+                        showToast(`Unbanned Device #${b.fingerprint_short}`);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      Unban
+                    </button>
                   </div>
                 ))}
               </div>
@@ -1623,45 +1776,61 @@ export default function CtrlAdminPortalPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await voxaApi.reviewAdminVerificationRequest(
-                            req.user_id,
-                            "approve",
-                            "Approved by Platform Controller"
-                          );
-                          showToast(`Approved verified badge for @${req.username} ✓`);
-                          loadControllerData();
-                        } catch {
-                          showToast("Could not approve request");
-                        }
-                      }}
-                      className="rounded-full bg-sky-500 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-sky-600 transition"
-                    >
-                      Approve ✓
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await voxaApi.reviewAdminVerificationRequest(
-                            req.user_id,
-                            "reject",
-                            "Does not meet criteria yet"
-                          );
-                          showToast(`Declined request for @${req.username}`);
-                          loadControllerData();
-                        } catch {
-                          showToast("Could not decline request");
-                        }
-                      }}
-                      className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition"
-                    >
-                      Reject ✕
-                    </button>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="Optional note to creator..."
+                      value={verifNotes[req.user_id] || ""}
+                      onChange={(e) =>
+                        setVerifNotes((prev) => ({
+                          ...prev,
+                          [req.user_id]: e.target.value,
+                        }))
+                      }
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#FF5A36] focus:outline-none"
+                    />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await voxaApi.reviewAdminVerificationRequest(
+                              req.user_id,
+                              "approve",
+                              (verifNotes[req.user_id] || "").trim() ||
+                                "Approved by Platform Controller"
+                            );
+                            showToast(`Approved verified badge for @${req.username}`);
+                            loadControllerData();
+                          } catch {
+                            showToast("Could not approve request");
+                          }
+                        }}
+                        className="rounded-full bg-sky-500 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-sky-600 transition"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await voxaApi.reviewAdminVerificationRequest(
+                              req.user_id,
+                              "reject",
+                              (verifNotes[req.user_id] || "").trim() ||
+                                "Does not meet criteria yet"
+                            );
+                            showToast(`Declined request for @${req.username}`);
+                            loadControllerData();
+                          } catch {
+                            showToast("Could not decline request");
+                          }
+                        }}
+                        className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition"
+                      >
+                        Reject
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1764,7 +1933,7 @@ export default function CtrlAdminPortalPage() {
                     </div>
                   )}
 
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex flex-wrap gap-2 pt-1">
                     <input
                       type="text"
                       placeholder="Write official reply..."
@@ -1775,7 +1944,7 @@ export default function CtrlAdminPortalPage() {
                           [inq.tracking_code]: e.target.value,
                         }))
                       }
-                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-[#FF5A36] focus:outline-none"
+                      className="flex-1 min-w-[200px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-[#FF5A36] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1783,7 +1952,7 @@ export default function CtrlAdminPortalPage() {
                         const text = (replyDrafts[inq.tracking_code] || "").trim();
                         if (text.length < 2) return;
                         try {
-                          await voxaApi.replyAdminInquiry(
+                          const res = await voxaApi.replyAdminInquiry(
                             inq.tracking_code,
                             text,
                             "replied"
@@ -1792,7 +1961,11 @@ export default function CtrlAdminPortalPage() {
                             ...prev,
                             [inq.tracking_code]: "",
                           }));
-                          showToast(`Replied to ${inq.tracking_code} ✓`);
+                          showToast(
+                            res.email_sent
+                              ? `Replied & emailed user (${inq.tracking_code})`
+                              : `Replied & saved to ticket ${inq.tracking_code}`
+                          );
                           loadControllerData();
                         } catch {
                           showToast("Could not send reply");
@@ -1800,8 +1973,29 @@ export default function CtrlAdminPortalPage() {
                       }}
                       className="rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#e94d2b] transition"
                     >
-                      Send Reply ✓
+                      Send Reply
                     </button>
+                    {inq.status !== "resolved" && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await voxaApi.replyAdminInquiry(
+                              inq.tracking_code,
+                              inq.admin_reply || "Marked as resolved by support.",
+                              "resolved"
+                            );
+                            showToast(`Ticket ${inq.tracking_code} marked resolved`);
+                            loadControllerData();
+                          } catch {
+                            showToast("Could not resolve ticket");
+                          }
+                        }}
+                        className="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition"
+                      >
+                        Mark Resolved
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1826,49 +2020,127 @@ export default function CtrlAdminPortalPage() {
               {contentReports.map((rep) => (
                 <div
                   key={rep.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs"
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs space-y-3"
                 >
-                  <div className="space-y-1">
-                    <div className="font-black text-slate-900">
-                      Answer ID: <span className="font-mono">{rep.answer_id}</span>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {rep.author_username ? (
+                          <a
+                            href={`/@${rep.author_username}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-[#FF5A36] hover:underline"
+                          >
+                            @{rep.author_username}
+                          </a>
+                        ) : (
+                          <span className="font-mono font-bold text-slate-700">
+                            {rep.answer_id.slice(0, 12)}...
+                          </span>
+                        )}
+                        <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                          {rep.reason}
+                        </span>
+                        <span className="text-slate-500">
+                          · Reported by <strong>{rep.reporter}</strong>
+                        </span>
+                        {rep.answer_exists === false && (
+                          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                            Already deleted
+                          </span>
+                        )}
+                      </div>
+
+                      {rep.question_body && (
+                        <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 mt-2">
+                          <div className="font-bold text-slate-900">
+                            Q: {rep.question_body}
+                          </div>
+                          {rep.answer_body && (
+                            <div className="text-slate-700">
+                              A: {rep.answer_body}
+                            </div>
+                          )}
+                          {rep.audio_url && (
+                            <audio
+                              controls
+                              preload="none"
+                              src={voxaApi.resolveMediaUrl(rep.audio_url) || undefined}
+                              className="h-8 w-full max-w-xs"
+                            />
+                          )}
+                          {rep.photo_url && (
+                            <img
+                              src={voxaApi.resolveMediaUrl(rep.photo_url) || undefined}
+                              alt="Reported attachment"
+                              className="max-h-36 rounded-lg border border-slate-200 object-cover"
+                            />
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <div className="text-slate-600">
-                      Reason: <strong>{rep.reason}</strong> • Reported by{" "}
-                      <span className="text-[#FF5A36] font-bold">{rep.reporter}</span>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <a
+                        href={`/q/${rep.answer_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 font-extrabold text-slate-700 hover:border-[#FF5A36]"
+                      >
+                        <span>View</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                      {rep.answer_exists !== false && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await voxaApi.adminDeleteAnswer(rep.answer_id).catch(() => {});
+                            await voxaApi.dismissAdminReport(rep.id);
+                            showToast("Reported Q&A deleted & report cleared");
+                            loadControllerData();
+                          }}
+                          className="rounded-full bg-rose-600 px-3 py-1.5 font-extrabold text-white hover:bg-rose-700"
+                        >
+                          Delete Q&amp;A
+                        </button>
+                      )}
+                      {rep.author_id && !rep.author_is_suspended && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (
+                              !window.confirm(
+                                `Delete this Q&A and suspend @${rep.author_username}?`
+                              )
+                            ) {
+                              return;
+                            }
+                            await voxaApi.adminDeleteAnswer(rep.answer_id).catch(() => {});
+                            await voxaApi.adminUpdateUser(rep.author_id!, {
+                              is_suspended: true,
+                            });
+                            await voxaApi.dismissAdminReport(rep.id);
+                            showToast(`Deleted Q&A & suspended @${rep.author_username}`);
+                            loadControllerData();
+                          }}
+                          className="rounded-full bg-slate-900 px-3 py-1.5 font-extrabold text-white hover:bg-slate-800"
+                        >
+                          Delete &amp; Suspend
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await voxaApi.dismissAdminReport(rep.id);
+                          showToast("Report dismissed");
+                          loadControllerData();
+                        }}
+                        className="rounded-full bg-slate-200 px-3 py-1.5 font-extrabold text-slate-700 hover:bg-slate-300"
+                      >
+                        Dismiss
+                      </button>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={`/q/${rep.answer_id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-full border border-slate-200 bg-white px-3 py-1.5 font-extrabold text-slate-700 hover:border-[#FF5A36]"
-                    >
-                      View Q&amp;A ↗
-                    </a>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await voxaApi.adminDeleteAnswer(rep.answer_id).catch(() => {});
-                        await voxaApi.dismissAdminReport(rep.id);
-                        showToast("Reported Q&A deleted & report cleared ✓");
-                        loadControllerData();
-                      }}
-                      className="rounded-full bg-rose-600 px-3 py-1.5 font-extrabold text-white hover:bg-rose-700"
-                    >
-                      Delete Q&amp;A
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await voxaApi.dismissAdminReport(rep.id);
-                        showToast("Report dismissed");
-                        loadControllerData();
-                      }}
-                      className="rounded-full bg-slate-200 px-3 py-1.5 font-extrabold text-slate-700 hover:bg-slate-300"
-                    >
-                      Dismiss
-                    </button>
                   </div>
                 </div>
               ))}
@@ -1923,10 +2195,10 @@ export default function CtrlAdminPortalPage() {
                       key={a.answer_id}
                       className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
                     >
-                      <div className="min-w-0 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                           <a
-                            href={`/u/${a.author_username}`}
+                            href={`/@${a.author_username}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="font-bold text-[#FF5A36] hover:underline"
@@ -1937,6 +2209,9 @@ export default function CtrlAdminPortalPage() {
                             {a.answer_type}
                           </span>
                           <span>· {a.likes_count} reactions</span>
+                          {typeof a.comments_count === "number" && (
+                            <span>· {a.comments_count} comments</span>
+                          )}
                           {a.created_at && (
                             <span>
                               · {new Date(a.created_at).toLocaleDateString()}
@@ -1946,9 +2221,26 @@ export default function CtrlAdminPortalPage() {
                         <div className="text-xs font-bold text-slate-900">
                           Q: {a.question_body}
                         </div>
-                        <div className="text-xs text-slate-700">
-                          {a.answer_body || "(Voice / Photo reply)"}
-                        </div>
+                        {a.answer_body && (
+                          <div className="text-xs text-slate-700">
+                            {a.answer_body}
+                          </div>
+                        )}
+                        {a.audio_url && (
+                          <audio
+                            controls
+                            preload="none"
+                            src={voxaApi.resolveMediaUrl(a.audio_url) || undefined}
+                            className="h-8 w-full max-w-xs"
+                          />
+                        )}
+                        {a.photo_url && (
+                          <img
+                            src={voxaApi.resolveMediaUrl(a.photo_url) || undefined}
+                            alt="Answer attachment"
+                            className="max-h-32 rounded-lg border border-slate-200 object-cover"
+                          />
+                        )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <a
@@ -2175,6 +2467,68 @@ export default function CtrlAdminPortalPage() {
                 </div>
                 <div className="text-[10px] text-slate-400">Followers</div>
               </div>
+            </div>
+
+            {/* Account Metadata & Recent Activity */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs">
+              {loadingDetails ? (
+                <div className="text-slate-400 font-medium">
+                  Loading account details &amp; recent activity...
+                </div>
+              ) : inspectedDetails ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-slate-700 truncate">
+                      Email: <strong className="text-slate-900">{inspectedDetails.email}</strong>
+                    </span>
+                    <span className="rounded bg-white border border-slate-200 px-2 py-0.5 font-semibold text-slate-600">
+                      Shield: {inspectedDetails.vibe_filter_level}
+                    </span>
+                  </div>
+                  {inspectedDetails.recent_answers.length > 0 && (
+                    <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Recent Published Answers ({inspectedDetails.recent_answers.length})
+                      </div>
+                      {inspectedDetails.recent_answers.map((ans) => (
+                        <div
+                          key={ans.answer_id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold text-slate-800">
+                              {ans.question_body}
+                            </div>
+                            <div className="truncate text-[11px] text-slate-500">
+                              {ans.answer_body || (ans.audio_url ? "Voice reply" : "Photo reply")}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await voxaApi.adminDeleteAnswer(ans.answer_id);
+                              setInspectedDetails((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      recent_answers: prev.recent_answers.filter(
+                                        (x) => x.answer_id !== ans.answer_id
+                                      ),
+                                    }
+                                  : prev
+                              );
+                              showToast("Deleted answer");
+                            }}
+                            className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-600 hover:bg-rose-100"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : null}
             </div>
 
             {/* Direct Official Inbox Note */}

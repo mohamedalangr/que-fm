@@ -27,6 +27,7 @@ from app.schemas import (
 )
 from app.services import (
     admin_ops_store,
+    email_otp_service,
     firebase_answer_store,
     firebase_question_store,
     firebase_user_store,
@@ -41,6 +42,13 @@ class AdminAnnouncementPayload(BaseModel):
 class AdminBroadcastQuestionPayload(BaseModel):
     body: str = Field(..., min_length=4, max_length=300)
     prompt_tag: str = Field(default="general", max_length=50)
+    audience: str = Field(default="all", pattern="^(all|verified|boosted|active_streaks)$")
+    is_super_ask: bool = False
+
+
+class AdminBanFingerprintPayload(BaseModel):
+    fingerprint: str = Field(..., min_length=4, max_length=128)
+    reason: str = Field(default="Abusive anonymous device", max_length=200)
 
 
 class AdminResetPasswordPayload(BaseModel):
@@ -204,18 +212,22 @@ async def admin_get_moderation_queue(
                     body=question.body,
                     vibe_label=question.vibe_label,
                     vibe_reason=question.vibe_reason,
+                    sender_fingerprint=question.sender_fingerprint,
+                    sender_fingerprint_short=(
+                        question.sender_fingerprint[:10]
+                        if question.sender_fingerprint
+                        else None
+                    ),
                     status=question.status,
                     is_super_ask=question.is_super_ask,
                     created_at=question.created_at,
                 )
             )
-        answer_cards = []
-        for answer_id in firebase_answer_store.list_public_answer_ids(limit=20):
-            bundle = firebase_answer_store.get_answer_bundle(answer_id)
-            if bundle is not None:
-                answer_cards.append(
-                    build_firebase_qa_card_item(bundle, viewer_id=admin.id)
-                )
+        answer_ids = firebase_answer_store.list_public_answer_ids(limit=20)
+        answer_cards = [
+            build_firebase_qa_card_item(bundle, viewer_id=admin.id)
+            for bundle in firebase_answer_store.get_answer_bundles(answer_ids)
+        ]
         return {
             "blocked_questions": blocked_items,
             "recent_answers": answer_cards,
@@ -239,6 +251,10 @@ async def admin_get_moderation_queue(
             body=q.body,
             vibe_label=q.vibe_label,
             vibe_reason=q.vibe_reason,
+            sender_fingerprint=q.sender_fingerprint,
+            sender_fingerprint_short=(
+                q.sender_fingerprint[:10] if q.sender_fingerprint else None
+            ),
             status=q.status,
             is_super_ask=bool(getattr(q, "is_super_ask", False)),
             created_at=q.created_at,
@@ -269,12 +285,10 @@ async def admin_get_moderation_queue(
     }
 
 
-@router.patch(
-    "/questions/{question_id}/approve",
-    dependencies=[Depends(require_admin)],
-)
+@router.patch("/questions/{question_id}/approve")
 async def admin_approve_question(
     question_id: str,
+    admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
     if settings.FIREBASE_USER_STORE_ENABLED:
@@ -284,6 +298,9 @@ async def admin_approve_question(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Question not found.",
             )
+        admin_ops_store.record_audit_log(
+            admin.username, "approve_question", question_id, question.body[:70]
+        )
         return {"approved": True, "question_id": question_id}
 
     q = db.execute(select(Question).where(Question.id == question_id)).scalar_one_or_none()
@@ -293,15 +310,16 @@ async def admin_approve_question(
     q.vibe_label = "safe"
     q.vibe_reason = "Approved by Platform Controller"
     db.commit()
+    admin_ops_store.record_audit_log(
+        admin.username, "approve_question", question_id, q.body[:70]
+    )
     return {"approved": True, "question_id": q.id}
 
 
-@router.delete(
-    "/questions/{question_id}",
-    dependencies=[Depends(require_admin)],
-)
+@router.delete("/questions/{question_id}")
 async def admin_delete_question(
     question_id: str,
+    admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
     if settings.FIREBASE_USER_STORE_ENABLED:
@@ -314,22 +332,27 @@ async def admin_delete_question(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Question not found.",
             )
+        admin_ops_store.record_audit_log(
+            admin.username, "delete_question", question_id, question.body[:70]
+        )
         return {"deleted": True, "question_id": question_id}
 
     q = db.execute(select(Question).where(Question.id == question_id)).scalar_one_or_none()
     if not q:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Question not found.")
+    body_preview = q.body[:70]
     db.delete(q)
     db.commit()
+    admin_ops_store.record_audit_log(
+        admin.username, "delete_question", question_id, body_preview
+    )
     return {"deleted": True, "question_id": question_id}
 
 
-@router.delete(
-    "/answers/{answer_id}",
-    dependencies=[Depends(require_admin)],
-)
+@router.delete("/answers/{answer_id}")
 async def admin_delete_answer(
     answer_id: str,
+    admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
     if settings.FIREBASE_USER_STORE_ENABLED:
@@ -338,6 +361,9 @@ async def admin_delete_answer(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Answer not found.",
             )
+        admin_ops_store.record_audit_log(
+            admin.username, "delete_answer", answer_id, "Removed Q&A from feed"
+        )
         return {"deleted": True, "answer_id": answer_id}
 
     ans = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
@@ -345,7 +371,106 @@ async def admin_delete_answer(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found.")
     db.delete(ans)
     db.commit()
+    admin_ops_store.record_audit_log(
+        admin.username, "delete_answer", answer_id, "Removed Q&A from feed"
+    )
     return {"deleted": True, "answer_id": answer_id}
+
+
+@router.post("/moderation/purge-blocked")
+async def admin_purge_blocked_questions(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    deleted_count = 0
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        blocked = [
+            q for q in firebase_question_store.list_all_questions() if q.status == "blocked"
+        ]
+        for q in blocked:
+            if firebase_question_store.delete_question(q.id):
+                deleted_count += 1
+    else:
+        blocked_sql = (
+            db.execute(select(Question).where(Question.status == "blocked"))
+            .scalars()
+            .all()
+        )
+        for q in blocked_sql:
+            db.delete(q)
+            deleted_count += 1
+        db.commit()
+    admin_ops_store.record_audit_log(
+        admin.username, "purge_blocked_spam", f"{deleted_count} questions", "Bulk spam purge"
+    )
+    return {"deleted_count": deleted_count}
+
+
+@router.post("/moderation/approve-all-blocked")
+async def admin_approve_all_blocked_questions(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    approved_count = 0
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        blocked = [
+            q for q in firebase_question_store.list_all_questions() if q.status == "blocked"
+        ]
+        for q in blocked:
+            if firebase_question_store.approve_question(q.id):
+                approved_count += 1
+    else:
+        blocked_sql = (
+            db.execute(select(Question).where(Question.status == "blocked"))
+            .scalars()
+            .all()
+        )
+        for q in blocked_sql:
+            q.status = "pending"
+            q.vibe_label = "safe"
+            q.vibe_reason = "Approved by Platform Controller"
+            approved_count += 1
+        db.commit()
+    admin_ops_store.record_audit_log(
+        admin.username, "approve_all_blocked", f"{approved_count} questions", "Bulk approve"
+    )
+    return {"approved_count": approved_count}
+
+
+@router.get("/banned-fingerprints")
+async def admin_list_banned_fingerprints(
+    admin: User = Depends(require_admin),
+) -> list[dict]:
+    return admin_ops_store.list_banned_fingerprints()
+
+
+@router.post("/banned-fingerprints")
+async def admin_ban_fingerprint(
+    payload: AdminBanFingerprintPayload,
+    admin: User = Depends(require_admin),
+) -> dict:
+    entry = admin_ops_store.ban_fingerprint_globally(
+        payload.fingerprint, payload.reason, admin.username
+    )
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "ban_fingerprint",
+        entry["fingerprint_short"],
+        entry["reason"],
+    )
+    return entry
+
+
+@router.delete("/banned-fingerprints/{fingerprint}")
+async def admin_unban_fingerprint(
+    fingerprint: str,
+    admin: User = Depends(require_admin),
+) -> dict:
+    unbanned = admin_ops_store.unban_fingerprint_globally(fingerprint)
+    admin_ops_store.record_audit_log(
+        admin.username, "unban_fingerprint", fingerprint[:10], "Removed global device ban"
+    )
+    return {"unbanned": unbanned, "fingerprint": fingerprint}
 
 
 def _day_key(dt_val: Any) -> str:
@@ -513,10 +638,24 @@ async def broadcast_official_question(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Sends an official Voxa prompt directly into every active creator's inbox."""
+    """Sends an official Que.fm prompt directly into targeted active creators' inboxes."""
     delivered = 0
+
+    def _matches_audience(user_obj: Any) -> bool:
+        if payload.audience == "verified":
+            return bool(getattr(user_obj, "is_verified", False))
+        if payload.audience == "boosted":
+            return bool(getattr(user_obj, "is_boosted", False))
+        if payload.audience == "active_streaks":
+            return int(getattr(user_obj, "streak_days", 0) or 0) >= 3
+        return True
+
     if settings.FIREBASE_USER_STORE_ENABLED:
-        users = [u for u in firebase_user_store.list_users() if not u.is_admin and not u.is_suspended]
+        users = [
+            u
+            for u in firebase_user_store.list_users()
+            if not u.is_admin and not u.is_suspended and _matches_audience(u)
+        ]
         now_iso = datetime.now(timezone.utc).isoformat()
         for u in users:
             firebase_question_store.create_question(
@@ -526,7 +665,7 @@ async def broadcast_official_question(
                     "sender_id": admin.id,
                     "is_anonymous": False,
                     "question_mode": "shoutout",
-                    "is_super_ask": False,
+                    "is_super_ask": payload.is_super_ask,
                     "poll_option_a": None,
                     "poll_option_b": None,
                     "sender_fingerprint": "quefm_official_broadcast",
@@ -548,13 +687,16 @@ async def broadcast_official_question(
             .all()
         )
         for u in users_sql:
+            if not _matches_audience(u):
+                continue
             db.add(
                 Question(
                     recipient_id=u.id,
                     sender_id=None,
                     is_anonymous=True,
                     question_mode="shoutout",
-                    sender_hint="📢 Official Voxa Prompt",
+                    is_super_ask=payload.is_super_ask,
+                    sender_hint="Official Que.fm Prompt",
                     prompt_tag=payload.prompt_tag,
                     body=payload.body.strip(),
                     toxicity_score=0.0,
@@ -569,10 +711,10 @@ async def broadcast_official_question(
     admin_ops_store.record_audit_log(
         admin.username,
         "broadcast_question",
-        f"{delivered} users",
+        f"{delivered} users ({payload.audience})",
         payload.body.strip()[:80],
     )
-    return {"delivered_count": delivered, "message": f"Broadcasted official question to {delivered} active users!"}
+    return {"delivered_count": delivered, "message": f"Broadcasted official question to {delivered} users ({payload.audience})!"}
 
 
 @router.get("/audit-logs")
@@ -648,6 +790,53 @@ async def review_admin_verification_request(
         admin_username=admin.username,
         admin_note=payload.admin_note,
     )
+    note_suffix = f" ({payload.admin_note.strip()})" if payload.admin_note.strip() else ""
+    inbox_notice = (
+        f"Congratulations! Your @{target_username} profile has been awarded the Que.fm Verified Creator badge.{note_suffix}"
+        if approved
+        else f"Update on your Que.fm Verified Badge request: Not approved yet.{note_suffix}"
+    )
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        firebase_question_store.create_question(
+            {
+                "id": str(uuid.uuid4()),
+                "recipient_id": user_id,
+                "sender_id": admin.id,
+                "is_anonymous": False,
+                "question_mode": "personal",
+                "is_super_ask": approved,
+                "poll_option_a": None,
+                "poll_option_b": None,
+                "sender_fingerprint": "quefm_official_note",
+                "sender_hint": "Official Que.fm Verification Update",
+                "prompt_tag": "general",
+                "body": inbox_notice,
+                "toxicity_score": 0.0,
+                "vibe_label": "safe",
+                "vibe_reason": "Verification Review",
+                "status": "pending",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+    else:
+        db.add(
+            Question(
+                recipient_id=user_id,
+                sender_id=admin.id,
+                is_anonymous=False,
+                question_mode="personal",
+                is_super_ask=approved,
+                sender_hint="Official Que.fm Verification Update",
+                prompt_tag="general",
+                body=inbox_notice,
+                toxicity_score=0.0,
+                vibe_label="safe",
+                vibe_reason="Verification Review",
+                status="pending",
+            )
+        )
+        db.commit()
+
     admin_ops_store.record_audit_log(
         admin.username,
         "approve_verification" if approved else "reject_verification",
@@ -690,7 +879,7 @@ async def track_public_support_inquiry(tracking_code: str) -> dict:
     if not inquiry:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Inquiry not found. Double-check your tracking code (e.g. VOXA-1234).",
+            detail="Inquiry not found. Double-check your tracking code (e.g. QUE-1234).",
         )
     return inquiry
 
@@ -717,13 +906,19 @@ async def reply_admin_inquiry(
     )
     if not updated:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Inquiry not found.")
+    email_sent = email_otp_service.send_support_reply_email(
+        to_email=str(updated.get("email") or ""),
+        recipient_name=str(updated.get("name") or ""),
+        tracking_code=str(updated["tracking_code"]),
+        reply_text=payload.reply,
+    )
     admin_ops_store.record_audit_log(
         admin.username,
         "reply_inquiry",
         updated["tracking_code"],
         payload.reply.strip()[:80],
     )
-    return {"replied": True, "inquiry": updated}
+    return {"replied": True, "email_sent": email_sent, "inquiry": updated}
 
 
 class ContentReportPayload(BaseModel):
@@ -744,11 +939,76 @@ async def report_answer_content(
     return {"reported": True, "report": report}
 
 
+def _hydrate_content_reports(db: Session) -> list[dict]:
+    raw_reports = admin_ops_store.list_content_reports()
+    if not raw_reports:
+        return []
+    hydrated: list[dict] = []
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        answer_ids = [str(r.get("answer_id") or "") for r in raw_reports if r.get("answer_id")]
+        bundles_by_id = {
+            str(b["answer"]["id"]): b
+            for b in firebase_answer_store.get_answer_bundles(answer_ids)
+        }
+        for r in raw_reports:
+            aid = str(r.get("answer_id") or "")
+            bundle = bundles_by_id.get(aid)
+            if bundle:
+                ans = bundle["answer"]
+                q = bundle["question"]
+                author = bundle["author"]
+                hydrated.append(
+                    {
+                        **r,
+                        "answer_exists": True,
+                        "author_id": author.id,
+                        "author_username": author.username,
+                        "author_is_suspended": bool(author.is_suspended),
+                        "question_body": q.body,
+                        "answer_body": str(ans.get("text_body") or ""),
+                        "audio_url": ans.get("audio_url"),
+                        "photo_url": ans.get("photo_url"),
+                    }
+                )
+            else:
+                hydrated.append({**r, "answer_exists": False})
+        return hydrated
+
+    for r in raw_reports:
+        aid = str(r.get("answer_id") or "")
+        ans = (
+            db.execute(
+                select(Answer)
+                .options(joinedload(Answer.question), joinedload(Answer.author))
+                .where(Answer.id == aid)
+            )
+            .scalar_one_or_none()
+        )
+        if ans:
+            hydrated.append(
+                {
+                    **r,
+                    "answer_exists": True,
+                    "author_id": ans.author.id if ans.author else "",
+                    "author_username": ans.author.username if ans.author else "",
+                    "author_is_suspended": bool(ans.author.is_suspended) if ans.author else False,
+                    "question_body": ans.question.body if ans.question else "",
+                    "answer_body": ans.text_body or "",
+                    "audio_url": ans.audio_url,
+                    "photo_url": ans.photo_url,
+                }
+            )
+        else:
+            hydrated.append({**r, "answer_exists": False})
+    return hydrated
+
+
 @router.get("/reports")
 async def get_admin_reports(
     admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
 ) -> list[dict]:
-    return admin_ops_store.list_content_reports()
+    return _hydrate_content_reports(db)
 
 
 @router.delete("/reports/{report_id}")
@@ -867,10 +1127,11 @@ async def admin_clear_backend_cache(
     admin: User = Depends(require_admin),
 ) -> dict:
     firebase_user_store._invalidate_users_cache()
+    firebase_answer_store.invalidate_answer_cache()
     admin_ops_store.record_audit_log(
-        admin.username, "clear_cache", "backend", "Cleared Firebase user & username caches"
+        admin.username, "clear_cache", "backend", "Cleared Firebase user & answer bundle caches"
     )
-    return {"cleared": True, "message": "Backend user caches cleared."}
+    return {"cleared": True, "message": "Backend user & answer caches cleared."}
 
 
 @router.get("/answers")
@@ -878,15 +1139,15 @@ async def admin_list_recent_answers(
     q: str = Query(default="", max_length=120),
     limit: int = Query(default=40, ge=1, le=100),
     admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
 ) -> list[dict]:
     items: list[dict] = []
     search = q.strip().lower()
     if settings.FIREBASE_USER_STORE_ENABLED:
-        answer_ids = firebase_answer_store.list_public_answer_ids(limit=limit)
-        for aid in answer_ids:
-            bundle = firebase_answer_store.get_answer_bundle(aid)
-            if not bundle:
-                continue
+        answer_ids = firebase_answer_store.list_public_answer_ids(
+            limit=100 if search else limit
+        )
+        for bundle in firebase_answer_store.get_answer_bundles(answer_ids):
             ans = bundle["answer"]
             question = bundle["question"]
             author = bundle["author"]
@@ -900,16 +1161,69 @@ async def admin_list_recent_answers(
                 continue
             items.append(
                 {
-                    "answer_id": str(ans.get("id") or aid),
+                    "answer_id": str(ans.get("id") or ""),
+                    "author_id": author.id,
                     "author_username": author.username,
                     "author_display_name": author.display_name,
                     "question_body": qbody,
                     "answer_body": body,
                     "answer_type": str(ans.get("answer_type") or "text"),
+                    "audio_url": ans.get("audio_url"),
+                    "photo_url": ans.get("photo_url"),
+                    "is_secret": bool(ans.get("is_secret", False)),
+                    "comments_count": len(bundle.get("comments") or {}),
                     "likes_count": int(ans.get("likes_count", 0)),
                     "created_at": str(ans.get("created_at") or ""),
                 }
             )
+            if len(items) >= limit:
+                break
+        return items
+
+    rows = (
+        db.execute(
+            select(Answer)
+            .options(
+                joinedload(Answer.question),
+                joinedload(Answer.author),
+                joinedload(Answer.comments),
+            )
+            .order_by(Answer.created_at.desc())
+            .limit(100 if search else limit)
+        )
+        .unique()
+        .scalars()
+        .all()
+    )
+    for ans in rows:
+        body = ans.text_body or ""
+        qbody = ans.question.body if ans.question else ""
+        uname = ans.author.username if ans.author else ""
+        if search and not (
+            search in body.lower()
+            or search in qbody.lower()
+            or search in uname.lower()
+        ):
+            continue
+        items.append(
+            {
+                "answer_id": ans.id,
+                "author_id": ans.author.id if ans.author else "",
+                "author_username": uname,
+                "author_display_name": ans.author.display_name if ans.author else "",
+                "question_body": qbody,
+                "answer_body": body,
+                "answer_type": ans.answer_type,
+                "audio_url": ans.audio_url,
+                "photo_url": ans.photo_url,
+                "is_secret": bool(getattr(ans, "is_secret", False)),
+                "comments_count": len(ans.comments or []),
+                "likes_count": int(ans.likes_count or 0),
+                "created_at": ans.created_at.isoformat(),
+            }
+        )
+        if len(items) >= limit:
+            break
     return items
 
 
@@ -944,16 +1258,12 @@ async def update_admin_feature_flags(
     return updated
 
 
-@router.delete("/users/{user_id}")
-async def admin_delete_user(
+@router.get("/users/{user_id}/details")
+async def admin_get_user_details(
     user_id: str,
     admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
 ) -> dict:
-    if str(user_id) == str(admin.id):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="You cannot delete your own administrator account.",
-        )
     if settings.FIREBASE_USER_STORE_ENABLED:
         target = firebase_user_store.get_user_by_id(user_id)
         if target is None:
@@ -961,18 +1271,132 @@ async def admin_delete_user(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User not found.",
             )
-        firebase_user_store.delete_user_by_username(target.username)
+        answer_ids = firebase_answer_store.list_user_answer_ids(target.id)[:5]
+        bundles = firebase_answer_store.get_answer_bundles(answer_ids)
+        recent_answers = [
+            {
+                "answer_id": str(b["answer"].get("id") or ""),
+                "question_body": b["question"].body,
+                "answer_body": str(b["answer"].get("text_body") or ""),
+                "audio_url": b["answer"].get("audio_url"),
+                "photo_url": b["answer"].get("photo_url"),
+                "likes_count": int(b["answer"].get("likes_count", 0)),
+                "created_at": str(b["answer"].get("created_at") or ""),
+            }
+            for b in bundles
+        ]
+        questions = firebase_question_store.list_user_questions(target.id)[:5]
+        recent_questions = [
+            {
+                "id": q.id,
+                "body": q.body,
+                "status": q.status,
+                "vibe_label": q.vibe_label,
+                "created_at": q.created_at.isoformat(),
+            }
+            for q in questions
+        ]
+        return {
+            "email": target.email,
+            "vibe_filter_level": target.vibe_filter_level,
+            "last_streak_date": target.last_streak_date,
+            "recent_answers": recent_answers,
+            "recent_questions": recent_questions,
+        }
+
+    target_sql = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+    if not target_sql:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    sql_answers = (
+        db.execute(
+            select(Answer)
+            .options(joinedload(Answer.question))
+            .where(Answer.author_id == target_sql.id)
+            .order_by(Answer.created_at.desc())
+            .limit(5)
+        )
+        .scalars()
+        .all()
+    )
+    sql_questions = (
+        db.execute(
+            select(Question)
+            .where(Question.recipient_id == target_sql.id)
+            .order_by(Question.created_at.desc())
+            .limit(5)
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "email": target_sql.email,
+        "vibe_filter_level": target_sql.vibe_filter_level,
+        "last_streak_date": getattr(target_sql, "last_streak_date", None),
+        "recent_answers": [
+            {
+                "answer_id": a.id,
+                "question_body": a.question.body if a.question else "",
+                "answer_body": a.text_body or "",
+                "audio_url": a.audio_url,
+                "photo_url": a.photo_url,
+                "likes_count": int(a.likes_count or 0),
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in sql_answers
+        ],
+        "recent_questions": [
+            {
+                "id": q.id,
+                "body": q.body,
+                "status": q.status,
+                "vibe_label": q.vibe_label,
+                "created_at": q.created_at.isoformat(),
+            }
+            for q in sql_questions
+        ],
+    }
+
+
+@router.delete("/users/{user_id}")
+async def admin_delete_user(
+    user_id: str,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    if str(user_id) == str(admin.id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot delete your own administrator account.",
+        )
+    if settings.FIREBASE_USER_STORE_ENABLED:
+        deleted_username = firebase_user_store.delete_user_cascade(user_id)
+        if deleted_username is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found.",
+            )
+        firebase_answer_store.invalidate_answer_cache(None, user_id)
         admin_ops_store.record_audit_log(
             admin.username,
             "delete_user",
-            f"@{target.username}",
-            "Permanently deleted user account",
+            f"@{deleted_username}",
+            "Permanently deleted user account and all posts",
         )
-        return {"deleted": True, "username": target.username}
-    raise HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail="Permanent user deletion requires Firebase user store.",
+        return {"deleted": True, "username": deleted_username}
+
+    target_sql = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
+    if not target_sql:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    deleted_username = target_sql.username
+    db.delete(target_sql)
+    db.commit()
+    admin_ops_store.record_audit_log(
+        admin.username,
+        "delete_user",
+        f"@{deleted_username}",
+        "Permanently deleted user account and all posts",
     )
+    return {"deleted": True, "username": deleted_username}
 
 
 class AdminBlockedWordsPayload(BaseModel):
@@ -1086,6 +1510,10 @@ async def admin_bootstrap_dashboard(
                 body=q.body,
                 vibe_label=q.vibe_label,
                 vibe_reason=q.vibe_reason,
+                sender_fingerprint=q.sender_fingerprint,
+                sender_fingerprint_short=(
+                    q.sender_fingerprint[:10] if q.sender_fingerprint else None
+                ),
                 status=q.status,
                 is_super_ask=q.is_super_ask,
                 created_at=q.created_at,
@@ -1120,9 +1548,10 @@ async def admin_bootstrap_dashboard(
             "audit_logs": admin_ops_store.list_audit_logs(limit=50),
             "verification_requests": admin_ops_store.list_verification_requests(status_filter="all"),
             "inquiries": admin_ops_store.list_support_inquiries("all"),
-            "content_reports": admin_ops_store.list_content_reports(),
+            "content_reports": _hydrate_content_reports(db),
             "weekly_challenge": admin_ops_store.get_weekly_challenge(),
             "blocked_words": admin_ops_store.get_global_blocked_words(),
+            "banned_fingerprints": admin_ops_store.list_banned_fingerprints(),
         }
 
     return {
@@ -1138,9 +1567,10 @@ async def admin_bootstrap_dashboard(
         "audit_logs": admin_ops_store.list_audit_logs(limit=50),
         "verification_requests": admin_ops_store.list_verification_requests(status_filter="all"),
         "inquiries": admin_ops_store.list_support_inquiries("all"),
-        "content_reports": admin_ops_store.list_content_reports(),
+        "content_reports": _hydrate_content_reports(db),
         "weekly_challenge": admin_ops_store.get_weekly_challenge(),
         "blocked_words": admin_ops_store.get_global_blocked_words(),
+        "banned_fingerprints": admin_ops_store.list_banned_fingerprints(),
     }
 
 

@@ -360,6 +360,8 @@ export interface AdminModerationQuestionItem {
   body: string;
   vibe_label: string;
   vibe_reason?: string | null;
+  sender_fingerprint?: string | null;
+  sender_fingerprint_short?: string | null;
   status: string;
   is_super_ask: boolean;
   created_at: string;
@@ -632,10 +634,15 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify({ active, message }),
       });
     },
-    adminBroadcastQuestion(body: string, prompt_tag = 'general'): Promise<{ delivered_count: number; message: string }> {
+    adminBroadcastQuestion(
+      body: string,
+      prompt_tag = 'general',
+      audience: 'all' | 'verified' | 'boosted' | 'active_streaks' = 'all',
+      is_super_ask = false
+    ): Promise<{ delivered_count: number; message: string }> {
       return request('/admin/broadcast-question', {
         method: 'POST',
-        body: JSON.stringify({ body, prompt_tag }),
+        body: JSON.stringify({ body, prompt_tag, audience, is_super_ask }),
       });
     },
     adminGetAuditLogs(): Promise<Array<{ id: string; admin_username: string; action: string; target: string; details: string; created_at: string }>> {
@@ -920,7 +927,7 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       trackingCode: string,
       reply: string,
       status: 'replied' | 'resolved' = 'replied'
-    ): Promise<{ replied: boolean }> {
+    ): Promise<{ replied: boolean; email_sent?: boolean }> {
       return request(`/admin/inquiries/${encodeURIComponent(trackingCode)}/reply`, {
         method: 'POST',
         body: JSON.stringify({ reply, status }),
@@ -940,6 +947,14 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         reason: string;
         status: string;
         created_at: string;
+        answer_exists?: boolean;
+        author_id?: string;
+        author_username?: string;
+        author_is_suspended?: boolean;
+        question_body?: string;
+        answer_body?: string;
+        audio_url?: string | null;
+        photo_url?: string | null;
       }>
     > {
       return request('/admin/reports');
@@ -969,17 +984,82 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
     listAdminAnswers(q?: string): Promise<
       Array<{
         answer_id: string;
+        author_id?: string;
         author_username: string;
         author_display_name: string;
         question_body: string;
         answer_body: string;
         answer_type: string;
+        audio_url?: string | null;
+        photo_url?: string | null;
+        is_secret?: boolean;
+        comments_count?: number;
         likes_count: number;
         created_at: string;
       }>
     > {
       const qs = q && q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
       return request(`/admin/answers${qs}`);
+    },
+    adminGetUserDetails(userId: string): Promise<{
+      email: string;
+      vibe_filter_level: string;
+      last_streak_date?: string | null;
+      recent_answers: Array<{
+        answer_id: string;
+        question_body: string;
+        answer_body: string;
+        audio_url?: string | null;
+        photo_url?: string | null;
+        likes_count: number;
+        created_at: string;
+      }>;
+      recent_questions: Array<{
+        id: string;
+        body: string;
+        status: string;
+        vibe_label: string;
+        created_at: string;
+      }>;
+    }> {
+      return request(`/admin/users/${encodeURIComponent(userId)}/details`);
+    },
+    adminPurgeBlockedQuestions(): Promise<{ deleted_count: number }> {
+      return request('/admin/moderation/purge-blocked', { method: 'POST' });
+    },
+    adminApproveAllBlockedQuestions(): Promise<{ approved_count: number }> {
+      return request('/admin/moderation/approve-all-blocked', { method: 'POST' });
+    },
+    adminListBannedFingerprints(): Promise<
+      Array<{
+        fingerprint: string;
+        fingerprint_short: string;
+        reason: string;
+        banned_by: string;
+        created_at: string;
+      }>
+    > {
+      return request('/admin/banned-fingerprints');
+    },
+    adminBanFingerprint(
+      fingerprint: string,
+      reason = 'Abusive anonymous device'
+    ): Promise<{
+      fingerprint: string;
+      fingerprint_short: string;
+      reason: string;
+      banned_by: string;
+      created_at: string;
+    }> {
+      return request('/admin/banned-fingerprints', {
+        method: 'POST',
+        body: JSON.stringify({ fingerprint, reason }),
+      });
+    },
+    adminUnbanFingerprint(fingerprint: string): Promise<{ unbanned: boolean; fingerprint: string }> {
+      return request(`/admin/banned-fingerprints/${encodeURIComponent(fingerprint)}`, {
+        method: 'DELETE',
+      });
     },
     getAdminFeatureFlags(): Promise<{
       allow_signups: boolean;
@@ -1109,6 +1189,14 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         reason: string;
         status: string;
         created_at: string;
+        answer_exists?: boolean;
+        author_id?: string;
+        author_username?: string;
+        author_is_suspended?: boolean;
+        question_body?: string;
+        answer_body?: string;
+        audio_url?: string | null;
+        photo_url?: string | null;
       }>;
       weekly_challenge: {
         active: boolean;
@@ -1121,6 +1209,13 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         updated_by: string;
         updated_at: string;
       };
+      banned_fingerprints?: Array<{
+        fingerprint: string;
+        fingerprint_short: string;
+        reason: string;
+        banned_by: string;
+        created_at: string;
+      }>;
     }> {
       return request('/admin/bootstrap');
     },
