@@ -44,6 +44,7 @@ _PROFILE_DEFAULTS: dict[str, Any] = {
     "is_boosted": False,
     "profile_views": 42,
     "last_daily_claim": None,
+    "last_active_at": None,
     "muted_words": None,
     "is_admin": False,
     "is_suspended": False,
@@ -68,6 +69,7 @@ _EDITABLE_PROFILE_FIELDS = {
     "accent_color",
     "ama_topic",
     "muted_words",
+    "last_active_at",
     "notification_prefs",
 }
 
@@ -100,6 +102,7 @@ class FirebaseUser:
     is_boosted: bool = False
     profile_views: int = 42
     last_daily_claim: Optional[str] = None
+    last_active_at: Optional[str] = None
     muted_words: Optional[str] = None
     is_admin: bool = False
     is_suspended: bool = False
@@ -161,6 +164,7 @@ def _decode_user(user_id: str, record: Any) -> Optional[FirebaseUser]:
             is_boosted=bool(record.get("is_boosted", False)),
             profile_views=int(record.get("profile_views", 42)),
             last_daily_claim=record.get("last_daily_claim"),
+            last_active_at=record.get("last_active_at"),
             muted_words=record.get("muted_words"),
             is_admin=bool(record.get("is_admin", False)),
             is_suspended=bool(record.get("is_suspended", False)),

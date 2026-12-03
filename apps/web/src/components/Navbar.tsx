@@ -333,6 +333,46 @@ export function Navbar() {
     };
   }, [currentUser?.id, isStandalonePublicPage]);
 
+  // Presence lifecycle: online on open/focus, offline on tab close
+  useEffect(() => {
+    if (isStandalonePublicPage || !currentUser?.id) return;
+    const setOnline = () => {
+      if (!getStoredToken()) return;
+      voxaApi.updateProfile({ is_online: true }).catch(() => {});
+    };
+    const setOfflineKeepalive = () => {
+      const token = getStoredToken();
+      if (!token) return;
+      try {
+        fetch(`${voxaApi.backendOrigin}/api/v1/users/me`, {
+          method: "PATCH",
+          keepalive: true,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ is_online: false }),
+        }).catch(() => {});
+      } catch {
+        // ignore
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") setOnline();
+    };
+    setOnline();
+    const heartbeat = window.setInterval(() => {
+      if (document.visibilityState === "visible") setOnline();
+    }, 180000);
+    window.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", setOfflineKeepalive);
+    return () => {
+      window.clearInterval(heartbeat);
+      window.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", setOfflineKeepalive);
+    };
+  }, [currentUser?.id, isStandalonePublicPage]);
+
   useEffect(() => {
     if (notifOpen && getStoredToken()) {
       refreshNotifications();
@@ -712,7 +752,8 @@ export function Navbar() {
             {currentUser ? (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  await voxaApi.updateProfile({ is_online: false }).catch(() => {});
                   clearStoredAuth();
                   router.push("/");
                 }}

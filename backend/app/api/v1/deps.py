@@ -188,6 +188,17 @@ def build_user_public_profile(
     if is_boosted:
         badges.append("⚡ Wall VIP Boost")
 
+    effective_online = bool(user.is_online)
+    if effective_online and getattr(user, "last_active_at", None):
+        try:
+            last_dt = datetime.fromisoformat(
+                str(user.last_active_at).replace("Z", "+00:00")
+            )
+            if (datetime.now(timezone.utc) - last_dt).total_seconds() > 300:
+                effective_online = False
+        except ValueError:
+            pass
+
     return UserPublicProfile(
         id=user.id,
         username=user.username,
@@ -254,6 +265,17 @@ def build_firebase_user_public_profile(
     if is_boosted:
         badges.append("⚡ Wall VIP Boost")
 
+    effective_online = bool(user.is_online)
+    if effective_online and getattr(user, "last_active_at", None):
+        try:
+            last_dt = datetime.fromisoformat(
+                str(user.last_active_at).replace("Z", "+00:00")
+            )
+            if (datetime.now(timezone.utc) - last_dt).total_seconds() > 300:
+                effective_online = False
+        except ValueError:
+            pass
+
     return UserPublicProfile(
         id=user.id,
         username=user.username,
@@ -265,7 +287,7 @@ def build_firebase_user_public_profile(
         location=user.location,
         website_url=user.website_url or f"que.fm/@{user.username}",
         hashtags=user.hashtags,
-        is_online=user.is_online,
+        is_online=effective_online,
         allow_anonymous=user.allow_anonymous,
         vibe_filter_level=user.vibe_filter_level,
         active_prompt_deck=user.active_prompt_deck,

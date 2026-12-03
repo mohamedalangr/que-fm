@@ -832,6 +832,8 @@ async def update_my_profile(
 ) -> UserPublicProfile:
     update_data = payload.model_dump(exclude_unset=True)
     if isinstance(current_user, FirebaseUser):
+        if update_data.get("is_online") is True:
+            update_data["last_active_at"] = datetime.now(timezone.utc).isoformat()
         try:
             user = update_firebase_user(current_user.id, update_data)
         except FirebaseAdminConfigurationError as exc:
