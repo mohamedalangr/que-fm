@@ -12,7 +12,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
-import { signInWithSocialProvider } from "@/lib/firebase";
+import {
+  consumeSocialRedirectResult,
+  signInWithSocialProvider,
+} from "@/lib/firebase";
 import { useVoxaLang } from "@/lib/i18n";
 
 export default function StandaloneSignupPage() {
@@ -25,6 +28,24 @@ export default function StandaloneSignupPage() {
   const [refCode, setRefCode] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    consumeSocialRedirectResult().then(async (idToken) => {
+      if (!idToken) return;
+      setLoading(true);
+      try {
+        const res = await voxaApi.socialLogin(idToken);
+        setStoredAuth(res.access_token, res.user);
+        router.push("/inbox");
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error ? err.message : "Could not complete social sign-up"
+        );
+      } finally {
+        setLoading(false);
+      }
+    });
+  }, [router]);
   const [availability, setAvailability] = useState<{
     username: string;
     available: boolean;

@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, KeyRound, LogIn, MessageCircleQuestion } from "lucide-react";
 import { getStoredToken, setStoredAuth, voxaApi } from "@/lib/api";
-import { signInWithSocialProvider } from "@/lib/firebase";
+import {
+  consumeSocialRedirectResult,
+  signInWithSocialProvider,
+} from "@/lib/firebase";
 import { useVoxaLang } from "@/lib/i18n";
 
 export default function StandaloneLoginPage() {
@@ -16,6 +19,24 @@ export default function StandaloneLoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    consumeSocialRedirectResult().then(async (idToken) => {
+      if (!idToken) return;
+      setLoading(true);
+      try {
+        const res = await voxaApi.socialLogin(idToken);
+        setStoredAuth(res.access_token, res.user);
+        router.push("/wall");
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error ? err.message : "Could not complete social sign-in"
+        );
+      } finally {
+        setLoading(false);
+      }
+    });
+  }, [router]);
 
   // Forgot Password (6-digit email OTP) state
   const [forgotMode, setForgotMode] = useState(false);
