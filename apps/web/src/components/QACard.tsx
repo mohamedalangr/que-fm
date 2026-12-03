@@ -81,6 +81,20 @@ export function QACard({
   const [showThread, setShowThread] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [replyAnon, setReplyAnon] = useState(true);
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(AUTH_USER_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { username?: string };
+        if (parsed.username && parsed.username === item.author.username) {
+          setReplyAnon(false);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [item.author.username]);
   const [sendingComment, setSendingComment] = useState(false);
   const [pendingCommentNotice, setPendingCommentNotice] = useState(false);
 
