@@ -77,6 +77,15 @@ export function WallView() {
   const composerFileRef = useRef<HTMLInputElement | null>(null);
   const wallSearchInputRef = useRef<HTMLInputElement | null>(null);
   const [publishingComposer, setPublishingComposer] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowBackToTop(window.scrollY > 520);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1021,6 +1030,18 @@ export function WallView() {
         card={storyCardItem}
         onClose={() => setStoryCardItem(null)}
       />
+
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Back to top"
+          className="fixed bottom-20 end-4 sm:bottom-6 sm:end-6 z-30 inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:bg-[#FF5A36] transition"
+        >
+          <ArrowUp className="h-3.5 w-3.5" />
+          <span>{lang === "ar" ? "الأعلى" : "Top"}</span>
+        </button>
+      )}
     </div>
   );
 }

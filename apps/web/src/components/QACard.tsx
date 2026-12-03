@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnswerCommentItem, QACardItem } from "@voxa/shared";
 import {
   Bookmark,
+  Check,
   CheckCircle2,
   Copy,
   Crown,
@@ -12,6 +13,7 @@ import {
   EyeOff,
   Flag,
   Heart,
+  Link2,
   Megaphone,
   MessageCircle,
   MoreHorizontal,
@@ -91,6 +93,7 @@ export function QACard({
   const [showReactors, setShowReactors] = useState(false);
   const [reactorsLoading, setReactorsLoading] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const [copiedCardLink, setCopiedCardLink] = useState(false);
   const [quoteText, setQuoteText] = useState("");
   const [quoting, setQuoting] = useState(false);
   const [quoteDone, setQuoteDone] = useState(false);
@@ -648,6 +651,25 @@ export function QACard({
             <span className="hidden sm:inline">
               {lang === "ar" ? "اقتباس" : "Quote"}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window === "undefined") return;
+              const url = `${window.location.origin}/q/${item.answer_id}`;
+              navigator.clipboard?.writeText(url).catch(() => {});
+              setCopiedCardLink(true);
+              setTimeout(() => setCopiedCardLink(false), 2000);
+            }}
+            title={lang === "ar" ? "نسخ رابط الإجابة" : "Copy Q&A link"}
+            className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-[#FF5A36] transition"
+          >
+            {copiedCardLink ? (
+              <Check className="h-4 w-4 text-emerald-600" />
+            ) : (
+              <Link2 className="h-4 w-4" />
+            )}
           </button>
 
           {onOpenStoryModal && (

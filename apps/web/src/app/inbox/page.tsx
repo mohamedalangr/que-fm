@@ -644,18 +644,45 @@ export default function CreatorInboxPage() {
                 <span>{lang === "ar" ? "مسح البحث" : "Clear Search"}</span>
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={handleReceiveRandomQuestion}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-semibold text-white shadow-xs"
-              >
-                <Dices className="h-4 w-4" />
-                <span>
-                  {lang === "ar"
-                    ? "أرسل لي سؤالاً عشوائياً"
-                    : "Give me a Random Question"}
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {currentUser && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url =
+                        typeof window !== "undefined"
+                          ? `${window.location.origin}/@${currentUser.username}`
+                          : `https://que-fm.vercel.app/@${currentUser.username}`;
+                      navigator.clipboard?.writeText(url).catch(() => {});
+                      showToast(
+                        lang === "ar"
+                          ? `تم نسخ رابطك: que.fm/@${currentUser.username}`
+                          : `Copied link: que.fm/@${currentUser.username}`
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+                  >
+                    <Share2 className="h-3.5 w-3.5 text-[#FF5A36]" />
+                    <span>
+                      {lang === "ar"
+                        ? "نسخ رابطي لاستقبال الأسئلة"
+                        : `Copy que.fm/@${currentUser.username}`}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleReceiveRandomQuestion}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#e94d2b] transition"
+                >
+                  <Dices className="h-4 w-4" />
+                  <span>
+                    {lang === "ar"
+                      ? "أرسل لي سؤالاً عشوائياً"
+                      : "Give me a Random Question"}
+                  </span>
+                </button>
+              </div>
             )}
           </div>
         ) : (

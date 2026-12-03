@@ -386,10 +386,15 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const res = await fetch(`${baseUrl}${path}`, {
-      ...init,
-      headers,
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}${path}`, {
+        ...init,
+        headers,
+      });
+    } catch {
+      throw new Error('Network connection lost. Please check your internet and try again.');
+    }
 
     if (!res.ok) {
       let detail = `HTTP ${res.status}`;
