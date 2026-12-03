@@ -31,6 +31,7 @@ import {
   Palette,
   PauseCircle,
   PlayCircle,
+  RefreshCw,
   Search,
   Send,
   Share2,
@@ -395,6 +396,16 @@ export default function CreatorInboxPage() {
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <span>{lang === "ar" ? "مباشر" : "Live"}</span>
           </span>
+          <button
+            type="button"
+            onClick={() => loadInbox(statusTab, modePill)}
+            disabled={loading}
+            title={lang === "ar" ? "تحديث صندوق الوارد" : "Refresh Inbox"}
+            aria-label="Refresh Inbox"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-50 transition"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          </button>
           <button
             type="button"
             onClick={() => setShowStickerModal(true)}

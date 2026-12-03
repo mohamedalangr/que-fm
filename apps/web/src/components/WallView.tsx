@@ -13,6 +13,7 @@ import {
   Loader2,
   MessageSquarePlus,
   Mic,
+  RefreshCw,
   Search,
   Send,
   Sparkles,
@@ -723,6 +724,16 @@ export function WallView() {
                 </button>
               )}
             </div>
+            <button
+              type="button"
+              onClick={() => loadWallData(activeTab, wallSearchQuery)}
+              disabled={loading}
+              title={lang === "ar" ? "تحديث الحائط" : "Refresh Wall"}
+              aria-label="Refresh Wall"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-50 transition"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
           </div>
 
           {/* Live "Show X new posts" Pill */}
