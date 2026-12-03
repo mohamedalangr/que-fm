@@ -6,7 +6,7 @@ from typing import Optional
 
 from firebase_admin.exceptions import FirebaseError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
