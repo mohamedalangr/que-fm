@@ -850,7 +850,15 @@ export function QACard({
                 type="text"
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Reply anonymously to this answer..."
+                placeholder={
+                  replyAnon
+                    ? lang === "ar"
+                      ? "أضف رداً مجهولاً..."
+                      : "Reply anonymously to this answer..."
+                    : lang === "ar"
+                    ? "أضف رداً باسمك..."
+                    : "Reply with your username..."
+                }
                 className="flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
               />
               <button
