@@ -21,6 +21,7 @@ import {
   Dices,
   Eye,
   EyeOff,
+  Flag,
   Flame,
   Gift,
   Image as ImageIcon,
@@ -743,6 +744,29 @@ export default function CreatorInboxPage() {
                           className="rounded-lg p-1 text-slate-300 hover:bg-slate-100 hover:text-slate-600 transition"
                         >
                           <Archive className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await voxaApi.reportAnswer(
+                                q.id,
+                                `Abusive incoming question: ${q.body.slice(0, 80)}`,
+                                currentUser ? `@${currentUser.username}` : "user"
+                              );
+                              showToast(
+                                lang === "ar"
+                                  ? "تم إرسال البلاغ للإدارة"
+                                  : "Reported to Admin moderation"
+                              );
+                            } catch {
+                              showToast("Could not submit report");
+                            }
+                          }}
+                          title={lang === "ar" ? "إبلاغ عن السؤال" : "Report Question to Admin"}
+                          className="rounded-lg p-1 text-slate-300 hover:bg-amber-50 hover:text-amber-600 transition"
+                        >
+                          <Flag className="h-4 w-4" />
                         </button>
                         <button
                           type="button"

@@ -146,6 +146,7 @@ export interface UserPublicProfile {
   website_url?: string | null;
   hashtags?: string | null;
   is_online?: boolean;
+  last_active_at?: string | null;
   allow_anonymous: boolean;
   vibe_filter_level: VibeFilterLevel;
   active_prompt_deck: string;
@@ -574,6 +575,12 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       answers: QACardItem[];
     }> {
       return request('/users/me/export');
+    },
+    deleteMyAccount(password: string): Promise<{ deleted: boolean }> {
+      return request('/users/me', {
+        method: 'DELETE',
+        body: JSON.stringify({ password }),
+      });
     },
     clearBlockedInbox(): Promise<{ cleared: boolean; deleted_count: number; message: string }> {
       return request('/questions/inbox/clear-blocked', {

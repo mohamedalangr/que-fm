@@ -124,6 +124,7 @@ class UserPublicProfile(BaseModel):
     website_url: Optional[str] = "que.fm"
     hashtags: Optional[str] = "#design #music #late_night #quefm"
     is_online: bool = True
+    last_active_at: Optional[datetime] = None
     allow_anonymous: bool
     vibe_filter_level: VibeFilterLevel
     active_prompt_deck: str

@@ -189,15 +189,16 @@ def build_user_public_profile(
         badges.append("⚡ Wall VIP Boost")
 
     effective_online = bool(user.is_online)
-    if effective_online and getattr(user, "last_active_at", None):
+    parsed_last_active: Optional[datetime] = None
+    if getattr(user, "last_active_at", None):
         try:
-            last_dt = datetime.fromisoformat(
+            parsed_last_active = datetime.fromisoformat(
                 str(user.last_active_at).replace("Z", "+00:00")
             )
-            if (datetime.now(timezone.utc) - last_dt).total_seconds() > 300:
+            if effective_online and (datetime.now(timezone.utc) - parsed_last_active).total_seconds() > 300:
                 effective_online = False
         except ValueError:
-            pass
+            parsed_last_active = None
 
     return UserPublicProfile(
         id=user.id,
@@ -266,15 +267,16 @@ def build_firebase_user_public_profile(
         badges.append("⚡ Wall VIP Boost")
 
     effective_online = bool(user.is_online)
-    if effective_online and getattr(user, "last_active_at", None):
+    parsed_last_active: Optional[datetime] = None
+    if getattr(user, "last_active_at", None):
         try:
-            last_dt = datetime.fromisoformat(
+            parsed_last_active = datetime.fromisoformat(
                 str(user.last_active_at).replace("Z", "+00:00")
             )
-            if (datetime.now(timezone.utc) - last_dt).total_seconds() > 300:
+            if effective_online and (datetime.now(timezone.utc) - parsed_last_active).total_seconds() > 300:
                 effective_online = False
         except ValueError:
-            pass
+            parsed_last_active = None
 
     return UserPublicProfile(
         id=user.id,
@@ -288,6 +290,7 @@ def build_firebase_user_public_profile(
         website_url=user.website_url or f"que.fm/@{user.username}",
         hashtags=user.hashtags,
         is_online=effective_online,
+        last_active_at=parsed_last_active,
         allow_anonymous=user.allow_anonymous,
         vibe_filter_level=user.vibe_filter_level,
         active_prompt_deck=user.active_prompt_deck,

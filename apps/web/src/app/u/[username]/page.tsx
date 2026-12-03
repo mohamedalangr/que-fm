@@ -652,6 +652,32 @@ export default function PublicProfileAskPage() {
                       ? lang === "ar"
                         ? "نشط"
                         : "Active"
+                      : profile.last_active_at
+                      ? (() => {
+                          const mins = Math.max(
+                            1,
+                            Math.floor(
+                              (Date.now() -
+                                new Date(profile.last_active_at).getTime()) /
+                                60000
+                            )
+                          );
+                          if (mins < 60) {
+                            return lang === "ar"
+                              ? `نشط منذ ${mins} د`
+                              : `Active ${mins}m ago`;
+                          }
+                          const hrs = Math.floor(mins / 60);
+                          if (hrs < 24) {
+                            return lang === "ar"
+                              ? `نشط منذ ${hrs} س`
+                              : `Active ${hrs}h ago`;
+                          }
+                          const days = Math.floor(hrs / 24);
+                          return lang === "ar"
+                            ? `نشط منذ ${days} ي`
+                            : `Active ${days}d ago`;
+                        })()
                       : lang === "ar"
                       ? "غير متصل"
                       : "Offline"}

@@ -1114,6 +1114,64 @@ export default function SettingsPage() {
         )}
       </section>
 
+      {/* Danger Zone: Self-Service Account Deletion */}
+      <section className="rounded-3xl border border-rose-200 bg-rose-50/40 p-6 shadow-xs space-y-3">
+        <h2 className="text-sm font-black text-rose-700">
+          {lang === "ar" ? "منطقة الخطر — حذف الحساب" : "Danger Zone — Delete Account"}
+        </h2>
+        <p className="text-xs text-slate-600">
+          {lang === "ar"
+            ? "حذف حسابك سيؤدي إلى إزالة ملفك الشخصي وإجاباتك وأسئلتك بشكل نهائي."
+            : "Permanently delete your Que.fm account, answers, and inbox. This cannot be undone."}
+        </p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const passInput = form.elements.namedItem("deletePassword") as HTMLInputElement | null;
+            const pwd = passInput?.value || "";
+            if (!pwd) return;
+            if (
+              !window.confirm(
+                lang === "ar"
+                  ? "هل أنت متأكد من حذف حسابك نهائياً؟"
+                  : "Are you sure you want to permanently delete your account?"
+              )
+            ) {
+              return;
+            }
+            try {
+              await voxaApi.deleteMyAccount(pwd);
+              window.localStorage.removeItem("voxa_token");
+              window.localStorage.removeItem("voxa_user");
+              window.dispatchEvent(new Event("voxa-auth-change"));
+              window.location.href = "/";
+            } catch (err: unknown) {
+              showToast(
+                err instanceof Error ? err.message : "Could not delete account"
+              );
+            }
+          }}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <input
+            name="deletePassword"
+            type="password"
+            required
+            placeholder={
+              lang === "ar" ? "أدخل كلمة المرور للتأكيد" : "Enter password to confirm"
+            }
+            className="flex-1 min-w-[200px] rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 focus:border-rose-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="rounded-full bg-rose-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-rose-700 transition"
+          >
+            {lang === "ar" ? "حذف حسابي نهائياً" : "Delete My Account"}
+          </button>
+        </form>
+      </section>
+
       <ProfileMediaModal
         isOpen={mediaModalTarget !== null}
         target={mediaModalTarget || "avatar"}

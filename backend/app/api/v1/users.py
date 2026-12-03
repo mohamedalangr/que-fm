@@ -867,6 +867,33 @@ async def update_my_profile(
     return build_user_public_profile(db, current_user, viewer_id=current_user.id)
 
 
+class DeleteAccountPayload(BaseModel):
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+@router.delete("/me")
+async def delete_my_account(
+    payload: DeleteAccountPayload,
+    current_user: User | FirebaseUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.core.security import verify_password
+
+    if not verify_password(payload.password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect password.",
+        )
+    if isinstance(current_user, FirebaseUser):
+        firebase_user_store.delete_user_cascade(current_user.id)
+        firebase_answer_store.invalidate_answer_cache(None, current_user.id)
+        return {"deleted": True}
+
+    db.delete(current_user)
+    db.commit()
+    return {"deleted": True}
+
+
 @router.post("/{username}/follow")
 async def toggle_follow_user(
     username: str,
