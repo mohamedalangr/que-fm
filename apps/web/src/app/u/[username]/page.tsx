@@ -99,6 +99,7 @@ export default function PublicProfileAskPage() {
   const [sentReceipt, setSentReceipt] = useState<string | null>(null);
 
   const [copiedLink, setCopiedLink] = useState(false);
+  const [bioExpanded, setBioExpanded] = useState(false);
   const [storyCardItem, setStoryCardItem] = useState<QACardItem | null>(null);
   const [recapOpen, setRecapOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
@@ -691,6 +692,33 @@ export default function PublicProfileAskPage() {
                   )}
                   <EarnedBadgesRow profile={profile} variant="dark" />
                 </div>
+
+                {profile.bio && (
+                  <div className="mt-2 max-w-xl">
+                    <p
+                      className={`text-xs sm:text-sm text-slate-200/95 leading-relaxed ${
+                        bioExpanded ? "" : "line-clamp-2"
+                      }`}
+                    >
+                      {profile.bio}
+                    </p>
+                    {profile.bio.length > 90 && (
+                      <button
+                        type="button"
+                        onClick={() => setBioExpanded((prev) => !prev)}
+                        className="mt-0.5 text-[11px] font-bold text-[#FF5A36] hover:underline"
+                      >
+                        {bioExpanded
+                          ? lang === "ar"
+                            ? "عرض أقل"
+                            : "Show less"
+                          : lang === "ar"
+                          ? "عرض المزيد"
+                          : "Read more"}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

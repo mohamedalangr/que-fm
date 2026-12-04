@@ -81,14 +81,18 @@ export function QACard({
   const [showThread, setShowThread] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [replyAnon, setReplyAnon] = useState(true);
+  const [viewerUsername, setViewerUsername] = useState<string | null>(null);
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     try {
       const raw = window.localStorage.getItem(AUTH_USER_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as { username?: string };
-        if (parsed.username && parsed.username === item.author.username) {
-          setReplyAnon(false);
+        if (parsed.username) {
+          setViewerUsername(parsed.username);
+          if (parsed.username === item.author.username) {
+            setReplyAnon(false);
+          }
         }
       }
     } catch {
@@ -858,44 +862,67 @@ export function QACard({
           {showThread && (
             <form
               onSubmit={handleSendComment}
-              className="flex items-center gap-2 pt-1"
+              className="space-y-1.5 pt-1"
             >
-              <input
-                type="text"
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder={
-                  replyAnon
-                    ? lang === "ar"
-                      ? "أضف رداً مجهولاً..."
-                      : "Reply anonymously to this answer..."
-                    : lang === "ar"
-                    ? "أضف رداً باسمك..."
-                    : "Reply with your username..."
-                }
-                className="flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setReplyAnon(!replyAnon)}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 px-2.5 py-1 text-[10px] font-semibold text-slate-600"
-              >
-                {replyAnon ? (
-                  <>
-                    <EyeOff className="h-3 w-3" />
-                    <span>{lang === "ar" ? "مجهول" : "Anon"}</span>
-                  </>
+              <div className="flex items-center justify-between gap-2">
+                {viewerUsername ? (
+                  <div className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setReplyAnon(false)}
+                      className={`rounded-full px-2.5 py-0.5 transition ${
+                        !replyAnon
+                          ? "bg-white text-[#FF5A36] shadow-2xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      @{viewerUsername}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReplyAnon(true)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition ${
+                        replyAnon
+                          ? "bg-white text-slate-900 shadow-2xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <EyeOff className="h-2.5 w-2.5" />
+                      <span>{lang === "ar" ? "مجهول" : "Anonymous"}</span>
+                    </button>
+                  </div>
                 ) : (
-                  <span>{lang === "ar" ? "علني" : "Public"}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                    <EyeOff className="h-2.5 w-2.5" />
+                    <span>{lang === "ar" ? "رد مجهول" : "Anonymous"}</span>
+                  </span>
                 )}
-              </button>
-              <button
-                type="submit"
-                disabled={sendingComment || !replyText.trim()}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FF5A36] text-white disabled:opacity-40"
-              >
-                <Send className="h-3 w-3" />
-              </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder={
+                    replyAnon
+                      ? lang === "ar"
+                        ? "أضف رداً مجهولاً..."
+                        : "Reply anonymously to this answer..."
+                      : lang === "ar"
+                      ? `أضف رداً باسم @${viewerUsername || ""}...`
+                      : `Reply as @${viewerUsername || ""}...`
+                  }
+                  className="flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingComment || !replyText.trim()}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF5A36] text-white disabled:opacity-40"
+                >
+                  <Send className="h-3 w-3" />
+                </button>
+              </div>
             </form>
           )}
         </div>
