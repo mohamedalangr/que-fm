@@ -323,7 +323,7 @@ export function QACard({
 
   return (
     <article
-      className={`relative animate-voxa-fade-up voxa-card-hover rounded-2xl border bg-white p-5 shadow-sm ${
+      className={`relative min-w-0 overflow-hidden animate-voxa-fade-up voxa-card-hover rounded-2xl border bg-white p-3.5 sm:p-5 shadow-sm ${
         isPinned
           ? "border-[#FF5A36] ring-1 ring-[#FF5A36]/20"
           : "border-slate-200"
@@ -927,7 +927,7 @@ export function QACard({
                       ? `أضف رداً باسم @${viewerUsername || ""}...`
                       : `Reply as @${viewerUsername || ""}...`
                   }
-                  className="flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+                  className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
                 />
                 <button
                   type="submit"
