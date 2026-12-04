@@ -372,7 +372,7 @@ export default function VoxaMobileApp() {
       setNotifications(
         (notifRes || []).map((n) => ({
           id: n.id,
-          message: n.message,
+          message: n.subtitle ? `${n.title}: ${n.subtitle}` : n.title,
           created_at: n.created_at,
         }))
       );
@@ -2192,7 +2192,7 @@ export default function VoxaMobileApp() {
               <Text style={[styles.heroSub, { textAlign: "center", marginBottom: 14 }]}>
                 {lang === "ar"
                   ? "شارك رابطك الشخصي لتبدأ في استقبال الأسئلة المجهولة!"
-                  : "Share your personal Voxa link to start receiving anonymous questions!"}
+                  : "Share your personal Que.fm link to start receiving anonymous questions!"}
               </Text>
               <TouchableOpacity
                 onPress={() =>
