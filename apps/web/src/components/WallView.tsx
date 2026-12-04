@@ -979,17 +979,25 @@ export function WallView() {
                         href={`/@${c.username}`}
                         className="flex items-center gap-2.5 min-w-0"
                       >
-                        <img
-                          src={
-                            voxaApi.resolveMediaUrl(c.avatar_url) ||
-                            `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`
-                          }
-                          onError={(e) => {
-                            e.currentTarget.src = `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`;
-                          }}
-                          alt={c.display_name}
-                          className="h-9 w-9 rounded-full border border-slate-200 bg-slate-100 object-cover shrink-0"
-                        />
+                        <div className="relative shrink-0">
+                          <img
+                            src={
+                              voxaApi.resolveMediaUrl(c.avatar_url) ||
+                              `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`
+                            }
+                            onError={(e) => {
+                              e.currentTarget.src = `https://api.dicebear.com/9.x/glass/svg?seed=${c.username}`;
+                            }}
+                            alt={c.display_name}
+                            className="h-9 w-9 rounded-full border border-slate-200 bg-slate-100 object-cover"
+                          />
+                          {c.is_online !== false && (
+                            <span
+                              title={lang === "ar" ? "نشط الآن" : "Online now"}
+                              className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
+                            />
+                          )}
+                        </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1 truncate text-xs font-bold text-slate-900">
                             <span className="truncate">

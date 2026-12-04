@@ -638,6 +638,13 @@ export function QACard({
                 ? `${comments.length} Chat`
                 : t.chatAnonymously}
             </span>
+            {viewerUsername === item.author.username &&
+              comments.filter((c) => c.is_approved === false).length > 0 && (
+                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                  {comments.filter((c) => c.is_approved === false).length}{" "}
+                  {lang === "ar" ? "معلق" : "pending"}
+                </span>
+              )}
           </button>
         </div>
 
