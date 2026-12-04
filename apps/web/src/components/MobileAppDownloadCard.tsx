@@ -10,9 +10,7 @@ const LATEST_APK_URL =
 
 export function MobileAppDownloadCard() {
   const { lang } = useVoxaLang();
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent(
-    LATEST_APK_URL
-  )}`;
+  const qrImageUrl = "/android-qr.png";
 
   return (
     <section className="mx-auto mt-8 sm:mt-10 w-full max-w-5xl px-0 sm:px-2">
