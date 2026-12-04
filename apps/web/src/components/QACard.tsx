@@ -84,21 +84,28 @@ export function QACard({
   const [viewerUsername, setViewerUsername] = useState<string | null>(null);
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(AUTH_USER_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { username?: string };
-        if (parsed.username) {
-          setViewerUsername(parsed.username);
-          if (parsed.username === item.author.username) {
-            setReplyAnon(false);
+    const syncViewer = () => {
+      try {
+        const raw = window.localStorage.getItem(AUTH_USER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { username?: string };
+          if (parsed.username) {
+            setViewerUsername(parsed.username);
+            if (parsed.username === item.author.username) {
+              setReplyAnon(false);
+            }
+            return;
           }
         }
+        setViewerUsername(null);
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
-  }, [item.author.username]);
+    };
+    syncViewer();
+    window.addEventListener("storage", syncViewer);
+    return () => window.removeEventListener("storage", syncViewer);
+  }, [item.author.username, showThread]);
   const [sendingComment, setSendingComment] = useState(false);
   const [pendingCommentNotice, setPendingCommentNotice] = useState(false);
 
