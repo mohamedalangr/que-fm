@@ -913,11 +913,19 @@ export function QACard({
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
+              <div className="flex items-end gap-2">
+                <textarea
+                  rows={2}
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      if (!sendingComment && replyText.trim()) {
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }
+                  }}
                   placeholder={
                     replyAnon
                       ? lang === "ar"
@@ -927,7 +935,7 @@ export function QACard({
                       ? `أضف رداً باسم @${viewerUsername || ""}...`
                       : `Reply as @${viewerUsername || ""}...`
                   }
-                  className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+                  className="min-w-0 flex-1 resize-none rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
                 />
                 <button
                   type="submit"
