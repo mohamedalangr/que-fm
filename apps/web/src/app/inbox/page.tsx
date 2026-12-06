@@ -832,13 +832,28 @@ export default function CreatorInboxPage() {
           <button
             type="button"
             onClick={() => setInboxSectionTab("threads")}
-            className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
               inboxSectionTab === "threads"
                 ? "bg-[#FF5A36] text-white"
                 : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
             }`}
           >
-            {lang === "ar" ? "ردود المحادثات" : "Thread Replies"} ({threadReplies.length})
+            <span>
+              {lang === "ar" ? "ردود المحادثات" : "Thread Replies"} (
+              {threadReplies.length})
+            </span>
+            {threadReplies.filter((r) => r.is_approved === false).length > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  inboxSectionTab === "threads"
+                    ? "bg-white text-[#FF5A36]"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {threadReplies.filter((r) => r.is_approved === false).length}{" "}
+                {lang === "ar" ? "معلق" : "pending"}
+              </span>
+            )}
           </button>
         </div>
 
