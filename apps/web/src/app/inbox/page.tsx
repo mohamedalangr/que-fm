@@ -91,6 +91,8 @@ export default function CreatorInboxPage() {
   const [replyingToThreadId, setReplyingToThreadId] = useState<string | null>(null);
   const [inlineThreadReply, setInlineThreadReply] = useState("");
   const [sendingInlineReply, setSendingInlineReply] = useState(false);
+  const [selfQuestionBody, setSelfQuestionBody] = useState("");
+  const [sendingSelfQuestion, setSendingSelfQuestion] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Reply state
@@ -732,6 +734,56 @@ export default function CreatorInboxPage() {
           </div>
         ) : (
         <>
+        {/* Ask Yourself Box */}
+        {currentUser && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (selfQuestionBody.trim().length < 2) return;
+              setSendingSelfQuestion(true);
+              try {
+                await voxaApi.submitQuestion({
+                  recipient_username: currentUser.username,
+                  body: selfQuestionBody.trim(),
+                  is_anonymous: false,
+                });
+                setSelfQuestionBody("");
+                playVoxaSfx("success");
+                await loadInbox(statusTab, modePill);
+              } finally {
+                setSendingSelfQuestion(false);
+              }
+            }}
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+          >
+            <input
+              type="text"
+              maxLength={300}
+              value={selfQuestionBody}
+              onChange={(e) => setSelfQuestionBody(e.target.value)}
+              placeholder={
+                lang === "ar"
+                  ? "اسأل نفسك سؤالاً ليظهر في صندوقك..."
+                  : "Ask yourself a question to answer on your profile..."
+              }
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={sendingSelfQuestion || selfQuestionBody.trim().length < 2}
+              className="rounded-full bg-slate-900 px-4 py-2 text-xs font-extrabold text-white hover:bg-slate-800 disabled:opacity-50 transition shrink-0"
+            >
+              {sendingSelfQuestion
+                ? lang === "ar"
+                  ? "جاري الإضافة..."
+                  : "Adding..."
+                : lang === "ar"
+                ? "اسأل نفسك"
+                : "Ask Yourself"}
+            </button>
+          </form>
+        )}
+
         {/* Thread Replies Section */}
         {threadReplies.length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
