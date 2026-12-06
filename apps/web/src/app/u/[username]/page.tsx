@@ -90,6 +90,7 @@ export default function PublicProfileAskPage() {
 
   // Unified Ask & 2-Option Versus Poll Composer on Profile
   const [askMode, setAskMode] = useState<"question" | "poll">("question");
+  const [askExpanded, setAskExpanded] = useState(false);
   const [questionText, setQuestionText] = useState("");
   const [pollOptA, setPollOptA] = useState("");
   const [pollOptB, setPollOptB] = useState("");
@@ -873,7 +874,26 @@ export default function PublicProfileAskPage() {
       {/* Desktop 2-Column Layout (Left = One Unified Ask Box + Tabs + Feed, Right = 3 Stat Circles + About Sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 min-w-0 space-y-4">
-          {/* Unified Ask & 2-Option Poll Box */}
+          {/* Clean Primary Ask CTA (expands Ask Box on click) */}
+          {!askExpanded ? (
+            <button
+              type="button"
+              onClick={() => setAskExpanded(true)}
+              className="w-full rounded-full bg-[#FF5A36] py-3 px-6 text-sm font-extrabold text-white shadow-sm hover:bg-[#e84e2c] transition flex items-center justify-center gap-2"
+            >
+              <MessageCircleQuestion className="h-4 w-4" />
+              <span>
+                {isOwnProfile
+                  ? lang === "ar"
+                    ? "اسأل نفسك"
+                    : "Ask yourself"
+                  : lang === "ar"
+                  ? `اسأل @${profile.username}`
+                  : `Ask @${profile.username}`}
+              </span>
+            </button>
+          ) : (
+          /* Unified Ask & 2-Option Poll Box */
           <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 text-slate-900 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
               <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
@@ -1105,6 +1125,7 @@ export default function PublicProfileAskPage() {
               </p>
             )}
           </div>
+          )}
 
           {/* Profile Main Tabs (Latest | Top | Bio) + Sub-Filter Pills */}
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
