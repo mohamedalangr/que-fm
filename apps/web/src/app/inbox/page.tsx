@@ -818,45 +818,39 @@ export default function CreatorInboxPage() {
           </form>
         )}
 
-        {/* Section Switcher: Questions vs Thread Replies */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Section Switcher: Clean Underline Tabs (Questions vs Thread Replies) */}
+        <div className="grid grid-cols-2 border-b border-slate-200 bg-white rounded-t-2xl overflow-hidden">
           <button
             type="button"
             onClick={() => setInboxSectionTab("questions")}
-            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-extrabold transition shadow-2xs ${
+            className={`inline-flex items-center justify-center gap-2 py-3 text-sm font-extrabold border-b-2 transition ${
               inboxSectionTab === "questions"
-                ? "bg-slate-900 text-white"
-                : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+                ? "border-[#FF5A36] text-slate-900"
+                : "border-transparent text-slate-400 hover:text-slate-700"
             }`}
           >
             <span className="text-base">📩</span>
             <span>{lang === "ar" ? "الأسئلة" : "Questions"}</span>
-            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
               {visibleQuestions.length}
             </span>
           </button>
           <button
             type="button"
             onClick={() => setInboxSectionTab("threads")}
-            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-extrabold transition shadow-2xs ${
+            className={`inline-flex items-center justify-center gap-2 py-3 text-sm font-extrabold border-b-2 transition ${
               inboxSectionTab === "threads"
-                ? "bg-[#FF5A36] text-white"
-                : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+                ? "border-[#FF5A36] text-slate-900"
+                : "border-transparent text-slate-400 hover:text-slate-700"
             }`}
           >
             <span className="text-base">💬</span>
             <span>{lang === "ar" ? "ردود المحادثات" : "Thread Replies"}</span>
-            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
               {threadReplies.length}
             </span>
             {threadReplies.filter((r) => r.is_approved === false).length > 0 && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                  inboxSectionTab === "threads"
-                    ? "bg-white text-[#FF5A36]"
-                    : "bg-amber-100 text-amber-800"
-                }`}
-              >
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                 {threadReplies.filter((r) => r.is_approved === false).length}{" "}
                 {lang === "ar" ? "معلق" : "pending"}
               </span>
