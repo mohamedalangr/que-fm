@@ -473,7 +473,7 @@ export function AskComposerModal({
         ) : (
         <form onSubmit={handleSubmit} className="p-5">
           <textarea
-            rows={mode === "versus" ? 3 : 4}
+            rows={mode === "versus" ? 3 : 5}
             maxLength={300}
             dir="auto"
             autoFocus
