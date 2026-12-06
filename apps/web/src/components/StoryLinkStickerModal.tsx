@@ -49,7 +49,7 @@ export function StoryLinkStickerModal({
   const profileUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/@${user.username}`
-      : `https://que-fm.vercel.app/@${user.username}`;
+      : `https://quefm.space/@${user.username}`;
 
   const accent = user.accent_color || "#FF5A36";
 

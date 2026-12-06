@@ -497,8 +497,8 @@ export default function SettingsPage() {
                 onClick={() => {
                   const bioText =
                     lang === "ar"
-                      ? `اسألني أي شيء بشكل مجهول على Que.fm: https://que-fm.vercel.app/@${user.username}`
-                      : `Ask me anything anonymously on Que.fm: https://que-fm.vercel.app/@${user.username}`;
+                      ? `اسألني أي شيء بشكل مجهول على Que.fm: https://quefm.space/@${user.username}`
+                      : `Ask me anything anonymously on Que.fm: https://quefm.space/@${user.username}`;
                   navigator.clipboard?.writeText(bioText).catch(() => {});
                   setToast(
                     lang === "ar"

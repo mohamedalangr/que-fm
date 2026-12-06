@@ -48,7 +48,7 @@ export async function generateMetadata({
       subtitle: aText,
       verified: card.author?.is_verified ? "1" : "0",
     });
-    const ogImageUrl = `https://que-fm.vercel.app/api/og?${ogParams.toString()}`;
+    const ogImageUrl = `https://quefm.space/api/og?${ogParams.toString()}`;
 
     return {
       title,

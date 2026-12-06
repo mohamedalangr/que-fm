@@ -26,7 +26,7 @@ export function QrCodeModal({ isOpen, onClose, user }: QrCodeModalProps) {
   const profileUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/@${user.username}`
-      : `https://que-fm.vercel.app/@${user.username}`;
+      : `https://quefm.space/@${user.username}`;
 
   const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&color=0F172A&bgcolor=FFFFFF&data=${encodeURIComponent(
     profileUrl

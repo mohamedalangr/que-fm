@@ -135,7 +135,7 @@ export async function GET(req: NextRequest) {
         >
           <span>ASK · VOICE · REPEAT · ANONYMOUSLY</span>
           <span style={{ color: "#FF5A36", fontWeight: 700 }}>
-            que-fm.vercel.app/@{username}
+            quefm.space/@{username}
           </span>
         </div>
       </div>

@@ -697,7 +697,7 @@ export default function CreatorInboxPage() {
                       const url =
                         typeof window !== "undefined"
                           ? `${window.location.origin}/@${currentUser.username}`
-                          : `https://que-fm.vercel.app/@${currentUser.username}`;
+                          : `https://quefm.space/@${currentUser.username}`;
                       navigator.clipboard?.writeText(url).catch(() => {});
                       showToast(
                         lang === "ar"
