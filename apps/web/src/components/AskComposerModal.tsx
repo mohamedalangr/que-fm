@@ -79,6 +79,9 @@ export function AskComposerModal({
   const [pollOptionB, setPollOptionB] = useState("Matcha");
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [isSuperAsk, setIsSuperAsk] = useState(false);
+  const [sentSuccessText, setSentSuccessText] = useState<string | null>(null);
+  const [multiMode, setMultiMode] = useState(false);
+  const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -159,6 +162,34 @@ export function AskComposerModal({
     setSending(true);
     setFeedback(null);
     try {
+      if (multiMode && selectedRecipients.length > 0) {
+        const targets = selectedRecipients.slice(0, 50);
+        const results = await Promise.allSettled(
+          targets.map((username) =>
+            voxaApi.submitQuestion({
+              recipient_username: username,
+              body: finalBody,
+              is_anonymous: isAnonymous,
+              question_mode: mode,
+              is_super_ask: false,
+              poll_option_a: mode === "versus" ? pollOptionA.trim() : undefined,
+              poll_option_b: mode === "versus" ? pollOptionB.trim() : undefined,
+            })
+          )
+        );
+        const okCount = results.filter((r) => r.status === "fulfilled").length;
+        playVoxaSfx("success");
+        setBody("");
+        setSelectedRecipients([]);
+        if (onSentSuccess) onSentSuccess();
+        setSentSuccessText(
+          isAr
+            ? `تم إرسال سؤالك إلى ${okCount} من ${targets.length} مستخدم!`
+            : `Question sent to ${okCount} of ${targets.length} friends!`
+        );
+        return;
+      }
+
       const res = await voxaApi.submitQuestion({
         recipient_username: selectedRecipient.username,
         body: finalBody,
@@ -169,14 +200,15 @@ export function AskComposerModal({
         poll_option_b: mode === "versus" ? pollOptionB.trim() : undefined,
       });
       playVoxaSfx(isSuperAsk ? "coin" : "success");
-      setFeedback(res.message);
       setBody("");
       setIsSuperAsk(false);
       if (onSentSuccess) onSentSuccess();
-      setTimeout(() => {
-        setFeedback(null);
-        onClose();
-      }, 1400);
+      setSentSuccessText(
+        res.message ||
+          (isAr
+            ? `تم إرسال سؤالك إلى @${selectedRecipient.username}!`
+            : `Question sent to @${selectedRecipient.username}!`)
+      );
     } catch (err: unknown) {
       setFeedback(
         err instanceof Error
@@ -404,6 +436,41 @@ export function AskComposerModal({
         )}
 
         {/* Text Area + Optional Versus Option A / Option B Inputs */}
+        {/* Sent Success Celebration Screen */}
+        {sentSuccessText ? (
+          <div className="p-8 text-center space-y-4">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl">
+              ✅
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-black text-slate-900">
+                {isAr ? "تم إرسال سؤالك بنجاح!" : "Question Sent!"}
+              </h3>
+              <p className="text-xs font-semibold text-slate-500">
+                {sentSuccessText}
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSentSuccessText(null)}
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              >
+                {isAr ? "اسأل سؤالاً آخر" : "Ask Another"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSentSuccessText(null);
+                  onClose();
+                }}
+                className="rounded-full bg-[#FF5A36] px-5 py-2 text-xs font-extrabold text-white hover:bg-[#e84e2c] transition"
+              >
+                {isAr ? "تم" : "Done"}
+              </button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="p-5">
           <textarea
             rows={mode === "versus" ? 3 : 4}
@@ -558,6 +625,7 @@ export function AskComposerModal({
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );
