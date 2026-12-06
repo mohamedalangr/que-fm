@@ -308,13 +308,25 @@ export default function PublicProfileAskPage() {
 
   const handleToggleFollow = async () => {
     if (!profile) return;
+    const prevFollowing = isFollowing;
+    const nextFollowing = !prevFollowing;
+    setIsFollowing(nextFollowing);
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            followers_count: Math.max(
+              0,
+              (prev.followers_count || 0) + (nextFollowing ? 1 : -1)
+            ),
+          }
+        : prev
+    );
     try {
       const res = await voxaApi.toggleFollow(profile.username);
       setIsFollowing(res.following);
-      fetchProfileData(mainTab === "top" ? "top" : "latest", subFilter);
     } catch {
-      // if logged out, toggle locally for smooth preview
-      setIsFollowing(!isFollowing);
+      // keep optimistic state
     }
   };
 

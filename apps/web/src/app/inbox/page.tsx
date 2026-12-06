@@ -77,6 +77,17 @@ export default function CreatorInboxPage() {
   const [inboxQuery, setInboxQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "vip">("newest");
   const [questions, setQuestions] = useState<QuestionInboxItem[]>([]);
+  const [threadReplies, setThreadReplies] = useState<
+    Array<{
+      id: string;
+      answer_id: string;
+      question_body: string;
+      author_label: string;
+      body: string;
+      created_at: string;
+      is_approved?: boolean;
+    }>
+  >([]);
   const [loading, setLoading] = useState(true);
 
   // Reply state
@@ -145,8 +156,27 @@ export default function CreatorInboxPage() {
         window.localStorage.setItem(AUTH_USER_KEY, JSON.stringify(me));
       }
 
-      const items = await voxaApi.getInbox(filter, mode);
+      const [items, myAnswers] = await Promise.all([
+        voxaApi.getInbox(filter, mode),
+        voxaApi.getUserAnswers(me.username, "latest", "all").catch(() => []),
+      ]);
       setQuestions(items);
+      const replies = myAnswers
+        .flatMap((ans) =>
+          (ans.comments || [])
+            .filter((c) => c.author_label !== `@${me.username}`)
+            .map((c) => ({
+              ...c,
+              question_body: ans.question_body,
+              answer_id: ans.answer_id,
+            }))
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+        .slice(0, 20);
+      setThreadReplies(replies);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("voxa-inbox-change"));
       }
@@ -698,7 +728,87 @@ export default function CreatorInboxPage() {
             )}
           </div>
         ) : (
-          visibleQuestions.map((q, idx) => {
+        <>
+        {/* Thread Replies Section */}
+        {threadReplies.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-slate-900">
+                {lang === "ar" ? "ردود المحادثات" : "Thread Replies"} (
+                {threadReplies.length})
+              </h2>
+            </div>
+            <div className="space-y-2.5">
+              {threadReplies.map((r) => (
+                <div
+                  key={r.id}
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span className="font-bold text-slate-700">
+                      {r.author_label}
+                    </span>
+                    <span>
+                      {new Date(r.created_at).toLocaleString(
+                        lang === "ar" ? "ar-EG" : "en-US",
+                        {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        }
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 line-clamp-1">
+                    {lang === "ar" ? "على سؤالك:" : "On:"} {r.question_body}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 whitespace-pre-wrap break-words">
+                    {r.body}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {r.is_approved === false && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await voxaApi.approveAnswerComment(r.answer_id, r.id);
+                          setThreadReplies((prev) =>
+                            prev.map((x) =>
+                              x.id === r.id ? { ...x, is_approved: true } : x
+                            )
+                          );
+                        }}
+                        className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-200 transition"
+                      >
+                        {lang === "ar" ? "موافقة" : "Approve"}
+                      </button>
+                    )}
+                    <a
+                      href={`/q/${r.answer_id}`}
+                      className="rounded-full bg-[#FF5A36] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#e84e2c] transition"
+                    >
+                      {lang === "ar" ? "فتح المحادثة" : "Open Thread"}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await voxaApi.deleteAnswerComment(r.answer_id, r.id);
+                        setThreadReplies((prev) =>
+                          prev.filter((x) => x.id !== r.id)
+                        );
+                      }}
+                      className="rounded-full bg-slate-200 px-2.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-rose-100 hover:text-rose-700 transition"
+                    >
+                      {lang === "ar" ? "حذف" : "Delete"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {visibleQuestions.map((q, idx) => {
             const isReplying = replyingToId === q.id;
             return (
               <div
@@ -1017,7 +1127,8 @@ export default function CreatorInboxPage() {
                 </div>
               </div>
             );
-          })
+          })}
+        </>
         )}
       </div>
 
