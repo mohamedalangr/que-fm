@@ -242,4 +242,9 @@ async def get_payments_admin_summary(
         "provider": "paymob",
         "packs_count": len(COIN_PACKS),
         "packs": COIN_PACKS,
+        "integrations": {
+            "paymob_configured": bool(os.getenv("PAYMOB_API_KEY", "").strip() and os.getenv("PAYMOB_INTEGRATION_ID", "").strip()),
+            "resend_configured": bool(os.getenv("RESEND_API_KEY", "").strip()),
+            "firebase_enabled": bool(os.getenv("FIREBASE_USER_STORE_ENABLED", "").lower() in ("1", "true", "yes")),
+        },
     }
