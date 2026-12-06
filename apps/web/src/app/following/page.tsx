@@ -44,6 +44,61 @@ export default function FollowingPage() {
   const [quickAskBody, setQuickAskBody] = useState("");
   const [quickAskAnon, setQuickAskAnon] = useState(true);
   const [sendingAsk, setSendingAsk] = useState(false);
+  const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
+  const [batchBody, setBatchBody] = useState("");
+  const [batchAnon, setBatchAnon] = useState(true);
+  const [sendingBatch, setSendingBatch] = useState(false);
+
+  const toggleSelectUser = (username: string) => {
+    setSelectedUsernames((prev) => {
+      if (prev.includes(username)) {
+        return prev.filter((u) => u !== username);
+      }
+      if (prev.length >= 50) {
+        showToast(
+          lang === "ar"
+            ? "الحد الأقصى 50 مستخدماً لكل سؤال"
+            : "Maximum 50 users per question"
+        );
+        return prev;
+      }
+      return [...prev, username];
+    });
+  };
+
+  const handleSendBatchAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedUsernames.length === 0 || batchBody.trim().length < 2) return;
+    setSendingBatch(true);
+    try {
+      const results = await Promise.allSettled(
+        selectedUsernames.slice(0, 50).map((username) =>
+          voxaApi.submitQuestion({
+            recipient_username: username,
+            body: batchBody.trim(),
+            is_anonymous: batchAnon,
+          })
+        )
+      );
+      const succeeded = results.filter((r) => r.status === "fulfilled").length;
+      playVoxaSfx("success");
+      showToast(
+        lang === "ar"
+          ? `تم إرسال سؤالك إلى ${succeeded} من ${selectedUsernames.length} متابَع`
+          : `Question sent to ${succeeded} of ${selectedUsernames.length} selected`
+      );
+      if (succeeded > 0) {
+        setBatchBody("");
+        setSelectedUsernames([]);
+      }
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error ? err.message : "Could not send batch question"
+      );
+    } finally {
+      setSendingBatch(false);
+    }
+  };
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -359,19 +414,119 @@ export default function FollowingPage() {
             )}
           </div>
         ) : (
+          <div className="space-y-3">
+            {/* Multi-select (up to 50) toolbar & batch composer */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-slate-700">
+                  {lang === "ar"
+                    ? `المحددون: ${selectedUsernames.length} / 50`
+                    : `Selected: ${selectedUsernames.length} / 50`}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedUsernames(
+                        filteredPeople.slice(0, 50).map((p) => p.username)
+                      )
+                    }
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-bold text-slate-700 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+                  >
+                    {lang === "ar" ? "تحديد الكل (حتى 50)" : "Select All (up to 50)"}
+                  </button>
+                  {selectedUsernames.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUsernames([])}
+                      className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-bold text-slate-500 hover:text-slate-800 transition"
+                    >
+                      {lang === "ar" ? "مسح" : "Clear"}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {selectedUsernames.length > 0 && (
+                <form onSubmit={handleSendBatchAsk} className="space-y-2 pt-1">
+                  <textarea
+                    rows={2}
+                    maxLength={300}
+                    value={batchBody}
+                    onChange={(e) => setBatchBody(e.target.value)}
+                    placeholder={
+                      lang === "ar"
+                        ? `اسأل ${selectedUsernames.length} متابَعاً دفعة واحدة...`
+                        : `Ask ${selectedUsernames.length} selected friends at once...`
+                    }
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-[#FF5A36] focus:outline-none"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setBatchAnon(true)}
+                        className={`rounded-full px-3 py-1 transition ${
+                          batchAnon
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        {lang === "ar" ? "مجهول" : "Anonymous"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBatchAnon(false)}
+                        className={`rounded-full px-3 py-1 transition ${
+                          !batchAnon
+                            ? "bg-[#FF5A36] text-white"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        {currentUsername ? `@${currentUsername}` : lang === "ar" ? "باسمي" : "My Username"}
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={sendingBatch || batchBody.trim().length < 2}
+                      className="rounded-full bg-[#FF5A36] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#e84e2c] disabled:opacity-50 transition"
+                    >
+                      {sendingBatch
+                        ? lang === "ar"
+                          ? "جاري الإرسال..."
+                          : "Sending..."
+                        : lang === "ar"
+                        ? `إرسال إلى ${selectedUsernames.length}`
+                        : `Send to ${selectedUsernames.length}`}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+
           <div className="grid gap-2.5 sm:grid-cols-2">
             {filteredPeople.map((person) => {
               const isQuickAsking = quickAskUsername === person.username;
+              const isSelected = selectedUsernames.includes(person.username);
               return (
                 <div
                   key={person.id}
                   className={`rounded-xl border p-3 transition ${
                     isQuickAsking
                       ? "border-[#FF5A36] bg-white shadow-xs sm:col-span-2"
+                      : isSelected
+                      ? "border-[#FF5A36]/70 bg-orange-50/30"
                       : "border-slate-200/80 bg-slate-50/60 hover:bg-white"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelectUser(person.username)}
+                      aria-label={`Select @${person.username}`}
+                      className="h-4 w-4 shrink-0 rounded border-slate-300 text-[#FF5A36] focus:ring-[#FF5A36] cursor-pointer"
+                    />
                     <Link
                       href={`/u/${person.username}`}
                       className="flex items-center gap-2.5 min-w-0 flex-1"
@@ -532,6 +687,7 @@ export default function FollowingPage() {
                 </div>
               );
             })}
+          </div>
           </div>
         )}
       </section>
