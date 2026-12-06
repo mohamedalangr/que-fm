@@ -2,7 +2,7 @@ import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from firebase_admin.exceptions import FirebaseError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
