@@ -36,6 +36,7 @@ interface QACardProps {
   onOpenStoryModal?: (item: QACardItem) => void;
   onPinChange?: () => void;
   onTopicSelect?: (topic: string) => void;
+  defaultOpenThread?: boolean;
 }
 
 export function QACard({
@@ -43,6 +44,7 @@ export function QACard({
   onOpenStoryModal,
   onPinChange,
   onTopicSelect,
+  defaultOpenThread = false,
 }: QACardProps) {
   const { lang, t } = useVoxaLang();
   const [likes, setLikes] = useState(item.likes_count);
@@ -78,7 +80,7 @@ export function QACard({
   const [comments, setComments] = useState<AnswerCommentItem[]>(
     item.comments || []
   );
-  const [showThread, setShowThread] = useState(false);
+  const [showThread, setShowThread] = useState(Boolean(defaultOpenThread));
   const [replyText, setReplyText] = useState("");
   const [replyAnon, setReplyAnon] = useState(true);
   const [viewerUsername, setViewerUsername] = useState<string | null>(null);
@@ -638,9 +640,14 @@ export function QACard({
           )}
 
           {item.text_body && (
-            <p className="text-sm sm:text-base text-slate-800 leading-relaxed">
-              {item.text_body}
-            </p>
+            <Link
+              href={`/q/${item.answer_id}`}
+              className="block hover:opacity-85 transition"
+            >
+              <p className="text-sm sm:text-base text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
+                {item.text_body}
+              </p>
+            </Link>
           )}
 
           {item.photo_url && (

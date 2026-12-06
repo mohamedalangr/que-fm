@@ -87,6 +87,7 @@ export default function SingleQuestionPage() {
         <>
           <QACard
             item={card}
+            defaultOpenThread={true}
             onOpenStoryModal={(c) => setStoryItem(c)}
           />
 
