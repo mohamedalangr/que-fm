@@ -678,6 +678,46 @@ def approve_comment(
     return {**existing, "is_approved": True}
 
 
+def update_comment(
+    *,
+    answer_id: str,
+    comment_id: str,
+    actor_id: str,
+    body: str,
+) -> dict[str, Any]:
+    ref = db.reference(f"/answerComments/{answer_id}/{comment_id}", app=_app())
+    existing = ref.get()
+    if not isinstance(existing, dict):
+        raise LookupError("Comment not found.")
+    if str(existing.get("user_id") or "") != str(actor_id):
+        raise PermissionError("You can only edit your own replies.")
+    clean_body = body.strip()
+    ref.update({"body": clean_body})
+    invalidate_answer_cache(answer_id)
+    return {**existing, "body": clean_body}
+
+
+def delete_comment(
+    *,
+    answer_id: str,
+    comment_id: str,
+    actor_id: str,
+) -> None:
+    bundle = get_answer_bundle(answer_id)
+    if bundle is None:
+        raise LookupError("Answer not found.")
+    ref = db.reference(f"/answerComments/{answer_id}/{comment_id}", app=_app())
+    existing = ref.get()
+    if not isinstance(existing, dict):
+        raise LookupError("Comment not found.")
+    is_answer_owner = str(bundle["author"].id) == str(actor_id)
+    is_comment_owner = str(existing.get("user_id") or "") == str(actor_id)
+    if not is_answer_owner and not is_comment_owner:
+        raise PermissionError("You do not have permission to delete this reply.")
+    ref.delete()
+    invalidate_answer_cache(answer_id)
+
+
 def toggle_pin(user_id: str, answer_id: str) -> bool:
     answer = get_answer_record(answer_id)
     if answer is None or str(answer.get("author_id")) != user_id:

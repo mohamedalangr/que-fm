@@ -748,6 +748,17 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         method: 'POST',
       });
     },
+    updateAnswerComment(answerId: string, commentId: string, body: string): Promise<AnswerCommentItem> {
+      return request<AnswerCommentItem>(`/answers/${answerId}/comments/${commentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ body, is_anonymous: false }),
+      });
+    },
+    deleteAnswerComment(answerId: string, commentId: string): Promise<void> {
+      return request<void>(`/answers/${answerId}/comments/${commentId}`, {
+        method: 'DELETE',
+      });
+    },
     likeAnswer(answerId: string): Promise<{
       answer_id: string;
       likes_count: number;

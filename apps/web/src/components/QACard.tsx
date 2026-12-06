@@ -108,6 +108,39 @@ export function QACard({
   }, [item.author.username, showThread]);
   const [sendingComment, setSendingComment] = useState(false);
   const [pendingCommentNotice, setPendingCommentNotice] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentBody, setEditingCommentBody] = useState("");
+  const [savingCommentEdit, setSavingCommentEdit] = useState(false);
+
+  const handleSaveCommentEdit = async (commentId: string) => {
+    if (!editingCommentBody.trim()) return;
+    setSavingCommentEdit(true);
+    try {
+      const updated = await voxaApi.updateAnswerComment(
+        item.answer_id,
+        commentId,
+        editingCommentBody.trim()
+      );
+      setComments((prev) =>
+        prev.map((c) => (c.id === commentId ? { ...c, body: updated.body } : c))
+      );
+      setEditingCommentId(null);
+      setEditingCommentBody("");
+    } catch {
+      // ignore
+    } finally {
+      setSavingCommentEdit(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      await voxaApi.deleteAnswerComment(item.answer_id, commentId);
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch {
+      // ignore
+    }
+  };
 
   const triggerBurst = (emojiChar: string) => {
     playVoxaSfx("pop");
@@ -868,18 +901,77 @@ export function QACard({
                       {lang === "ar" ? "معلّق · موافقة" : "Pending · Approve"}
                     </button>
                   )}
+                  {viewerUsername && c.author_label === `@${viewerUsername}` && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCommentId(c.id);
+                        setEditingCommentBody(c.body);
+                      }}
+                      className="text-[10px] font-semibold text-slate-400 hover:text-slate-700 transition"
+                    >
+                      {lang === "ar" ? "تعديل" : "Edit"}
+                    </button>
+                  )}
+                  {(isAuthor ||
+                    (viewerUsername && c.author_label === `@${viewerUsername}`)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteComment(c.id)}
+                      className="text-[10px] font-semibold text-slate-400 hover:text-rose-600 transition"
+                    >
+                      {lang === "ar" ? "حذف" : "Delete"}
+                    </button>
+                  )}
                 </div>
-                <div
-                  className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-xs font-semibold ${
-                    isCreator
-                      ? "bg-white border border-slate-200 text-slate-800"
-                      : c.is_approved === false
-                      ? "bg-slate-200 text-slate-700 border border-dashed border-slate-400"
-                      : "bg-[#FF5A36] text-white"
-                  }`}
-                >
-                  {c.body}
-                </div>
+                {editingCommentId === c.id ? (
+                  <div className="w-full max-w-[85%] space-y-1.5">
+                    <textarea
+                      rows={2}
+                      value={editingCommentBody}
+                      onChange={(e) => setEditingCommentBody(e.target.value)}
+                      className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-[#FF5A36] focus:outline-none"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingCommentEdit || !editingCommentBody.trim()}
+                        onClick={() => handleSaveCommentEdit(c.id)}
+                        className="rounded-full bg-[#FF5A36] px-3 py-0.5 text-[10px] font-bold text-white disabled:opacity-50"
+                      >
+                        {savingCommentEdit
+                          ? lang === "ar"
+                            ? "جاري الحفظ..."
+                            : "Saving..."
+                          : lang === "ar"
+                          ? "حفظ"
+                          : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCommentId(null);
+                          setEditingCommentBody("");
+                        }}
+                        className="rounded-full bg-slate-200 px-3 py-0.5 text-[10px] font-bold text-slate-700"
+                      >
+                        {lang === "ar" ? "إلغاء" : "Cancel"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-xs font-semibold ${
+                      isCreator
+                        ? "bg-white border border-slate-200 text-slate-800"
+                        : c.is_approved === false
+                        ? "bg-slate-200 text-slate-700 border border-dashed border-slate-400"
+                        : "bg-[#FF5A36] text-white"
+                    }`}
+                  >
+                    {c.body}
+                  </div>
+                )}
               </div>
             );
           })}

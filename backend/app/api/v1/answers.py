@@ -699,6 +699,91 @@ async def approve_answer_comment(
     )
 
 
+@router.patch("/answers/{answer_id}/comments/{comment_id}", response_model=AnswerCommentItem)
+async def update_answer_comment(
+    answer_id: str,
+    comment_id: str,
+    payload: AnswerCommentCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User | FirebaseUser = Depends(get_current_user),
+) -> AnswerCommentItem:
+    if isinstance(current_user, FirebaseUser):
+        try:
+            updated = firebase_answer_store.update_comment(
+                answer_id=answer_id,
+                comment_id=comment_id,
+                actor_id=current_user.id,
+                body=payload.body,
+            )
+            return AnswerCommentItem(**updated)
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "comment") from exc
+
+    comment = db.execute(
+        select(AnswerComment).where(
+            AnswerComment.id == comment_id,
+            AnswerComment.answer_id == answer_id,
+        )
+    ).scalar_one_or_none()
+    if not comment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found.")
+    if comment.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only edit your own replies.")
+    comment.body = payload.body.strip()
+    db.commit()
+    db.refresh(comment)
+    return AnswerCommentItem(
+        id=comment.id,
+        answer_id=comment.answer_id,
+        is_anonymous=comment.is_anonymous,
+        author_label=comment.author_label,
+        body=comment.body,
+        created_at=comment.created_at,
+    )
+
+
+@router.delete("/answers/{answer_id}/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_answer_comment(
+    answer_id: str,
+    comment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | FirebaseUser = Depends(get_current_user),
+) -> None:
+    if isinstance(current_user, FirebaseUser):
+        try:
+            firebase_answer_store.delete_comment(
+                answer_id=answer_id,
+                comment_id=comment_id,
+                actor_id=current_user.id,
+            )
+            return
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+        except (FirebaseError, FirebaseAdminConfigurationError) as exc:
+            raise _firebase_storage_error(exc, "comment") from exc
+
+    comment = db.execute(
+        select(AnswerComment).where(
+            AnswerComment.id == comment_id,
+            AnswerComment.answer_id == answer_id,
+        )
+    ).scalar_one_or_none()
+    if not comment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found.")
+    answer = db.execute(select(Answer).where(Answer.id == answer_id)).scalar_one_or_none()
+    is_answer_owner = answer is not None and answer.author_id == current_user.id
+    if not is_answer_owner and comment.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have permission to delete this reply.")
+    db.delete(comment)
+    db.commit()
+
+
 def _reaction_actor(
     request: Request,
     current_user: Optional[User | FirebaseUser],
