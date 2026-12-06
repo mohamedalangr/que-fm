@@ -107,6 +107,44 @@ export function QACard({
     return () => window.removeEventListener("storage", syncViewer);
   }, [item.author.username, showThread]);
   const [sendingComment, setSendingComment] = useState(false);
+  const [showTipBox, setShowTipBox] = useState(false);
+  const [tipAmount, setTipAmount] = useState("10");
+  const [tipSending, setTipSending] = useState(false);
+  const [tipFeedback, setTipFeedback] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem(`que_reaction_${item.answer_id}`);
+    if (saved === "heart" || saved === "laugh" || saved === "fire" || saved === "wow") {
+      setActiveReaction(saved);
+      setHasLiked(saved === "heart");
+    }
+  }, [item.answer_id]);
+
+  const handleSendTip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseInt(tipAmount, 10);
+    if (!amt || amt < 1) return;
+    setTipSending(true);
+    setTipFeedback(null);
+    try {
+      const res = await voxaApi.tipAnswer(item.answer_id, amt);
+      playVoxaSfx("success");
+      setTipFeedback(
+        lang === "ar"
+          ? `تم إرسال ${res.amount} عملة! المتبقي: ${res.remaining_coins}`
+          : `Sent ${res.amount} coins! Balance: ${res.remaining_coins}`
+      );
+      setTimeout(() => {
+        setShowTipBox(false);
+        setTipFeedback(null);
+      }, 1800);
+    } catch (err: unknown) {
+      setTipFeedback(err instanceof Error ? err.message : "Could not send coins");
+    } finally {
+      setTipSending(false);
+    }
+  };
   const [pendingCommentNotice, setPendingCommentNotice] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentBody, setEditingCommentBody] = useState("");
@@ -219,8 +257,16 @@ export function QACard({
       triggerBurst(emojiMap[reactionKey]);
     }
 
-    setActiveReaction(isTogglingOff ? null : reactionKey);
+    const nextReaction = isTogglingOff ? null : reactionKey;
+    setActiveReaction(nextReaction);
     setHasLiked(!isTogglingOff && reactionKey === "heart");
+    if (typeof window !== "undefined") {
+      if (nextReaction) {
+        window.localStorage.setItem(`que_reaction_${item.answer_id}`, nextReaction);
+      } else {
+        window.localStorage.removeItem(`que_reaction_${item.answer_id}`);
+      }
+    }
     setReactions((prev) => {
       const next = { ...prev };
       if (prevReaction) {
@@ -691,6 +737,21 @@ export function QACard({
                 </span>
               )}
           </button>
+
+          {viewerUsername && !isAuthor && (
+            <button
+              type="button"
+              onClick={() => setShowTipBox((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold transition ${
+                showTipBox
+                  ? "bg-amber-100 text-amber-800"
+                  : "text-slate-400 hover:bg-amber-50 hover:text-amber-700"
+              }`}
+            >
+              <span>🪙</span>
+              <span>{lang === "ar" ? "عملات" : "Tip"}</span>
+            </button>
+          )}
         </div>
 
         <div className="relative flex items-center gap-2.5">
@@ -863,6 +924,63 @@ export function QACard({
       </div>
 
       {/* "Chat Anonymously" Back-and-Forth Thread */}
+      {showTipBox && (
+        <form
+          onSubmit={handleSendTip}
+          className="mt-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-amber-900">
+              {lang === "ar"
+                ? `إرسال عملات إلى @${item.author.username}`
+                : `Give coins to @${item.author.username}`}
+            </span>
+            <div className="flex items-center gap-1">
+              {[5, 10, 25, 50].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setTipAmount(String(preset))}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold border transition ${
+                    tipAmount === String(preset)
+                      ? "border-amber-500 bg-amber-500 text-white"
+                      : "border-amber-200 bg-white text-amber-800 hover:border-amber-400"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={tipAmount}
+              onChange={(e) => setTipAmount(e.target.value)}
+              placeholder={lang === "ar" ? "أدخل أي عدد..." : "Any amount..."}
+              className="min-w-0 flex-1 rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={tipSending || !tipAmount || parseInt(tipAmount, 10) < 1}
+              className="rounded-full bg-amber-500 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-amber-600 disabled:opacity-50 transition"
+            >
+              {tipSending
+                ? lang === "ar"
+                  ? "جاري الإرسال..."
+                  : "Sending..."
+                : lang === "ar"
+                ? "إرسال"
+                : "Give"}
+            </button>
+          </div>
+          {tipFeedback && (
+            <p className="text-[11px] font-bold text-amber-900">{tipFeedback}</p>
+          )}
+        </form>
+      )}
       {(showThread || comments.length > 0) && (
         <div className="mt-3.5 space-y-2.5 rounded-2xl bg-slate-50 p-3.5 border border-slate-200/80">
           {comments.map((c) => {

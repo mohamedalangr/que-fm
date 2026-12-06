@@ -819,6 +819,12 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         method: 'POST',
       });
     },
+    tipAnswer(answerId: string, amount: number): Promise<{ answer_id: string; amount: number; remaining_coins: number }> {
+      return request<{ answer_id: string; amount: number; remaining_coins: number }>(`/answers/${answerId}/tip`, {
+        method: 'POST',
+        body: JSON.stringify({ amount }),
+      });
+    },
     deleteAnswer(answerId: string): Promise<{ deleted: boolean; answer_id: string }> {
       return request<{ deleted: boolean; answer_id: string }>(`/answers/${answerId}`, {
         method: 'DELETE',

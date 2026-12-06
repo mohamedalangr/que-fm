@@ -1004,6 +1004,66 @@ async def unlock_secret_answer_with_coins(
     }
 
 
+@router.post("/answers/{answer_id}/tip")
+async def tip_answer_with_coins(
+    answer_id: str,
+    payload: dict[str, int],
+    db: Session = Depends(get_db),
+    current_user: User | FirebaseUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    amount = int(payload.get("amount", 0) or 0)
+    if amount < 1 or amount > 10000:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Coin amount must be between 1 and 10,000.",
+        )
+
+    if isinstance(current_user, FirebaseUser):
+        bundle = firebase_answer_store.get_answer_bundle(answer_id)
+        if bundle is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found.")
+        author_id = str(bundle["author"].id)
+        if author_id == str(current_user.id):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot tip your own answer.")
+        sender_bal = int(getattr(current_user, "coins_balance", 0) or 0)
+        if sender_bal < amount:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Not enough coins (you have {sender_bal}).",
+            )
+        from app.services import firebase_user_store
+        firebase_user_store.adjust_coins(current_user.id, -amount)
+        firebase_user_store.adjust_coins(author_id, amount)
+        return {
+            "answer_id": answer_id,
+            "amount": amount,
+            "remaining_coins": sender_bal - amount,
+        }
+
+    answer = db.execute(
+        select(Answer).options(joinedload(Answer.author)).where(Answer.id == answer_id)
+    ).scalar_one_or_none()
+    if not answer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Answer not found.")
+    if answer.author_id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot tip your own answer.")
+    sender_bal = int(getattr(current_user, "coins_balance", 0) or 0)
+    if sender_bal < amount:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Not enough coins (you have {sender_bal}).",
+        )
+    current_user.coins_balance = sender_bal - amount
+    if answer.author:
+        answer.author.coins_balance = int(getattr(answer.author, "coins_balance", 0) or 0) + amount
+    db.commit()
+    return {
+        "answer_id": answer_id,
+        "amount": amount,
+        "remaining_coins": current_user.coins_balance,
+    }
+
+
 @router.post("/answers/{answer_id}/vote")
 async def vote_on_versus_poll(
     answer_id: str,
