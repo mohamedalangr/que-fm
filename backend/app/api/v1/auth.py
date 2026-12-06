@@ -509,7 +509,8 @@ async def request_password_reset(
             detail=f"Please wait {retry_after}s before requesting another reset code.",
         )
 
-    if not settings.SMTP_USER or not settings.SMTP_PASS:
+    import os
+    if not os.getenv("RESEND_API_KEY", "").strip() and (not settings.SMTP_USER or not settings.SMTP_PASS):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Automated email reset is not configured yet. Please contact Admin Support on the home page.",

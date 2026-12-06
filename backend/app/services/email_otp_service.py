@@ -1,7 +1,10 @@
 import hashlib
 import logging
 import random
+import os
 import smtplib
+
+import httpx
 import time
 from email.message import EmailMessage
 from typing import Any
@@ -89,10 +92,37 @@ def send_email_otp(user_id: str, email: str, display_name: str) -> dict[str, Any
         subtype="html",
     )
 
+def _send_email_message(msg: EmailMessage) -> None:
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    if resend_key:
+        from_addr = os.getenv("RESEND_FROM", "Que.fm <onboarding@resend.dev>").strip()
+        html_part = msg.get_body(preferencelist=("html",))
+        text_part = msg.get_body(preferencelist=("plain",))
+        payload: dict[str, Any] = {
+            "from": from_addr,
+            "to": [msg["To"]],
+            "subject": msg["Subject"],
+        }
+        if html_part:
+            payload["html"] = html_part.get_content()
+        if text_part:
+            payload["text"] = text_part.get_content()
+        res = httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {resend_key}"},
+            json=payload,
+            timeout=15.0,
+        )
+        res.raise_for_status()
+        return
+
     with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
         server.starttls()
         server.login(settings.SMTP_USER, settings.SMTP_PASS)
         server.send_message(msg)
+
+
+    _send_email_message(msg)
 
     return {
         "sent": True,
@@ -177,10 +207,37 @@ def send_password_reset_otp(user_id: str, email: str, display_name: str) -> dict
         subtype="html",
     )
 
+def _send_email_message(msg: EmailMessage) -> None:
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    if resend_key:
+        from_addr = os.getenv("RESEND_FROM", "Que.fm <onboarding@resend.dev>").strip()
+        html_part = msg.get_body(preferencelist=("html",))
+        text_part = msg.get_body(preferencelist=("plain",))
+        payload: dict[str, Any] = {
+            "from": from_addr,
+            "to": [msg["To"]],
+            "subject": msg["Subject"],
+        }
+        if html_part:
+            payload["html"] = html_part.get_content()
+        if text_part:
+            payload["text"] = text_part.get_content()
+        res = httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {resend_key}"},
+            json=payload,
+            timeout=15.0,
+        )
+        res.raise_for_status()
+        return
+
     with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
         server.starttls()
         server.login(settings.SMTP_USER, settings.SMTP_PASS)
         server.send_message(msg)
+
+
+    _send_email_message(msg)
 
     return {
         "sent": True,
