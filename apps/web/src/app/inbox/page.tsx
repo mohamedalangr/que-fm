@@ -93,6 +93,7 @@ export default function CreatorInboxPage() {
   const [sendingInlineReply, setSendingInlineReply] = useState(false);
   const [selfQuestionBody, setSelfQuestionBody] = useState("");
   const [sendingSelfQuestion, setSendingSelfQuestion] = useState(false);
+  const [inboxSectionTab, setInboxSectionTab] = useState<"questions" | "threads">("questions");
   const [loading, setLoading] = useState(true);
 
   // Reply state
@@ -784,8 +785,34 @@ export default function CreatorInboxPage() {
           </form>
         )}
 
+        {/* Section Switcher: Questions vs Thread Replies */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setInboxSectionTab("questions")}
+            className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+              inboxSectionTab === "questions"
+                ? "bg-slate-900 text-white"
+                : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {lang === "ar" ? "الأسئلة" : "Questions"} ({visibleQuestions.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setInboxSectionTab("threads")}
+            className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+              inboxSectionTab === "threads"
+                ? "bg-[#FF5A36] text-white"
+                : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {lang === "ar" ? "ردود المحادثات" : "Thread Replies"} ({threadReplies.length})
+          </button>
+        </div>
+
         {/* Thread Replies Section */}
-        {threadReplies.length > 0 && (
+        {inboxSectionTab === "threads" && threadReplies.length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-slate-900">
@@ -922,7 +949,7 @@ export default function CreatorInboxPage() {
           </div>
         )}
 
-        {visibleQuestions.map((q, idx) => {
+        {inboxSectionTab === "questions" && visibleQuestions.map((q, idx) => {
             const isReplying = replyingToId === q.id;
             return (
               <div

@@ -437,8 +437,8 @@ export function QACard({
               className="h-7 w-7 rounded-full border border-slate-200 object-cover"
             />
           )}
-          <div>
-            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">
+          <div className="min-w-0 flex-1 rounded-2xl border border-slate-200/70 bg-slate-50/90 px-3.5 py-2.5">
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug break-words">
               {item.question_body}
             </h3>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-400 mt-0.5">
