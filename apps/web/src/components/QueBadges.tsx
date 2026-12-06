@@ -161,23 +161,44 @@ export function EarnedBadgesRow({
   profile: UserPublicProfile;
   variant?: "dark" | "light";
 }) {
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const badges = computeEarnedBadges(profile);
   if (badges.length === 0) return null;
 
+  const selectedBadge = badges.find((b) => b.id === selectedId) || null;
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {badges.map((b) => (
-        <span
-          key={b.id}
-          title={b.description}
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-xs ${
-            variant === "dark" ? b.toneDark : b.toneLight
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {badges.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            title={b.description}
+            onClick={() => setSelectedId((prev) => (prev === b.id ? null : b.id))}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-xs transition cursor-pointer ${
+              variant === "dark" ? b.toneDark : b.toneLight
+            } ${selectedId === b.id ? "ring-2 ring-[#FF5A36]/60" : ""}`}
+          >
+            {b.icon}
+            <span>{b.label}</span>
+          </button>
+        ))}
+      </div>
+      {selectedBadge && (
+        <div
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+            variant === "dark"
+              ? "border-white/15 bg-slate-900/90 text-slate-100"
+              : "border-slate-200 bg-white text-slate-700 shadow-xs"
           }`}
         >
-          {b.icon}
-          <span>{b.label}</span>
-        </span>
-      ))}
+          {selectedBadge.icon}
+          <span>
+            <strong>{selectedBadge.label}:</strong> {selectedBadge.description}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
