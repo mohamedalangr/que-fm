@@ -838,6 +838,12 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify({ pack_id: packId }),
       });
     },
+    changeUsername(username: string): Promise<{ username: string; changes_remaining: number }> {
+      return request<{ username: string; changes_remaining: number }>('/users/me/username', {
+        method: 'POST',
+        body: JSON.stringify({ username }),
+      });
+    },
     deleteAnswer(answerId: string): Promise<{ deleted: boolean; answer_id: string }> {
       return request<{ deleted: boolean; answer_id: string }>(`/answers/${answerId}`, {
         method: 'DELETE',

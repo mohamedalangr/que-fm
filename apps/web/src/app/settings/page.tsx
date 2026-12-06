@@ -58,6 +58,10 @@ export default function SettingsPage() {
   const [user, setUser] = useState<UserPublicProfile | null>(null);
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
   const [displayName, setDisplayName] = useState("");
+  const [newUsername, setNewUsername] = useState("");
+  const [changingUsername, setChangingUsername] = useState(false);
+  const [usernameMsg, setUsernameMsg] = useState<string | null>(null);
+  const [changesRemaining, setChangesRemaining] = useState<number>(2);
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
@@ -127,6 +131,7 @@ export default function SettingsPage() {
       const me = await voxaApi.getMe();
       setUser(me);
       setDisplayName(me.display_name);
+      setNewUsername(me.username);
       setBio(me.bio || "");
       setAvatarUrl(me.avatar_url || "");
       setCoverUrl(me.cover_url || "");
@@ -397,6 +402,58 @@ export default function SettingsPage() {
               onChange={(e) => setDisplayName(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-[#FF5A36] focus:bg-white focus:outline-none"
             />
+          </div>
+
+          <div className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-700">
+                {lang === "ar" ? "اسم المستخدم (@username)" : "Username (@handle)"}
+              </label>
+              <span className="text-[10px] font-bold text-slate-500">
+                {lang === "ar"
+                  ? `متبقي ${changesRemaining} محاولة`
+                  : `${changesRemaining} changes left`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                maxLength={24}
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-[#FF5A36] focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={changingUsername || !newUsername.trim() || newUsername === user?.username}
+                onClick={async () => {
+                  setChangingUsername(true);
+                  setUsernameMsg(null);
+                  try {
+                    const res = await voxaApi.changeUsername(newUsername);
+                    setChangesRemaining(res.changes_remaining);
+                    setUsernameMsg(
+                      lang === "ar"
+                        ? `تم تغيير الاسم إلى @${res.username}`
+                        : `Updated to @${res.username} (${res.changes_remaining} left)`
+                    );
+                    if (user) {
+                      setUser({ ...user, username: res.username });
+                    }
+                  } catch (err: unknown) {
+                    setUsernameMsg(err instanceof Error ? err.message : "Could not change username");
+                  } finally {
+                    setChangingUsername(false);
+                  }
+                }}
+                className="rounded-full bg-slate-900 px-3.5 py-2 text-[11px] font-extrabold text-white hover:bg-slate-800 disabled:opacity-50 transition shrink-0"
+              >
+                {changingUsername ? "..." : lang === "ar" ? "تغيير" : "Update"}
+              </button>
+            </div>
+            {usernameMsg && (
+              <p className="text-[11px] font-bold text-[#FF5A36]">{usernameMsg}</p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">

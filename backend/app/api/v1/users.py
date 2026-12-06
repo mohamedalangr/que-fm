@@ -863,6 +863,45 @@ async def update_my_profile(
     for field, value in update_data.items():
         setattr(current_user, field, value)
     db.commit()
+
+
+@router.post("/me/username")
+async def change_my_username(
+    payload: dict[str, str],
+    current_user: User | FirebaseUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    import re
+    raw = (payload.get("username") or "").lstrip("@").strip().lower()
+    if not re.match(r"^[a-z0-9_]{3,24}$", raw):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username must be 3-24 characters (lowercase letters, numbers, underscores).",
+        )
+    if raw == current_user.username.lower():
+        used = int(getattr(current_user, "username_changes_used", 0) or 0)
+        return {"username": raw, "changes_remaining": max(0, 2 - used)}
+
+    used = int(getattr(current_user, "username_changes_used", 0) or 0)
+    if used >= 2:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You have reached the maximum of 2 username changes.",
+        )
+
+    if isinstance(current_user, FirebaseUser):
+        existing = get_firebase_user_by_username(raw)
+        if existing and existing.id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username is already taken.")
+        update_firebase_user(current_user.id, {"username": raw, "username_changes_used": used + 1})
+        return {"username": raw, "changes_remaining": max(0, 2 - (used + 1))}
+
+    existing_sql = db.execute(select(User).where(User.username == raw)).scalar_one_or_none()
+    if existing_sql and existing_sql.id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username is already taken.")
+    current_user.username = raw
+    db.commit()
+    return {"username": raw, "changes_remaining": max(0, 2 - (used + 1))}
     db.refresh(current_user)
     return build_user_public_profile(db, current_user, viewer_id=current_user.id)
 
