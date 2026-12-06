@@ -53,6 +53,14 @@ COIN_PACKS = [
         "amount_cents": 14900,
         "badge": "VIP",
     },
+    {
+        "id": "verified_fasttrack",
+        "title": "Verified Creator Badge (Fast-Track)",
+        "coins": 100,
+        "amount_egp": 199,
+        "amount_cents": 19900,
+        "badge": "Verified ✓",
+    },
 ]
 
 PACK_BY_ID = {p["id"]: p for p in COIN_PACKS}
