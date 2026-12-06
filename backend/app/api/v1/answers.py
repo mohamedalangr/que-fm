@@ -1034,6 +1034,15 @@ async def tip_answer_with_coins(
         from app.services import firebase_user_store
         firebase_user_store.adjust_coins(current_user.id, -amount)
         firebase_user_store.adjust_coins(author_id, amount)
+        await live_events.publish(
+            author_id,
+            "new_tip",
+            {
+                "answer_id": answer_id,
+                "from_username": current_user.username,
+                "amount": amount,
+            },
+        )
         return {
             "answer_id": answer_id,
             "amount": amount,
@@ -1057,6 +1066,15 @@ async def tip_answer_with_coins(
     if answer.author:
         answer.author.coins_balance = int(getattr(answer.author, "coins_balance", 0) or 0) + amount
     db.commit()
+    await live_events.publish(
+        answer.author_id,
+        "new_tip",
+        {
+            "answer_id": answer_id,
+            "from_username": current_user.username,
+            "amount": amount,
+        },
+    )
     return {
         "answer_id": answer_id,
         "amount": amount,

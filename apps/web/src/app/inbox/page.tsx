@@ -88,6 +88,9 @@ export default function CreatorInboxPage() {
       is_approved?: boolean;
     }>
   >([]);
+  const [replyingToThreadId, setReplyingToThreadId] = useState<string | null>(null);
+  const [inlineThreadReply, setInlineThreadReply] = useState("");
+  const [sendingInlineReply, setSendingInlineReply] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Reply state
@@ -783,6 +786,18 @@ export default function CreatorInboxPage() {
                         {lang === "ar" ? "موافقة" : "Approve"}
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyingToThreadId(
+                          replyingToThreadId === r.id ? null : r.id
+                        );
+                        setInlineThreadReply("");
+                      }}
+                      className="rounded-full bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-800 transition"
+                    >
+                      {lang === "ar" ? "رد سريع" : "Reply"}
+                    </button>
                     <a
                       href={`/q/${r.answer_id}`}
                       className="rounded-full bg-[#FF5A36] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#e84e2c] transition"
@@ -802,6 +817,53 @@ export default function CreatorInboxPage() {
                       {lang === "ar" ? "حذف" : "Delete"}
                     </button>
                   </div>
+                  {replyingToThreadId === r.id && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!inlineThreadReply.trim()) return;
+                        setSendingInlineReply(true);
+                        try {
+                          await voxaApi.addAnswerComment(
+                            r.answer_id,
+                            inlineThreadReply.trim(),
+                            false
+                          );
+                          setInlineThreadReply("");
+                          setReplyingToThreadId(null);
+                          playVoxaSfx("success");
+                        } finally {
+                          setSendingInlineReply(false);
+                        }
+                      }}
+                      className="flex items-center gap-2 pt-1.5"
+                    >
+                      <input
+                        type="text"
+                        value={inlineThreadReply}
+                        onChange={(e) => setInlineThreadReply(e.target.value)}
+                        placeholder={
+                          lang === "ar"
+                            ? "اكتب ردك هنا..."
+                            : "Write your reply..."
+                        }
+                        className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-[#FF5A36] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={
+                          sendingInlineReply || !inlineThreadReply.trim()
+                        }
+                        className="rounded-full bg-[#FF5A36] px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-50"
+                      >
+                        {sendingInlineReply
+                          ? "..."
+                          : lang === "ar"
+                          ? "إرسال"
+                          : "Send"}
+                      </button>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>
