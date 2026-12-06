@@ -486,10 +486,15 @@ export function QACard({
             {item.author.is_verified && <VerifiedBadge size="sm" />}
           </Link>
           <div className="text-[11px] text-slate-400">
-            {new Date(item.answered_at).toLocaleDateString([], {
-              month: "short",
-              day: "numeric",
-            })}
+            {new Date(item.answered_at).toLocaleString(
+              lang === "ar" ? "ar-EG" : "en-US",
+              {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              }
+            )}
           </div>
         </div>
       </div>
@@ -840,6 +845,20 @@ export function QACard({
                   <span className="text-[10px] font-bold text-slate-400">
                     {c.author_label}
                   </span>
+                  {c.created_at && (
+                    <span className="text-[9px] text-slate-400">
+                      ·{" "}
+                      {new Date(c.created_at).toLocaleString(
+                        lang === "ar" ? "ar-EG" : "en-US",
+                        {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        }
+                      )}
+                    </span>
+                  )}
                   {c.is_approved === false && isAuthor && (
                     <button
                       type="button"
@@ -851,7 +870,7 @@ export function QACard({
                   )}
                 </div>
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs font-semibold ${
+                  className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-xs font-semibold ${
                     isCreator
                       ? "bg-white border border-slate-200 text-slate-800"
                       : c.is_approved === false
@@ -919,7 +938,7 @@ export function QACard({
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
+                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                       e.preventDefault();
                       if (!sendingComment && replyText.trim()) {
                         e.currentTarget.form?.requestSubmit();
