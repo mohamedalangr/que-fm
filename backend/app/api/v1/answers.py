@@ -1158,7 +1158,14 @@ async def get_public_feed(
                         bookmarked_ids=bookmarked_ids,
                     )
                 )
-            cards.sort(key=lambda card: card.answered_at, reverse=True)
+            def _card_latest_activity(card: QACardItem) -> datetime:
+                latest = card.answered_at
+                for c in card.comments:
+                    if c.is_approved is not False and c.created_at > latest:
+                        latest = c.created_at
+                return latest
+
+            cards.sort(key=_card_latest_activity, reverse=True)
             if tab == "discover" and not has_search and not has_tag:
                 return cards
             return cards[offset : offset + limit]
