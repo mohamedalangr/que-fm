@@ -977,7 +977,17 @@ export function QACard({
             </button>
           </div>
           {tipFeedback && (
-            <p className="text-[11px] font-bold text-amber-900">{tipFeedback}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-amber-900">{tipFeedback}</p>
+              {tipFeedback.toLowerCase().includes("not enough") && (
+                <Link
+                  href="/store"
+                  className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold text-white hover:bg-amber-600 transition"
+                >
+                  {lang === "ar" ? "شحن عملات ←" : "Get Coins →"}
+                </Link>
+              )}
+            </div>
           )}
         </form>
       )}
