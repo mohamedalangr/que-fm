@@ -113,6 +113,31 @@ export function QACard({
   const [tipAmount, setTipAmount] = useState("10");
   const [tipSending, setTipSending] = useState(false);
   const [tipFeedback, setTipFeedback] = useState<string | null>(null);
+  const threadEndRef = React.useRef<HTMLDivElement | null>(null);
+  const [commentReactions, setCommentReactions] = useState<Record<string, Record<string, number>>>({});
+  const [userCommentReactions, setUserCommentReactions] = useState<Record<string, string | null>>({});
+
+  React.useEffect(() => {
+    if (showThread) {
+      setTimeout(() => {
+        threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 60);
+    }
+  }, [showThread, comments.length]);
+
+  const toggleCommentReaction = (commentId: string, emoji: string) => {
+    setUserCommentReactions((prev) => {
+      const current = prev[commentId] || null;
+      const isOff = current === emoji;
+      setCommentReactions((counts) => {
+        const curCounts = { ...(counts[commentId] || {}) };
+        if (current) curCounts[current] = Math.max(0, (curCounts[current] || 0) - 1);
+        if (!isOff) curCounts[emoji] = (curCounts[emoji] || 0) + 1;
+        return { ...counts, [commentId]: curCounts };
+      });
+      return { ...prev, [commentId]: isOff ? null : emoji };
+    });
+  };
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
@@ -289,9 +314,11 @@ export function QACard({
       const res = await voxaApi.reactToAnswer(item.answer_id, reactionKey);
       setLikes(res.likes_count);
       if (res.reactions) setReactions(res.reactions);
-      const serverRx = (res.user_reaction ?? null) as "heart" | "laugh" | "fire" | "wow" | null;
-      setActiveReaction(serverRx);
-      setHasLiked(serverRx === "heart");
+      if (res.user_reaction !== undefined && res.user_reaction !== null) {
+        const serverRx = res.user_reaction as "heart" | "laugh" | "fire" | "wow";
+        setActiveReaction(serverRx);
+        setHasLiked(serverRx === "heart");
+      }
     } catch {
       // keep optimistic state
     }
@@ -1112,6 +1139,27 @@ export function QACard({
                     {c.body}
                   </div>
                 )}
+                <div className="flex items-center gap-1 mt-1 px-1">
+                  {["❤️", "🔥", "😂"].map((emoji) => {
+                    const cnt = commentReactions[c.id]?.[emoji] || 0;
+                    const active = userCommentReactions[c.id] === emoji;
+                    return (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => toggleCommentReaction(c.id, emoji)}
+                        className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold transition ${
+                          active
+                            ? "bg-orange-100 text-[#FF5A36] ring-1 ring-[#FF5A36]/40"
+                            : "bg-white/80 text-slate-500 hover:bg-slate-200/70"
+                        }`}
+                      >
+                        <span>{emoji}</span>
+                        {cnt > 0 && <span>{cnt}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -1198,6 +1246,7 @@ export function QACard({
               </div>
             </form>
           )}
+          <div ref={threadEndRef} />
         </div>
       )}
 

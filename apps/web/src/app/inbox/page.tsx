@@ -1220,6 +1220,30 @@ export default function CreatorInboxPage() {
                           onVoiceReady={(payload) => setVoicePayload(payload)}
                         />
 
+                        {voicePayload && (
+                          <div className="rounded-xl border border-orange-200 bg-orange-50/60 p-2.5 space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                              <span>
+                                {lang === "ar"
+                                  ? "معاينة التسجيل الصوتي:"
+                                  : "Preview your voice note:"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setVoicePayload(null)}
+                                className="text-[10px] font-bold text-rose-600 hover:underline"
+                              >
+                                {lang === "ar" ? "حذف" : "Remove"}
+                              </button>
+                            </div>
+                            <audio
+                              controls
+                              src={`data:audio/${voicePayload.fileExt || "webm"};base64,${voicePayload.audioBase64}`}
+                              className="w-full h-9"
+                            />
+                          </div>
+                        )}
+
                         {/* Story Card Theme Swatch Selector */}
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2">
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">

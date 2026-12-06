@@ -394,7 +394,15 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         headers,
       });
     } catch {
-      throw new Error('Network connection lost. Please check your internet and try again.');
+      await new Promise((r) => setTimeout(r, 600));
+      try {
+        res = await fetch(`${baseUrl}${path}`, {
+          ...init,
+          headers,
+        });
+      } catch {
+        throw new Error('Network connection lost. Please check your internet and try again.');
+      }
     }
 
     if (!res.ok) {
