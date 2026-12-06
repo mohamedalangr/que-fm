@@ -819,34 +819,39 @@ export default function CreatorInboxPage() {
         )}
 
         {/* Section Switcher: Questions vs Thread Replies */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => setInboxSectionTab("questions")}
-            className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-extrabold transition shadow-2xs ${
               inboxSectionTab === "questions"
                 ? "bg-slate-900 text-white"
                 : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
             }`}
           >
-            {lang === "ar" ? "الأسئلة" : "Questions"} ({visibleQuestions.length})
+            <span className="text-base">📩</span>
+            <span>{lang === "ar" ? "الأسئلة" : "Questions"}</span>
+            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">
+              {visibleQuestions.length}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setInboxSectionTab("threads")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-extrabold transition shadow-2xs ${
               inboxSectionTab === "threads"
                 ? "bg-[#FF5A36] text-white"
                 : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
             }`}
           >
-            <span>
-              {lang === "ar" ? "ردود المحادثات" : "Thread Replies"} (
-              {threadReplies.length})
+            <span className="text-base">💬</span>
+            <span>{lang === "ar" ? "ردود المحادثات" : "Thread Replies"}</span>
+            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">
+              {threadReplies.length}
             </span>
             {threadReplies.filter((r) => r.is_approved === false).length > 0 && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                   inboxSectionTab === "threads"
                     ? "bg-white text-[#FF5A36]"
                     : "bg-amber-100 text-amber-800"
