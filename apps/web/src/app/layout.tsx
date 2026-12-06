@@ -64,6 +64,7 @@ export default function RootLayout({
       className={`${jakarta.variable} ${spaceGrotesk.variable} ${ibmArabic.variable}`}
     >
       <head>
+        <meta name="google-adsense-account" content="ca-pub-3923456598117763" />
         <script
           async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3923456598117763"
