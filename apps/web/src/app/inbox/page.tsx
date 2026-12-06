@@ -735,6 +735,37 @@ export default function CreatorInboxPage() {
           </div>
         ) : (
         <>
+        {/* New Creator Welcome Checklist */}
+        {currentUser && (currentUser.answered_count || 0) === 0 && (
+          <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 space-y-2">
+            <h2 className="text-xs font-extrabold text-[#FF5A36]">
+              {lang === "ar"
+                ? "مرحباً بك في Que.fm! ابدأ في 3 خطوات:"
+                : "Welcome to Que.fm! Get started in 3 steps:"}
+            </h2>
+            <ul className="space-y-1 text-xs font-semibold text-slate-700">
+              <li>
+                1.{" "}
+                {lang === "ar"
+                  ? "أضف نبذة وصورة شخصية من الإعدادات"
+                  : "Add your bio & avatar in Settings"}
+              </li>
+              <li>
+                2.{" "}
+                {lang === "ar"
+                  ? `شارك رابطك: quefm.space/@${currentUser.username}`
+                  : `Share your link: quefm.space/@${currentUser.username}`}
+              </li>
+              <li>
+                3.{" "}
+                {lang === "ar"
+                  ? "أجب على أول سؤال أو اسأل نفسك أدناه!"
+                  : "Answer your first question or Ask Yourself below!"}
+              </li>
+            </ul>
+          </div>
+        )}
+
         {/* Ask Yourself Box */}
         {currentUser && (
           <form
