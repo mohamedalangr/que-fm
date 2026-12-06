@@ -221,3 +221,17 @@ async def paymob_webhook(
             db.commit()
 
     return {"received": True, "processed": True, "user_id": user_id, "coins_added": coins_to_add}
+
+
+@router.get("/admin/summary")
+async def get_payments_admin_summary(
+    current_user: User | FirebaseUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    if not getattr(current_user, "is_admin", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
+    return {
+        "currency": "EGP",
+        "provider": "paymob",
+        "packs_count": len(COIN_PACKS),
+        "packs": COIN_PACKS,
+    }
