@@ -528,6 +528,21 @@ export function Navbar() {
             </Link>
 
             <Link
+              href="/store"
+              title="Coin Store"
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                pathname?.startsWith("/store")
+                  ? "bg-amber-50 text-amber-700"
+                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <span>🪙</span>
+              <span className="hidden md:inline">
+                {lang === "ar" ? "المتجر" : "Store"}
+              </span>
+            </Link>
+
+            <Link
               href="/inbox"
               title="Questions Inbox"
               className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
