@@ -116,7 +116,7 @@ export default function SingleQuestionPage() {
                 setSendingFollowUp(false);
               }
             }}
-            className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs"
+            className="sticky bottom-16 sm:bottom-4 z-20 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur-md p-3.5 space-y-2.5 shadow-lg"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-900">
