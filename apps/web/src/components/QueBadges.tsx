@@ -66,6 +66,18 @@ export function computeEarnedBadges(
   profile: UserPublicProfile
 ): EarnedBadgeDef[] {
   const earned: EarnedBadgeDef[] = [];
+  if (profile.username?.toLowerCase() === "mohamed") {
+    earned.push({
+      id: "founder-quefm",
+      label: "Founder · Que.fm",
+      description: "Founder & Creator of Que.fm",
+      icon: <Award className="h-3 w-3" />,
+      toneDark:
+        "border-amber-400/60 bg-gradient-to-r from-amber-500/25 to-[#FF5A36]/25 text-amber-200",
+      toneLight:
+        "border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 text-amber-800",
+    });
+  }
   const streak = Number(profile.streak_days || 0);
   const answers = Number(profile.answered_count || 0);
   const followers = Number(profile.followers_count || 0);
