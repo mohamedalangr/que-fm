@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 
-from app.api.v1 import admin, answers, auth, events, questions, users
+from app.api.v1 import admin, answers, auth, events, payments, questions, users
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import get_password_hash
@@ -190,6 +190,7 @@ app.include_router(questions.router, prefix=settings.API_V1_STR)
 app.include_router(answers.router, prefix=settings.API_V1_STR)
 app.include_router(events.router, prefix=settings.API_V1_STR)
 app.include_router(admin.router, prefix=settings.API_V1_STR)
+app.include_router(payments.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health", tags=["System"])

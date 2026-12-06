@@ -825,6 +825,19 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         body: JSON.stringify({ amount }),
       });
     },
+    getPaymentPacks(): Promise<{
+      currency: string;
+      provider: string;
+      packs: Array<{ id: string; title: string; coins: number; amount_egp: number; badge: string }>;
+    }> {
+      return request('/payments/packs');
+    },
+    createPaymobCheckout(packId: string): Promise<{ checkout_url: string }> {
+      return request<{ checkout_url: string }>('/payments/paymob/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ pack_id: packId }),
+      });
+    },
     deleteAnswer(answerId: string): Promise<{ deleted: boolean; answer_id: string }> {
       return request<{ deleted: boolean; answer_id: string }>(`/answers/${answerId}`, {
         method: 'DELETE',
