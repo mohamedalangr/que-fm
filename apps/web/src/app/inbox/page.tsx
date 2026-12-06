@@ -200,9 +200,11 @@ export default function CreatorInboxPage() {
     const onLiveEvent = () => loadInbox(statusTab, modePill);
     window.addEventListener("voxa-auth-change", onAuthChange);
     window.addEventListener("voxa-live-event", onLiveEvent);
+    window.addEventListener("focus", onLiveEvent);
     return () => {
       window.removeEventListener("voxa-auth-change", onAuthChange);
       window.removeEventListener("voxa-live-event", onLiveEvent);
+      window.removeEventListener("focus", onLiveEvent);
     };
   }, [statusTab, modePill]);
 
