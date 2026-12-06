@@ -63,6 +63,13 @@ export default function RootLayout({
       lang="en"
       className={`${jakarta.variable} ${spaceGrotesk.variable} ${ibmArabic.variable}`}
     >
+      <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3923456598117763"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-x-clip">
         <Navbar />
         <MainContainer>{children}</MainContainer>
