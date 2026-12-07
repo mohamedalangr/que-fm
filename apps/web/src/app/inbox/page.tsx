@@ -1021,6 +1021,16 @@ export default function CreatorInboxPage() {
           </div>
         )}
 
+        {inboxSectionTab === "questions" && visibleQuestions.length > 0 && (
+          <div className="rounded-xl border border-orange-200/80 bg-orange-50/70 px-4 py-2 text-center text-xs font-extrabold text-[#FF5A36]">
+            {lang === "ar"
+              ? `لديك ${visibleQuestions.length} أسئلة جديدة بانتظار إجابتك ✨`
+              : `You have ${visibleQuestions.length} new ${
+                  visibleQuestions.length === 1 ? "question" : "questions"
+                } waiting ✨`}
+          </div>
+        )}
+
         {inboxSectionTab === "questions" && visibleQuestions.map((q, idx) => {
             const isReplying = replyingToId === q.id;
             return (
