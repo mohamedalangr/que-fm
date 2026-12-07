@@ -187,9 +187,23 @@ export default function CreatorInboxPage() {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("voxa-inbox-change"));
       }
-    } catch {
-      setIsUnauthenticated(true);
-      setCurrentUser(null);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : "";
+      const isAuthErr =
+        msg.includes("401") ||
+        msg.includes("unauthorized") ||
+        msg.includes("credentials") ||
+        msg.includes("token");
+      if (isAuthErr) {
+        setIsUnauthenticated(true);
+        setCurrentUser(null);
+      } else {
+        showToast(
+          lang === "ar"
+            ? "تعذر الاتصال مؤقتاً، حاول مجدداً."
+            : "Temporary connection issue — pull or refresh to retry."
+        );
+      }
     } finally {
       setLoading(false);
     }
