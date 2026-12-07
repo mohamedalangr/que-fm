@@ -94,6 +94,7 @@ export default function CreatorInboxPage() {
   const [selfQuestionBody, setSelfQuestionBody] = useState("");
   const [sendingSelfQuestion, setSendingSelfQuestion] = useState(false);
   const [inboxSectionTab, setInboxSectionTab] = useState<"questions" | "threads">("questions");
+  const [showMoreAnswerOptions, setShowMoreAnswerOptions] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Reply state
@@ -1248,6 +1249,22 @@ export default function CreatorInboxPage() {
                           </div>
                         )}
 
+                        <button
+                          type="button"
+                          onClick={() => setShowMoreAnswerOptions((v) => !v)}
+                          className="text-[11px] font-bold text-slate-500 hover:text-[#FF5A36] transition"
+                        >
+                          {showMoreAnswerOptions
+                            ? lang === "ar"
+                              ? "إخفاء الخيارات الإضافية ▲"
+                              : "Hide extra options ▲"
+                            : lang === "ar"
+                            ? "خيارات إضافية (الثيم / إجابة سرية) ▼"
+                            : "More options (Theme & Secret Answer) ▼"}
+                        </button>
+
+                        {showMoreAnswerOptions && (
+                          <div className="space-y-2">
                         {/* Story Card Theme Swatch Selector */}
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2">
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
@@ -1293,6 +1310,8 @@ export default function CreatorInboxPage() {
                               : "Secret Answer (Friends unlock for 50 Coins · you earn +25)"}
                           </span>
                         </label>
+                          </div>
+                        )}
 
                         <div className="flex items-center justify-between pt-1">
                           <button
