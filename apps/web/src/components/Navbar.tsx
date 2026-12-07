@@ -868,7 +868,7 @@ export function Navbar() {
 
                 <div className="grid grid-cols-3 gap-3 text-center">
                   <Link
-                    href="/login"
+                    href={currentUser ? "/following" : "/login"}
                     onClick={() => setDrawerOpen(false)}
                     className="flex flex-col items-center group"
                   >

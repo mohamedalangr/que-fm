@@ -14,6 +14,7 @@ interface VoiceRecorderStudioProps {
 
 export function VoiceRecorderStudio({ onVoiceReady }: VoiceRecorderStudioProps) {
   const [isRecording, setIsRecording] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [recordedPreviewUrl, setRecordedPreviewUrl] = useState<string | null>(
     null
@@ -92,7 +93,8 @@ export function VoiceRecorderStudio({ onVoiceReady }: VoiceRecorderStudioProps) 
         }
       }, 1000);
     } catch {
-      attachSynthesizedVoice(6);
+      setIsRecording(false);
+      setMicError("Microphone access was blocked. Please allow mic permission in your browser and try again.");
     }
   };
 

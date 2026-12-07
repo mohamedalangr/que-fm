@@ -141,7 +141,9 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
     ctx.fillText(
       card.is_super_ask
         ? "VIP SUPER ASK · QUE.FM"
-        : "ASKED ANONYMOUSLY · QUE.FM",
+        : card.question_is_anonymous
+        ? "ASKED ANONYMOUSLY · QUE.FM"
+        : `ASKED BY @${card.question_sender?.username || "USER"} · QUE.FM`,
       150,
       cardTop + 85
     );

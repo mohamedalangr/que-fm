@@ -19,12 +19,26 @@ export default function StorePage() {
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadPacks = () => {
+    setLoading(true);
+    setErrorMsg(null);
     voxaApi
       .getPaymentPacks()
       .then((res) => setPacks(res.packs || []))
-      .catch(() => setPacks([]))
+      .catch(() => {
+        setPacks([]);
+        setErrorMsg(
+          lang === "ar"
+            ? "تعذر تحميل الباقات حالياً. اضغط للمحاولة مجدداً."
+            : "Could not load coin packs right now. Tap to retry."
+        );
+      })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadPacks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleBuy = async (packId: string) => {

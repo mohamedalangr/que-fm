@@ -54,7 +54,7 @@ export function QACard({
     Boolean(item.is_bookmarked)
   );
   const [reactions, setReactions] = useState<Record<string, number>>(
-    item.reactions || { heart: item.likes_count, laugh: 0, fire: 2, wow: 0 }
+    item.reactions || { heart: item.likes_count, laugh: 0, fire: 0, wow: 0 }
   );
   const [activeReaction, setActiveReaction] = useState<string | null>(null);
   const [burstEmoji, setBurstEmoji] = useState<string | null>(null);
@@ -72,8 +72,8 @@ export function QACard({
 
   // Interactive Versus Poll Voting State
   const hasVersusPoll = Boolean(item.poll_option_a && item.poll_option_b);
-  const [votesA, setVotesA] = useState<number>(item.poll_votes_a || 4);
-  const [votesB, setVotesB] = useState<number>(item.poll_votes_b || 2);
+  const [votesA, setVotesA] = useState<number>(item.poll_votes_a || 0);
+  const [votesB, setVotesB] = useState<number>(item.poll_votes_b || 0);
   const [votedChoice, setVotedChoice] = useState<"a" | "b" | null>(null);
 
   // Anonymous Back-and-Forth Chat Thread (Image 5)
