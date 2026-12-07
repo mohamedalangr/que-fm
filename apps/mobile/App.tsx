@@ -844,10 +844,21 @@ export default function VoxaMobileApp() {
 
         <ScrollView contentContainerStyle={styles.publicCenter}>
           {screenMode === "landing" && (
-            <View style={[styles.card, { borderColor: "#FED7AA", borderWidth: 1.5 }]}>
-              <Text style={styles.coralTag}>{t.landingTag}</Text>
-              <Text style={styles.heroHeadline}>{t.landingTitle}</Text>
-              <Text style={styles.heroSub}>{t.landingSub}</Text>
+            <View style={[styles.card, { backgroundColor: "#0F172A", borderColor: "#1E293B", borderWidth: 1.5 }]}>
+              <View style={{ alignItems: "center", marginBottom: 14 }}>
+                <View style={{ backgroundColor: "#FF5A36", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6, marginBottom: 6 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "900", letterSpacing: 1.2 }}>
+                    {lang === "ar" ? "اسأل. جاوب. بصوتك." : "ASK. VOICE. REPEAT."}
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: "rgba(255,255,255,0.14)", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6 }}>
+                  <Text style={{ color: "#FED7AA", fontSize: 12, fontWeight: "900", letterSpacing: 1.2 }}>
+                    {lang === "ar" ? "بشكل مجهول." : "ANONYMOUSLY."}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.heroHeadline, { color: "#FFFFFF", textAlign: "center" }]}>{t.landingTitle}</Text>
+              <Text style={[styles.heroSub, { color: "#CBD5E1", textAlign: "center" }]}>{t.landingSub}</Text>
 
               {/* Feature Trust Strip */}
               <View style={[styles.rowGap, { flexWrap: "wrap", marginBottom: 14 }]}>

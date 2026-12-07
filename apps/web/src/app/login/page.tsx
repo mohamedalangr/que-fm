@@ -118,8 +118,25 @@ export default function StandaloneLoginPage() {
 
       <div
         dir={isAr ? "rtl" : "ltr"}
-        className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-lg"
+        className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg"
       >
+        {/* Que.fm Midnight Hero Strip */}
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#0F172A] px-6 py-6 text-center text-white">
+          <div className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full bg-[#FF5A36]/25 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-10 -left-10 h-28 w-28 rounded-full bg-amber-400/15 blur-2xl" />
+          <div className="relative space-y-1.5">
+            <span className="inline-block rounded-md bg-[#FF5A36] px-3 py-0.5 text-[11px] font-black uppercase tracking-widest text-white">
+              {isAr ? "اسأل. جاوب. بصوتك." : "ASK. VOICE. REPEAT."}
+            </span>
+            <div>
+              <span className="inline-block rounded-md bg-white/15 px-3 py-0.5 text-[11px] font-black uppercase tracking-widest text-orange-200">
+                {isAr ? "بشكل مجهول." : "ANONYMOUSLY."}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-7 sm:p-8">
         <h1 className="text-2xl font-black text-slate-900 mb-1">
           {forgotMode
             ? isAr
@@ -421,6 +438,7 @@ export default function StandaloneLoginPage() {
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   );
