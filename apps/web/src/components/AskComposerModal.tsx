@@ -588,7 +588,15 @@ export function AskComposerModal({
           )}
 
           <div className="flex items-center justify-between pt-2">
-            <span className="text-xs font-mono font-bold text-slate-400">
+            <span
+              className={`text-xs font-mono font-bold ${
+                300 - body.length === 0
+                  ? "text-[#FF5A36]"
+                  : 300 - body.length <= 30
+                  ? "text-amber-600"
+                  : "text-slate-400"
+              }`}
+            >
               {300 - body.length}
             </span>
 
