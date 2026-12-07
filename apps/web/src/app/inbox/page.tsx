@@ -271,6 +271,16 @@ export default function CreatorInboxPage() {
   };
 
   const handleDeleteOrBlock = async (q: QuestionInboxItem) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        lang === "ar"
+          ? "هل تريد حذف هذا السؤال وحظر المرسل؟"
+          : "Delete this question and block the sender?"
+      )
+    ) {
+      return;
+    }
     await voxaApi.blockSender(q.id);
     showToast("Question deleted & sender blocked");
     loadInbox(statusTab, modePill);

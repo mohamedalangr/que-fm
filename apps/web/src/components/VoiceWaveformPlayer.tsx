@@ -141,7 +141,7 @@ export function VoiceWaveformPlayer({
         <div className="flex items-center gap-1 h-6">
           {barPeaks.slice(0, 28).map((peak, idx) => {
             const ratio = idx / Math.max(1, Math.min(28, barPeaks.length));
-            const active = ratio <= progress && isPlaying;
+            const active = ratio <= progress && progress > 0;
             const heightPct = Math.max(22, Math.min(100, Math.round(peak * 100)));
             return (
               <div

@@ -232,7 +232,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
     ctx.fillStyle = palette.accentHex;
     ctx.font = "bold 28px sans-serif";
     ctx.fillText(
-      `Ask me anything → que.fm/@${card.author.username}`,
+      `Ask me anything → quefm.space/@${card.author.username}`,
       150,
       footerY + 46
     );
@@ -433,7 +433,7 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
               @{card.author.username}
             </span>
             <span className="font-semibold" style={{ color: palette.accentHex }}>
-              que.fm/@{card.author.username}
+              quefm.space/@{card.author.username}
             </span>
           </div>
         </div>
