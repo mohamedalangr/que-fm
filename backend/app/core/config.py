@@ -83,7 +83,11 @@ class Settings(BaseSettings):
         raw = (self.CORS_ORIGINS or "*").strip()
         if raw == "*":
             return ["*"]
-        return [origin.strip() for origin in raw.split(",") if origin.strip()]
+        origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+        for extra in ("https://quefm.space", "https://www.quefm.space"):
+            if extra not in origins:
+                origins.append(extra)
+        return origins
 
     @property
     def r2_endpoint_url(self) -> str:
