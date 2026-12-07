@@ -798,53 +798,6 @@ export function QACard({
         </div>
 
         <div className="relative flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleToggleBookmark}
-            title={isBookmarked ? "Remove from Saved" : "Save Q&A Card"}
-            className={`inline-flex items-center gap-1 text-xs font-bold transition ${
-              isBookmarked
-                ? "text-[#FF5A36]"
-                : "text-slate-400 hover:text-[#FF5A36]"
-            }`}
-          >
-            <Bookmark
-              className={`h-4 w-4 ${
-                isBookmarked ? "fill-[#FF5A36] text-[#FF5A36]" : ""
-              }`}
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setQuoteOpen(true)}
-            title="Quote to your Wall"
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-[#FF5A36] transition"
-          >
-            <Repeat2 className="h-4 w-4" />
-            <span className="hidden sm:inline">
-              {lang === "ar" ? "اقتباس" : "Quote"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window === "undefined") return;
-              const url = `${window.location.origin}/q/${item.answer_id}`;
-              navigator.clipboard?.writeText(url).catch(() => {});
-              setCopiedCardLink(true);
-              setTimeout(() => setCopiedCardLink(false), 2000);
-            }}
-            title={lang === "ar" ? "نسخ رابط الإجابة" : "Copy Q&A link"}
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-[#FF5A36] transition"
-          >
-            {copiedCardLink ? (
-              <Check className="h-4 w-4 text-emerald-600" />
-            ) : (
-              <Link2 className="h-4 w-4" />
-            )}
-          </button>
 
           {onOpenStoryModal && (
             <button
