@@ -1154,15 +1154,15 @@ export default function PublicProfileAskPage() {
           )}
 
           {/* Profile Main Tabs (Latest | Top | Bio) + Sub-Filter Pills */}
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="grid grid-cols-3 border-b border-slate-200 text-center">
+          <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm space-y-2">
+            <div className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-center gap-1">
               <button
                 type="button"
                 onClick={() => setMainTab("latest")}
-                className={`py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider border-b-2 transition ${
+                className={`rounded-lg py-2 text-xs sm:text-sm font-extrabold transition ${
                   mainTab === "latest"
-                    ? "border-[#FF5A36] text-slate-900"
-                    : "border-transparent text-slate-400 hover:text-slate-700"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {lang === "ar" ? "الأحدث" : "Latest"}
@@ -1170,10 +1170,10 @@ export default function PublicProfileAskPage() {
               <button
                 type="button"
                 onClick={() => setMainTab("top")}
-                className={`py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider border-b-2 transition ${
+                className={`rounded-lg py-2 text-xs sm:text-sm font-extrabold transition ${
                   mainTab === "top"
-                    ? "border-[#FF5A36] text-slate-900"
-                    : "border-transparent text-slate-400 hover:text-slate-700"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {lang === "ar" ? "الأكثر تفاعلاً" : "Top"}
@@ -1181,10 +1181,10 @@ export default function PublicProfileAskPage() {
               <button
                 type="button"
                 onClick={() => setMainTab("bio")}
-                className={`py-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider border-b-2 transition ${
+                className={`rounded-lg py-2 text-xs sm:text-sm font-extrabold transition ${
                   mainTab === "bio"
-                    ? "border-[#FF5A36] text-slate-900"
-                    : "border-transparent text-slate-400 hover:text-slate-700"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {lang === "ar" ? "النبذة" : "Bio"}
