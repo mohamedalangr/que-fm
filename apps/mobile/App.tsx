@@ -1662,17 +1662,42 @@ export default function VoxaMobileApp() {
             style={{ marginBottom: 16 }}
           >
             {topQuestions.map((tq) => (
-              <View key={tq.id} style={styles.topQCard}>
-                <Text style={styles.topQAuthor}>★ {tq.author_name}</Text>
-                <Text style={styles.topQBody}>{tq.prompt_body}</Text>
+              <View
+                key={tq.id}
+                style={[
+                  styles.topQCard,
+                  {
+                    backgroundColor: "#0F172A",
+                    borderColor: "#1E293B",
+                    borderRadius: 18,
+                    width: 152,
+                    minHeight: 168,
+                    justifyContent: "space-between",
+                    padding: 14,
+                  },
+                ]}
+              >
+                <Text style={[styles.topQAuthor, { color: "#FED7AA" }]}>🔥 {tq.author_name}</Text>
+                <Text style={[styles.topQBody, { color: "#FFFFFF", fontWeight: "800" }]} numberOfLines={4}>
+                  {tq.prompt_body}
+                </Text>
                 <TouchableOpacity
                   onPress={() => {
                     setAskBody(tq.prompt_body);
                     setAskModalOpen(true);
                   }}
-                  style={styles.topQBtn}
+                  style={[
+                    styles.topQBtn,
+                    {
+                      backgroundColor: "rgba(255,90,54,0.92)",
+                      borderRadius: 999,
+                      paddingVertical: 7,
+                    },
+                  ]}
                 >
-                  <Text style={styles.topQBtnText}>{t.reply}</Text>
+                  <Text style={[styles.topQBtnText, { color: "#FFFFFF", fontWeight: "900" }]}>
+                    {lang === "ar" ? "أجب" : "Answer"}
+                  </Text>
                 </TouchableOpacity>
               </View>
             ))}
