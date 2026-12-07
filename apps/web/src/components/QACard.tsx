@@ -618,49 +618,68 @@ export function QACard({
 
       {/* Creator Answer Body: Text, Photo, or 15s Voice Note (or Secret Answer Unlock Gate!) */}
       {!secretUnlocked ? (
-        <div className="relative overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 p-5 text-center text-white shadow-md">
-          <div className="mx-auto mb-2 text-3xl">🙈</div>
-          <h4 className="text-sm font-black text-white">
-            Secret Answer by @{item.author.username}
-          </h4>
-          <p className="mt-1 text-xs text-slate-300">
-            Unlock this secret answer using your free 🔥 Flame Coins!
-          </p>
-          {unlockError && (
-            <p className="mt-2 text-xs font-bold text-rose-400">
-              {unlockError}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={unlockingSecret}
-            onClick={async () => {
-              setUnlockingSecret(true);
-              setUnlockError(null);
-              try {
-                await voxaApi.unlockSecretAnswer(item.answer_id);
-                setSecretUnlocked(true);
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new Event("voxa-inbox-change"));
-                }
-              } catch (err: unknown) {
-                setUnlockError(
-                  err instanceof Error
-                    ? err.message
-                    : "Need 50 🔥 Coins to unlock"
-                );
-              } finally {
-                setUnlockingSecret(false);
-              }
-            }}
-            className="mt-3.5 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF3B5C] to-[#FF7A36] px-5 py-2 text-xs font-extrabold text-white shadow-lg hover:brightness-110 transition"
-          >
-            <span>
-              {unlockingSecret
-                ? "Unlocking..."
-                : "Unlock Secret Answer (50 🔥 Coins)"}
+        <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#0F172A] px-5 py-7 text-center text-white shadow-md">
+          <div className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full bg-[#FF5A36]/20 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-10 -left-10 h-28 w-28 rounded-full bg-amber-400/15 blur-2xl" />
+          <div className="relative space-y-2.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-orange-200">
+              🔒 {lang === "ar" ? "إجابة سرية" : "SECRET"}
             </span>
-          </button>
+            <div className="mx-auto text-3xl">🙈</div>
+            <button
+              type="button"
+              disabled={unlockingSecret}
+              onClick={async () => {
+                setUnlockingSecret(true);
+                setUnlockError(null);
+                try {
+                  await voxaApi.unlockSecretAnswer(item.answer_id);
+                  setSecretUnlocked(true);
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new Event("voxa-inbox-change"));
+                  }
+                } catch (err: unknown) {
+                  setUnlockError(
+                    err instanceof Error
+                      ? err.message
+                      : "Need 50 🔥 Coins to unlock"
+                  );
+                } finally {
+                  setUnlockingSecret(false);
+                }
+              }}
+              className="mx-auto inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/15 px-5 py-2.5 text-xs font-extrabold text-white backdrop-blur-md shadow-lg hover:bg-[#FF5A36] hover:border-[#FF5A36] transition disabled:opacity-60"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FF5A36] text-xs">
+                🔒
+              </span>
+              <span>
+                {unlockingSecret
+                  ? lang === "ar"
+                    ? "جاري الفتح..."
+                    : "Unlocking..."
+                  : lang === "ar"
+                  ? "افتح بـ 50 🔥"
+                  : "Unlock for 50 🔥"}
+              </span>
+            </button>
+            <p className="text-[11px] font-medium text-slate-300">
+              {lang === "ar"
+                ? "اضغط لكشف الإجابة السرية"
+                : "Tap to see the secret"}
+            </p>
+            {unlockError && (
+              <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+                <p className="text-xs font-bold text-rose-300">{unlockError}</p>
+                <Link
+                  href="/store"
+                  className="rounded-full bg-amber-500 px-3 py-0.5 text-[10px] font-extrabold text-white hover:bg-amber-600 transition"
+                >
+                  {lang === "ar" ? "شحن عملات ←" : "Get Coins →"}
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
