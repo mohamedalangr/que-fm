@@ -91,6 +91,7 @@ export default function PublicProfileAskPage() {
   // Unified Ask & 2-Option Versus Poll Composer on Profile
   const [askMode, setAskMode] = useState<"question" | "poll">("question");
   const [askExpanded, setAskExpanded] = useState(false);
+  const [showPromptIdeas, setShowPromptIdeas] = useState(false);
   const [questionText, setQuestionText] = useState("");
   const [pollOptA, setPollOptA] = useState("");
   const [pollOptB, setPollOptB] = useState("");
@@ -1071,13 +1072,37 @@ export default function PublicProfileAskPage() {
                   </button>
                 </div>
 
-                <span className="font-mono text-[11px] font-semibold text-slate-400 ms-auto">
-                  {lang === "ar"
-                    ? `متبقي ${300 - questionText.length} حرف`
-                    : `${300 - questionText.length} chars left`}
-                </span>
+                <div className="flex items-center gap-2 ms-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowPromptIdeas((v) => !v)}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+                  >
+                    {showPromptIdeas
+                      ? lang === "ar"
+                        ? "إخفاء الأفكار"
+                        : "Hide ideas"
+                      : lang === "ar"
+                      ? "أفكار"
+                      : "Ideas"}
+                  </button>
+                  <span className="font-mono text-[11px] font-semibold text-slate-400">
+                    {lang === "ar"
+                      ? `${300 - questionText.length}`
+                      : `${300 - questionText.length}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAskExpanded(false)}
+                    aria-label="Close"
+                    className="rounded-full px-1.5 py-0.5 text-xs font-bold text-slate-400 hover:text-slate-700"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
+              {showPromptIdeas && (
               <div className="space-y-2 pt-1">
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
                   {Object.entries(PROMPT_DECKS).map(([deckId, deck]) => (
@@ -1116,6 +1141,7 @@ export default function PublicProfileAskPage() {
                     ))}
                 </div>
               </div>
+              )}
             </form>
 
             {sentReceipt && (
