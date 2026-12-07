@@ -466,7 +466,11 @@ export function QACard({
               className="h-7 w-7 rounded-full border border-slate-200 object-cover"
             />
           )}
-          <div className="min-w-0 flex-1 rounded-2xl border border-slate-200/70 bg-slate-50/90 px-3.5 py-2.5">
+          <div className="min-w-0 flex-1 rounded-2xl border border-orange-100 bg-orange-50/70 px-3.5 py-2.5">
+            <p className="mb-1 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#FF5A36]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#FF5A36]" />
+              <span>{lang === "ar" ? "سؤال" : "QUESTION"}</span>
+            </p>
             <Link
               href={`/q/${item.answer_id}`}
               className="block hover:opacity-85 transition"
