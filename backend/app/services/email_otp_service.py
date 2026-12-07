@@ -5,6 +5,7 @@ import os
 import smtplib
 
 import httpx
+from email.message import EmailMessage
 
 
 def _send_email_message(msg: EmailMessage) -> None:
