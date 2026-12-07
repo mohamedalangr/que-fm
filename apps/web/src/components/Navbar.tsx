@@ -515,7 +515,7 @@ export function Navbar() {
             <Link
               href="/following"
               title="People You Follow"
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`hidden sm:inline-flex whitespace-nowrap items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 pathname?.startsWith("/following")
                   ? "bg-orange-50 text-[#FF5A36]"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -530,7 +530,7 @@ export function Navbar() {
             <Link
               href="/inbox"
               title="Questions Inbox"
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`hidden sm:inline-flex whitespace-nowrap items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                 pathname?.startsWith("/inbox")
                   ? "bg-orange-50 text-[#FF5A36]"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -715,21 +715,10 @@ export function Navbar() {
               )}
             </div>
 
-            {currentUser && !tourSeen && (
-              <button
-                type="button"
-                onClick={() => setTourOpen(true)}
-                title={lang === "ar" ? "دليل الاستخدام السريع" : "Quick Guide"}
-                aria-label="Quick Guide"
-                className="rounded-full p-2 text-[#FF5A36] bg-orange-50 hover:bg-orange-100 transition"
-              >
-                <HelpCircle className="h-4 w-4" />
-              </button>
-            )}
-
             <Link
               href="/settings"
               title="Settings"
+              aria-label="Settings"
               className={`rounded-full p-2 transition ${
                 pathname?.startsWith("/settings")
                   ? "bg-orange-50 text-[#FF5A36]"
@@ -739,14 +728,17 @@ export function Navbar() {
               <Settings className="h-4 w-4" />
             </Link>
 
-            {/* Coral Square [+] Button from Image 2 Laptop Top Right */}
             <button
               type="button"
               onClick={() => setAskModalOpen(true)}
               title="Ask a Question"
-              className="ml-1 flex h-8 w-9 items-center justify-center rounded-lg bg-[#FF5A36] text-white shadow-sm hover:bg-[#e94d2b] transition"
+              aria-label="Ask a Question"
+              className="ms-1 inline-flex h-8 items-center justify-center gap-1 rounded-full bg-[#FF5A36] px-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#e84e2c] transition whitespace-nowrap"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
+              <span className="hidden md:inline">
+                {lang === "ar" ? "اسأل" : "Ask"}
+              </span>
             </button>
 
             {currentUser ? (
