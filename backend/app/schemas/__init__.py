@@ -305,6 +305,7 @@ class QACardItem(BaseModel):
     is_secret: bool = False
     is_bookmarked: bool = False
     reactions: dict[str, int] = {"heart": 0, "laugh": 0, "fire": 0, "wow": 0}
+    user_reaction: Optional[str] = None
     comments: list[AnswerCommentItem] = []
     answered_at: datetime
 

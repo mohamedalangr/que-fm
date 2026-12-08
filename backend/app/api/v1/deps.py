@@ -416,6 +416,13 @@ def build_firebase_qa_card_item(
             else (is_bookmarked(viewer_id, str(answer["id"])) if viewer_id else False)
         ),
         reactions=reactions,
+        user_reaction=(
+            (bundle.get("reactions_by_actor") or answer.get("reactions_by_actor") or {}).get(
+                f"u_{viewer_id}"
+            )
+            if viewer_id
+            else None
+        ),
         comments=comments,
         answered_at=datetime.fromisoformat(
             str(answer["created_at"]).replace("Z", "+00:00")

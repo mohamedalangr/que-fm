@@ -48,7 +48,7 @@ export function QACard({
 }: QACardProps) {
   const { lang, t } = useVoxaLang();
   const [likes, setLikes] = useState(item.likes_count);
-  const [hasLiked, setHasLiked] = useState(false);
+  const [hasLiked, setHasLiked] = useState(item.user_reaction === "heart");
   const [isPinned, setIsPinned] = useState<boolean>(Boolean(item.is_pinned));
   const [isBookmarked, setIsBookmarked] = useState<boolean>(
     Boolean(item.is_bookmarked)
@@ -56,7 +56,9 @@ export function QACard({
   const [reactions, setReactions] = useState<Record<string, number>>(
     item.reactions || { heart: item.likes_count, laugh: 0, fire: 0, wow: 0 }
   );
-  const [activeReaction, setActiveReaction] = useState<string | null>(null);
+  const [activeReaction, setActiveReaction] = useState<string | null>(
+    item.user_reaction ?? null
+  );
   const [burstEmoji, setBurstEmoji] = useState<string | null>(null);
   const [isDeleted, setIsDeleted] = useState(false);
   const [reported, setReported] = useState(false);
@@ -732,10 +734,10 @@ export function QACard({
           <button
             type="button"
             onClick={handleLike}
-            className={`inline-flex items-center gap-1 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-extrabold transition ${
               hasLiked || activeReaction === "heart"
-                ? "text-[#FF3B5C]"
-                : "text-slate-400 hover:text-[#FF3B5C]"
+                ? "bg-rose-50 text-[#FF3B5C] ring-1 ring-rose-200"
+                : "text-slate-400 hover:bg-rose-50/60 hover:text-[#FF3B5C]"
             }`}
           >
             <Heart

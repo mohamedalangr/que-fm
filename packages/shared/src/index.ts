@@ -297,6 +297,7 @@ export interface QACardItem {
   is_secret?: boolean;
   is_bookmarked?: boolean;
   reactions?: Record<string, number>;
+  user_reaction?: string | null;
   comments?: AnswerCommentItem[];
   answered_at: string;
 }
