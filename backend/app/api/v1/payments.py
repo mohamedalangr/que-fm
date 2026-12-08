@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import logging
 import os
+import uuid
 from typing import Any, Optional
 
 import httpx
@@ -64,6 +65,7 @@ COIN_PACKS = [
 ]
 
 PACK_BY_ID = {p["id"]: p for p in COIN_PACKS}
+_PROCESSED_TX_IDS: set[str] = set()
 
 
 class PaymobCheckoutRequest(BaseModel):
@@ -98,7 +100,7 @@ async def create_paymob_checkout(
             detail="Paymob is not configured yet. Set PAYMOB_API_KEY, PAYMOB_INTEGRATION_ID, and PAYMOB_IFRAME_ID in backend env.",
         )
 
-    merchant_order_id = f"{current_user.id}:{pack['id']}"
+    merchant_order_id = f"{current_user.id}:{pack['id']}:{uuid.uuid4().hex[:8]}"
     async with httpx.AsyncClient(timeout=15.0) as client:
         auth_res = await client.post(
             "https://accept.paymob.com/api/auth/tokens",
@@ -175,49 +177,67 @@ async def paymob_webhook(
         return {"received": True, "processed": False}
 
     hmac_secret = os.getenv("PAYMOB_HMAC_SECRET", "").strip()
-    if hmac_secret:
-        received_hmac = request.query_params.get("hmac", "")
-        fields = [
-            str(obj.get("amount_cents", "")),
-            str(obj.get("created_at", "")),
-            str(obj.get("currency", "")),
-            str(obj.get("error_occured", "")).lower(),
-            str(obj.get("has_parent_transaction", "")).lower(),
-            str(obj.get("id", "")),
-            str(obj.get("integration_id", "")),
-            str(obj.get("is_3d_secure", "")).lower(),
-            str(obj.get("is_auth", "")).lower(),
-            str(obj.get("is_capture", "")).lower(),
-            str(obj.get("is_refunded", "")).lower(),
-            str(obj.get("is_standalone_payment", "")).lower(),
-            str(obj.get("is_voided", "")).lower(),
-            str((obj.get("order") or {}).get("id", "")),
-            str(obj.get("owner", "")),
-            str(obj.get("pending", "")).lower(),
-            str((obj.get("source_data") or {}).get("pan", "")),
-            str((obj.get("source_data") or {}).get("sub_type", "")),
-            str((obj.get("source_data") or {}).get("type", "")),
-            str(obj.get("success", "")).lower(),
-        ]
-        expected_hmac = hmac.new(
-            hmac_secret.encode("utf-8"),
-            "".join(fields).encode("utf-8"),
-            hashlib.sha512,
-        ).hexdigest()
-        if not hmac.compare_digest(expected_hmac, received_hmac):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid HMAC")
+    if not hmac_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="PAYMOB_HMAC_SECRET is not configured.",
+        )
+
+    received_hmac = request.query_params.get("hmac", "")
+    fields = [
+        str(obj.get("amount_cents", "")),
+        str(obj.get("created_at", "")),
+        str(obj.get("currency", "")),
+        str(obj.get("error_occured", "")).lower(),
+        str(obj.get("has_parent_transaction", "")).lower(),
+        str(obj.get("id", "")),
+        str(obj.get("integration_id", "")),
+        str(obj.get("is_3d_secure", "")).lower(),
+        str(obj.get("is_auth", "")).lower(),
+        str(obj.get("is_capture", "")).lower(),
+        str(obj.get("is_refunded", "")).lower(),
+        str(obj.get("is_standalone_payment", "")).lower(),
+        str(obj.get("is_voided", "")).lower(),
+        str((obj.get("order") or {}).get("id", "")),
+        str(obj.get("owner", "")),
+        str(obj.get("pending", "")).lower(),
+        str((obj.get("source_data") or {}).get("pan", "")),
+        str((obj.get("source_data") or {}).get("sub_type", "")),
+        str((obj.get("source_data") or {}).get("type", "")),
+        str(obj.get("success", "")).lower(),
+    ]
+    expected_hmac = hmac.new(
+        hmac_secret.encode("utf-8"),
+        "".join(fields).encode("utf-8"),
+        hashlib.sha512,
+    ).hexdigest()
+    if not hmac.compare_digest(expected_hmac, received_hmac):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid HMAC")
 
     if not obj.get("success"):
         return {"received": True, "processed": False}
 
+    tx_id = str(obj.get("id") or "")
+    if tx_id and tx_id in _PROCESSED_TX_IDS:
+        return {"received": True, "processed": False, "duplicate": True}
+
     merchant_order_id = str((obj.get("order") or {}).get("merchant_order_id") or "")
-    if ":" not in merchant_order_id:
+    parts = merchant_order_id.split(":")
+    if len(parts) < 2:
         return {"received": True, "processed": False}
 
-    user_id, pack_id = merchant_order_id.split(":", 1)
+    user_id, pack_id = parts[0], parts[1]
     pack = PACK_BY_ID.get(pack_id)
     if not pack:
         return {"received": True, "processed": False}
+
+    paid_cents = int(obj.get("amount_cents") or 0)
+    paid_currency = str(obj.get("currency") or "").upper()
+    if paid_cents < int(pack["amount_cents"]) or paid_currency != "EGP":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Amount or currency mismatch.")
+
+    if tx_id:
+        _PROCESSED_TX_IDS.add(tx_id)
 
     coins_to_add = int(pack["coins"])
     try:

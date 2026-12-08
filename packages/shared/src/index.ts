@@ -387,6 +387,7 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
+    const method = (init.method || 'GET').toUpperCase();
     let res: Response;
     try {
       res = await fetch(`${baseUrl}${path}`, {
@@ -394,6 +395,9 @@ export function createVoxaClient(options: VoxaClientOptions = {}) {
         headers,
       });
     } catch {
+      if (method !== 'GET') {
+        throw new Error('Network connection lost. Please check your internet and try again.');
+      }
       await new Promise((r) => setTimeout(r, 600));
       try {
         res = await fetch(`${baseUrl}${path}`, {
