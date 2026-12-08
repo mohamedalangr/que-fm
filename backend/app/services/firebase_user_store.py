@@ -38,11 +38,11 @@ _PROFILE_DEFAULTS: dict[str, Any] = {
     "active_prompt_deck": "general",
     "theme_preference": "midnight",
     "coins_balance": 150,
-    "streak_days": 3,
+    "streak_days": 0,
     "last_streak_date": None,
     "ama_topic": None,
     "is_boosted": False,
-    "profile_views": 42,
+    "profile_views": 0,
     "last_daily_claim": None,
     "last_active_at": None,
     "muted_words": None,
@@ -96,11 +96,11 @@ class FirebaseUser:
     theme_preference: str = "midnight"
     accent_color: Optional[str] = None
     coins_balance: int = 150
-    streak_days: int = 3
+    streak_days: int = 0
     last_streak_date: Optional[str] = None
     ama_topic: Optional[str] = None
     is_boosted: bool = False
-    profile_views: int = 42
+    profile_views: int = 0
     last_daily_claim: Optional[str] = None
     last_active_at: Optional[str] = None
     muted_words: Optional[str] = None
