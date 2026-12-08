@@ -722,16 +722,10 @@ def claim_daily_reward(user_id: str) -> dict[str, Any]:
 
 
 def adjust_coins(user_id: str, delta: int) -> int:
-    def _update(record: Any) -> Any:
-        if not isinstance(record, dict):
-            return record
-        updated = dict(record)
-        current = int(record.get("coins_balance", 0) or 0)
-        updated["coins_balance"] = max(0, current + int(delta))
-        return updated
-
-    record = db.reference(f"/users/{user_id}", app=_app()).transaction(_update)
-    if not isinstance(record, dict):
+    user = get_firebase_user_by_id(user_id)
+    if user is None:
         raise KeyError("User not found.")
-    _invalidate_users_cache()
-    return int(record.get("coins_balance", 0) or 0)
+    current = int(getattr(user, "coins_balance", 0) or 0)
+    new_bal = max(0, current + int(delta))
+    update_firebase_user(user_id, {"coins_balance": new_bal})
+    return new_bal
