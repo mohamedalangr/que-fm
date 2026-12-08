@@ -717,5 +717,21 @@ def claim_daily_reward(user_id: str) -> dict[str, Any]:
         "claimed": claimed,
         "reward_coins": reward,
         "coins_balance": int(record.get("coins_balance", 0)),
-        "streak_days": int(record.get("streak_days", 3)),
+        "streak_days": int(record.get("streak_days", 0)),
     }
+
+
+def adjust_coins(user_id: str, delta: int) -> int:
+    def _update(record: Any) -> Any:
+        if not isinstance(record, dict):
+            return record
+        updated = dict(record)
+        current = int(record.get("coins_balance", 0) or 0)
+        updated["coins_balance"] = max(0, current + int(delta))
+        return updated
+
+    record = db.reference(f"/users/{user_id}", app=_app()).transaction(_update)
+    if not isinstance(record, dict):
+        raise KeyError("User not found.")
+    _invalidate_users_cache()
+    return int(record.get("coins_balance", 0) or 0)
