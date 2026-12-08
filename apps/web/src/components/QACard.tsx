@@ -539,46 +539,52 @@ export function QACard({
             onClick={() => handleVotePoll("a")}
             className={`relative w-full overflow-hidden rounded-xl border p-3 text-left transition ${
               votedChoice === "a"
-                ? "border-[#FF3B5C] bg-rose-50/40"
-                : "border-slate-200 bg-white hover:border-[#FF3B5C]"
+                ? "border-[#FF5A36] bg-orange-50/40"
+                : "border-slate-200 bg-white hover:border-[#FF5A36]"
             }`}
           >
             <div
-              className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#FF3B5C]/20 to-[#FF3B5C]/10 transition-all duration-500"
+              className="absolute inset-y-0 start-0 bg-gradient-to-r from-[#FF5A36]/20 to-[#FF5A36]/10 transition-all duration-500"
               style={{ width: `${pctA}%` }}
             />
             <div className="relative z-10 flex items-center justify-between text-xs font-extrabold text-slate-900">
               <span className="inline-flex items-center gap-1.5">
                 {votedChoice === "a" && (
-                  <CheckCircle2 className="h-4 w-4 text-[#FF3B5C]" />
+                  <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
                 )}
                 <span>{item.poll_option_a}</span>
               </span>
-              <span className="font-mono text-[#FF3B5C]">{pctA}%</span>
+              <span className="font-mono text-[#FF5A36]">{pctA}%</span>
             </div>
           </button>
+
+          <div className="flex items-center justify-center -my-1">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-[10px] font-black text-slate-700 shadow-2xs">
+              VS
+            </span>
+          </div>
 
           <button
             type="button"
             onClick={() => handleVotePoll("b")}
             className={`relative w-full overflow-hidden rounded-xl border p-3 text-left transition ${
               votedChoice === "b"
-                ? "border-[#FF5A36] bg-orange-50/40"
-                : "border-slate-200 bg-white hover:border-[#FF5A36]"
+                ? "border-sky-500 bg-sky-50/40"
+                : "border-slate-200 bg-white hover:border-sky-500"
             }`}
           >
             <div
-              className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#FF5A36]/20 to-[#FF5A36]/10 transition-all duration-500"
+              className="absolute inset-y-0 start-0 bg-gradient-to-r from-sky-500/20 to-sky-500/10 transition-all duration-500"
               style={{ width: `${pctB}%` }}
             />
             <div className="relative z-10 flex items-center justify-between text-xs font-extrabold text-slate-900">
               <span className="inline-flex items-center gap-1.5">
                 {votedChoice === "b" && (
-                  <CheckCircle2 className="h-4 w-4 text-[#FF5A36]" />
+                  <CheckCircle2 className="h-4 w-4 text-sky-600" />
                 )}
                 <span>{item.poll_option_b}</span>
               </span>
-              <span className="font-mono text-[#FF5A36]">{pctB}%</span>
+              <span className="font-mono text-sky-600">{pctB}%</span>
             </div>
           </button>
         </div>
@@ -937,6 +943,28 @@ export function QACard({
           </div>
         </div>
       </div>
+
+      {/* +N replies · Read more link */}
+      {comments.length > 0 && !showThread && (
+        <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-bold">
+          <span className="text-[#FF5A36]">
+            +{comments.length}{" "}
+            {lang === "ar"
+              ? comments.length === 1
+                ? "رد"
+                : "ردود"
+              : comments.length === 1
+              ? "reply"
+              : "replies"}
+          </span>
+          <Link
+            href={`/q/${item.answer_id}`}
+            className="text-slate-400 hover:text-slate-800 transition"
+          >
+            {lang === "ar" ? "اقرأ المزيد ←" : "Read more →"}
+          </Link>
+        </div>
+      )}
 
       {/* "Chat Anonymously" Back-and-Forth Thread */}
       {showTipBox && (
