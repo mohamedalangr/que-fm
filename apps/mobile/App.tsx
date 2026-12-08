@@ -275,6 +275,7 @@ export default function VoxaMobileApp() {
 
   // Floating '+' Ask Composer Modal State
   const [askModalOpen, setAskModalOpen] = useState(false);
+  const [askTargetUsername, setAskTargetUsername] = useState<string | null>(null);
   const [askMode, setAskMode] = useState<QuestionMode>("friend");
   const [askBody, setAskBody] = useState("");
   const [pollOptA, setPollOptA] = useState("Coffee ☕");
@@ -641,8 +642,9 @@ export default function VoxaMobileApp() {
     if (bodyText.length < 2) return;
 
     try {
+      const targetUser = askTargetUsername || currentUser.username;
       const res = await client.submitQuestion({
-        recipient_username: currentUser.username,
+        recipient_username: targetUser,
         body: bodyText,
         is_anonymous: askAnon,
         question_mode: askMode,
@@ -652,11 +654,15 @@ export default function VoxaMobileApp() {
       });
       setAskBody("");
       setAskSuperVip(false);
+      setAskTargetUsername(null);
       setAskModalOpen(false);
-      Alert.alert("Sent!", res.message);
+      Alert.alert("Sent!", res.message || `Question sent to @${targetUser}`);
       if (token) await loadAppContent(token, currentUser);
-    } catch {
-      // ignore
+    } catch (err: unknown) {
+      Alert.alert(
+        "Could not send",
+        err instanceof Error ? err.message : "Please try again."
+      );
     }
   };
 
@@ -1711,8 +1717,26 @@ export default function VoxaMobileApp() {
                 <Text style={styles.leaderName}>
                   #{idx + 1} {c.display_name} (@{c.username})
                 </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setAskTargetUsername(c.username);
+                    setAskModalOpen(true);
+                  }}
+                  style={{
+                    backgroundColor: "#FFF7ED",
+                    borderColor: "#FED7AA",
+                    borderWidth: 1,
+                    borderRadius: 999,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: "#FF5A36" }}>
+                    {lang === "ar" ? "اسأل" : "Ask"}
+                  </Text>
+                </TouchableOpacity>
                 <Text style={styles.streakText}>
-                  🔥 {c.streak_days || 3}d • {c.total_likes_count || 0} ❤️
+                  🔥 {c.streak_days || 0}d • {c.total_likes_count || 0} ❤️
                 </Text>
               </View>
             ))}
