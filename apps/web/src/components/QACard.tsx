@@ -733,14 +733,16 @@ export function QACard({
             type="button"
             onClick={handleLike}
             className={`inline-flex items-center gap-1 text-xs font-extrabold transition ${
-              hasLiked
+              hasLiked || activeReaction === "heart"
                 ? "text-[#FF3B5C]"
                 : "text-slate-400 hover:text-[#FF3B5C]"
             }`}
           >
             <Heart
               className={`h-4 w-4 ${
-                hasLiked ? "fill-[#FF3B5C] text-[#FF3B5C]" : ""
+                hasLiked || activeReaction === "heart"
+                  ? "fill-[#FF3B5C] text-[#FF3B5C]"
+                  : ""
               }`}
             />
           </button>
