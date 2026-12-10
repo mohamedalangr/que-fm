@@ -70,6 +70,12 @@ export default function RootLayout({
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3923456598117763"
           crossOrigin="anonymous"
         />
+        <script
+          src="https://quge5.com/88/tag.min.js"
+          data-zone="322773"
+          async
+          data-cfasync="false"
+        />
       </head>
       <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-x-clip">
         <Navbar />
