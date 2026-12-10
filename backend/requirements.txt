@@ -1,7 +1,6 @@
 fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
+uvicorn>=0.30.0
 sqlalchemy>=2.0.35
-alembic>=1.14.0
 pydantic>=2.9.0
 pydantic-settings>=2.6.0
 PyJWT>=2.9.0
@@ -11,10 +10,3 @@ google-genai>=1.0.0
 firebase-admin>=6.5.0
 boto3>=1.35.0
 python-dotenv>=1.0.1
-pytest>=8.3.0
-pytest-asyncio>=0.24.0
-# Optional SQL fallback driver (only needed with a PostgreSQL DATABASE_URL):
-psycopg[binary]>=3.2.0
-# Optional async/redis drivers:
-# asyncpg>=0.30.0
-# redis>=5.1.0

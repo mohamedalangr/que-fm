@@ -182,38 +182,22 @@ export function Navbar() {
     };
   }, []);
 
-  // Real-time Server-Sent Events (SSE) stream for live Inbox & Notifications
+  // Lightweight periodic & focus refresh (avoids 300s hanging SSE on serverless)
   useEffect(() => {
     const token = getStoredToken();
     if (!token || isStandalonePublicPage) return;
 
-    const url = `${voxaApi.backendOrigin}/api/v1/events/stream?token=${encodeURIComponent(
-      token
-    )}`;
-    const es = new EventSource(url);
-
-    es.addEventListener("new_question", (ev) => {
-      try {
-        const data = JSON.parse((ev as MessageEvent).data);
-        playVoxaSfx("pop");
-        setLiveToast(
-          data.is_super_ask
-            ? `👑 VIP Super Ask: "${data.body}"`
-            : `💬 New Question: "${data.body}"`
-        );
+    const triggerRefresh = () => {
+      if (document.visibilityState === "visible") {
         window.dispatchEvent(new Event("voxa-live-event"));
-        setTimeout(() => setLiveToast(null), 4500);
-      } catch {
-        // ignore
       }
-    });
+    };
 
-    es.addEventListener("new_comment", () => {
-      window.dispatchEvent(new Event("voxa-live-event"));
-    });
-
+    const intervalId = window.setInterval(triggerRefresh, 60000);
+    window.addEventListener("focus", triggerRefresh);
     return () => {
-      es.close();
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", triggerRefresh);
     };
   }, [currentUser?.id, isStandalonePublicPage]);
 
