@@ -39,7 +39,6 @@ import {
   setStoredAuth,
   voxaApi,
 } from "@/lib/api";
-import { useSSE } from "@/hooks/useSSE";
 import { useVoxaLang } from "@/lib/i18n";
 import { isSfxMuted, playVoxaSfx, toggleSfxMuted } from "@/lib/sfx";
 import {
@@ -79,8 +78,7 @@ export function Navbar() {
   const [tourSeen, setTourSeen] = useState(true);
   const [tourOpen, setTourOpen] = useState(false);
 
-  // SSE for real-time notifications
-  const { isConnected: sseConnected, lastEvent: sseEvent } = useSSE(currentUser?.id || null);
+  // SSE disabled on Vercel serverless to preserve Fluid CPU/Memory quota (polling handles refreshes)
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -369,21 +367,6 @@ export function Navbar() {
       refreshNotifications();
     }
   }, [notifOpen]);
-
-  // Handle SSE events for real-time notifications
-  useEffect(() => {
-    if (!sseEvent || !currentUser) return;
-
-    const { type, data } = sseEvent;
-    if (type === "new_question" || type === "like" || type === "new_comment" || type === "poll_update") {
-      // Trigger notification refresh on any relevant event
-      refreshNotifications();
-      if (type === "new_question") {
-        setLiveToast(`💬 New question: ${data.body?.slice(0, 50)}...`);
-        setTimeout(() => setLiveToast(null), 5000);
-      }
-    }
-  }, [sseEvent, currentUser]);
 
   const profileHref = currentUser ? `/u/${currentUser.username}` : "/login";
 
