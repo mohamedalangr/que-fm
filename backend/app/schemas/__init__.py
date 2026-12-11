@@ -2,6 +2,15 @@ from datetime import datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorDetail
+
 VibeFilterLevel = Literal["chill", "balanced", "strict"]
 QuestionStatus = Literal["pending", "answered", "hidden", "blocked"]
 QuestionMode = Literal["friend", "shoutout", "versus"]

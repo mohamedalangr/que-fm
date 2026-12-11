@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { useEffect, useState } from "react";
 import {
   IBM_Plex_Sans_Arabic,
   Plus_Jakarta_Sans,
@@ -9,6 +10,7 @@ import { Navbar } from "@/components/Navbar";
 import { BottomNavBar } from "@/components/BottomNavBar";
 import { MainContainer } from "@/components/MainContainer";
 import { PwaInstallBanner } from "@/components/PwaInstallBanner";
+import { getVoxaTheme, applyVoxaTheme, initAccentTheme } from "@/lib/theme";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -53,6 +55,35 @@ export const metadata: Metadata = {
   },
 };
 
+function ThemeInitializer() {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const theme = getVoxaTheme();
+    applyVoxaTheme(theme);
+    initAccentTheme();
+
+    // Listen for storage changes (sync across tabs)
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === "voxa_theme" && e.newValue) {
+        applyVoxaTheme(e.newValue as "light" | "dark");
+      }
+      if (e.key === "que_accent_color" && e.newValue) {
+        initAccentTheme(e.newValue);
+      }
+    };
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
+
+  if (!mounted) {
+    return null;
+  }
+
+  return null;
+}
+
 export default function RootLayout({
   children,
 }: {
@@ -62,6 +93,7 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${jakarta.variable} ${spaceGrotesk.variable} ${ibmArabic.variable}`}
+      suppressHydrationWarning
     >
       <head>
         <meta name="google-adsense-account" content="ca-pub-3923456598117763" />
@@ -72,6 +104,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-cream text-ink selection:bg-flame selection:text-white pb-[calc(6rem+env(safe-area-inset-bottom))] overflow-x-clip">
+        <ThemeInitializer />
         <Navbar />
         <MainContainer>{children}</MainContainer>
         <PwaInstallBanner />

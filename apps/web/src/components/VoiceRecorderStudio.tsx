@@ -119,17 +119,17 @@ export function VoiceRecorderStudio({ onVoiceReady }: VoiceRecorderStudioProps) 
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 w-full sm:w-auto">
         {!isRecording && !recordedPreviewUrl && (
           <>
             <button
               type="button"
               onClick={startRecording}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm hover:border-[#FF5A36] hover:text-[#FF5A36] transition"
+              className="inline-flex items-center gap-2 rounded-full bg-white border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 shadow-sm hover:border-[#FF5A36] hover:text-[#FF5A36] transition min-h-[44px] min-w-[44px]"
             >
-              <Mic className="h-3.5 w-3.5 text-[#FF5A36]" />
-              <span>Add 15s Voice Note</span>
+              <Mic className="h-5 w-5 text-[#FF5A36]" />
+              <span className="hidden sm:inline">Add 15s Voice Note</span>
             </button>
           </>
         )}
@@ -138,32 +138,32 @@ export function VoiceRecorderStudio({ onVoiceReady }: VoiceRecorderStudioProps) 
           <button
             type="button"
             onClick={stopRecording}
-            className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm animate-pulse"
+            className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white shadow-sm animate-pulse min-h-[44px] min-w-[44px]"
           >
-            <Square className="h-3 w-3 fill-current" />
-            <span>Stop Recording ({15 - seconds}s)</span>
+            <Square className="h-4 w-4 fill-current" />
+            <span className="hidden sm:inline">Stop Recording ({15 - seconds}s)</span>
           </button>
         )}
 
         {recordedPreviewUrl && (
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
-              <Check className="h-3.5 w-3.5" />
-              {seconds}s Voice Attached
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-sm font-bold text-emerald-700">
+              <Check className="h-4 w-4" />
+              <span className="hidden sm:inline">{seconds}s Voice Attached</span>
             </span>
             <button
               type="button"
               onClick={resetRecording}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 min-h-[44px] min-w-[44px]"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Remove
+              <RotateCcw className="h-4 w-4" />
+              <span className="hidden sm:inline">Remove</span>
             </button>
           </div>
         )}
       </div>
 
-      <span className="text-[11px] text-slate-400">Optional • Max 15s</span>
+      <span className="text-sm text-slate-400 self-center sm:self-auto">Optional • Max 15s</span>
     </div>
   );
 }

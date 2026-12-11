@@ -50,6 +50,51 @@ body {
   }
 }
 
+/* Global Focus-Visible Styles for Accessibility (WCAG AA) */
+*:focus-visible {
+  outline: 2px solid var(--que-accent, #FF5A36) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5) !important;
+}
+
+/* Override focus-visible for elements that have custom focus styles */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--que-accent, #FF5A36) !important;
+  outline-offset: 2px !important;
+}
+
+/* Remove outline for mouse users only */
+:focus:not(:focus-visible) {
+  outline: none !important;
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  *:focus-visible {
+    outline-width: 3px !important;
+    outline-offset: 3px !important;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .animate-voxa-fade-up,
+  .animate-voxa-pop,
+  .animate-voxa-slide,
+  .animate-voxa-float-emoji,
+  .animate-voxa-pulse-glow,
+  .voxa-card-hover,
+  .voxa-btn-spring {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Professional Spring & Micro-Interaction Keyframes */
 @keyframes voxaFadeUp {
   0% {

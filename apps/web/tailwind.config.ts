@@ -7,6 +7,7 @@ const config: Config = {
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     "../../packages/shared/src/**/*.{js,ts,jsx,tsx}",
   ],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
@@ -22,6 +23,10 @@ const config: Config = {
         sans: ["var(--font-jakarta)", "var(--font-arabic)", "system-ui", "sans-serif"],
         display: ["var(--font-space)", "var(--font-arabic)", "system-ui", "sans-serif"],
         arabic: ["var(--font-arabic)", "system-ui", "sans-serif"],
+      },
+      // Add missing focus-visible utility
+      outlineWidth: {
+        0: '0px',
       },
     },
   },

@@ -138,15 +138,21 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
     ctx.textAlign = "left";
     ctx.fillStyle = palette.accentHex;
     ctx.font = "bold 28px sans-serif";
-    ctx.fillText(
-      card.is_super_ask
-        ? "VIP SUPER ASK · QUE.FM"
-        : card.question_is_anonymous
+
+    let topBadgeText = "";
+    if (card.is_super_ask) {
+      topBadgeText = "VIP SUPER ASK · QUE.FM";
+    } else if (card.question_mode === "versus" && card.poll_option_a && card.poll_option_b) {
+      topBadgeText = "VERSUS POLL · QUE.FM";
+    } else if (card.question_mode === "shoutout") {
+      topBadgeText = "COMMUNITY SHOUTOUT · QUE.FM";
+    } else {
+      topBadgeText = card.question_is_anonymous
         ? "ASKED ANONYMOUSLY · QUE.FM"
-        : `ASKED BY @${card.question_sender?.username || "USER"} · QUE.FM`,
-      150,
-      cardTop + 85
-    );
+        : `ASKED BY @${card.question_sender?.username || "USER"} · QUE.FM`;
+    }
+
+    ctx.fillText(topBadgeText, 150, cardTop + 85);
 
     // Question text (auto RTL if Arabic)
     const qRtl = hasArabicText(card.question_body);
@@ -162,18 +168,83 @@ export function StoryCardModal({ card, onClose }: StoryCardModalProps) {
       y += 58;
     });
 
-    ctx.direction = "ltr";
-    ctx.textAlign = "left";
-    y += 20;
-    ctx.strokeStyle = palette.borderHex;
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(150, y);
-    ctx.lineTo(930, y);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    y += 64;
+    // If Versus Poll, render visual poll bars
+    if (card.question_mode === "versus" && card.poll_option_a && card.poll_option_b) {
+      ctx.direction = "ltr";
+      ctx.textAlign = "left";
+      y += 20;
+
+      const totalVotes = (card.poll_votes_a || 1) + (card.poll_votes_b || 1);
+      const pctA = Math.round(((card.poll_votes_a || 1) / totalVotes) * 100);
+      const pctB = 100 - pctA;
+
+      // Option A bar
+      ctx.fillStyle = palette.accentHex;
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText(card.poll_option_a, 150, y);
+      y += 40;
+
+      const barWidth = 600;
+      const barHeight = 40;
+      // Background bar
+      ctx.fillStyle = palette.borderHex + "40";
+      ctx.roundRect(150, y, barWidth, barHeight, 20);
+      ctx.fill();
+      // Filled bar A
+      ctx.fillStyle = palette.accentHex;
+      ctx.roundRect(150, y, (barWidth * pctA) / 100, barHeight, 20);
+      ctx.fill();
+      // Percentage text
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(`${pctA}%`, 160, y + 28);
+
+      y += 60;
+
+      // Option B bar
+      ctx.fillStyle = palette.secondaryHex || "#0ea5e9";
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText(card.poll_option_b, 150, y);
+      y += 40;
+
+      // Background bar
+      ctx.fillStyle = (palette.secondaryHex || "#0ea5e9") + "40";
+      ctx.roundRect(150, y, barWidth, barHeight, 20);
+      ctx.fill();
+      // Filled bar B
+      ctx.fillStyle = palette.secondaryHex || "#0ea5e9";
+      ctx.roundRect(150, y, (barWidth * pctB) / 100, barHeight, 20);
+      ctx.fill();
+      // Percentage text
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(`${pctB}%`, 160, y + 28);
+
+      y += 80;
+      ctx.strokeStyle = palette.borderHex;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(150, y);
+      ctx.lineTo(930, y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      y += 64;
+    } else {
+      // Regular separator for non-poll questions
+      ctx.direction = "ltr";
+      ctx.textAlign = "left";
+      y += 20;
+      ctx.strokeStyle = palette.borderHex;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(150, y);
+      ctx.lineTo(930, y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      y += 64;
+    }
 
     // Animated Waveform Bars if Voice Answer exists
     if (card.audio_url) {

@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     SECRET_KEY: str = _DEVELOPMENT_SECRET_KEY
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 days
-    CORS_ORIGINS: str = "*"
+    CORS_ORIGINS: str = "https://quefm.space,https://www.quefm.space"
     ADMIN_INITIAL_PASSWORD: str = _DEVELOPMENT_ADMIN_PASSWORD
 
     # SQLite local fallback; PostgreSQL is optional for non-production deployments.

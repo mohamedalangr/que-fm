@@ -259,6 +259,16 @@ async def social_login_with_firebase(
 
 @router.post("/register", response_model=AuthTokenResponse, status_code=status.HTTP_201_CREATED)
 async def register_user(payload: UserRegisterRequest, db: Session = Depends(get_db)) -> AuthTokenResponse:
+    from app.core.rate_limiter import rate_limiter
+
+    ident = payload.username.strip().lower()
+    allowed, retry_after = rate_limiter.check_rate_limit(f"register:{ident}", max_requests=5, window_seconds=300)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many registration attempts. Please wait {retry_after}s and try again.",
+        )
+
     from app.services import admin_ops_store
 
     flags = admin_ops_store.get_feature_flags()

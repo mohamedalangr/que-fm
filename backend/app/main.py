@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 
 logger = logging.getLogger(__name__)
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 
 from app.api.v1 import admin, answers, auth, events, payments, questions, users
 from app.core.config import settings
@@ -176,10 +177,32 @@ async def global_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
-        content={
-            "detail": "An unexpected server error occurred. Please try again.",
-            "code": "INTERNAL_ERROR",
-        },
+        content={"error": {"code": "INTERNAL_ERROR", "message": "An unexpected server error occurred. Please try again."}},
+    )
+
+
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    errors = exc.errors()
+    first_error = errors[0] if errors else {}
+    field = " -> ".join(str(loc) for loc in first_error.get("loc", []))
+    msg = first_error.get("msg", "Validation failed")
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"error": {"code": "VALIDATION_ERROR", "message": f"{field}: {msg}"}},
+    )
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_exception_handler(request: Request, exc: IntegrityError):
+    logger.exception("Database integrity error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content={"error": {"code": "CONFLICT", "message": "Resource conflict - this item already exists or violates a constraint."}},
     )
 
 app.mount("/uploads", StaticFiles(directory=str(settings.UPLOADS_DIR)), name="uploads")
@@ -201,5 +224,14 @@ async def health_check() -> dict:
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
         "vibe_shield": "gemini+heuristic" if settings.GEMINI_API_KEY else "heuristic-zero-bot-v1",
-        "docs_url": "http://localhost:8000/docs",
     }
+
+# OpenAPI schema override for branded docs URL
+@app.get("/docs", include_in_schema=False)
+async def custom_docs():
+    return RedirectResponse(url="/api/v1/openapi.json")
+
+# ReDoc endpoint
+@app.get("/redoc", include_in_schema=False)
+async def custom_redoc():
+    return RedirectResponse(url="/api/v1/redoc.json")

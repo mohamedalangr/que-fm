@@ -91,19 +91,19 @@ export function TopQuestionsCarousel() {
           return (
             <div
               key={item.id}
-              className={`relative flex h-44 w-36 sm:w-40 shrink-0 flex-col justify-between rounded-2xl bg-gradient-to-b ${item.gradient} p-3.5 text-white shadow-sm`}
+              className={`relative flex h-44 w-full sm:w-72 md:w-80 shrink-0 flex-col justify-between rounded-2xl bg-gradient-to-b ${item.gradient} p-4 text-white shadow-sm`}
             >
               <span className="self-start rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
                 {item.tag}
               </span>
-              <p className="text-xs font-extrabold leading-snug line-clamp-4">
+              <p className="text-sm font-extrabold leading-snug line-clamp-4">
                 {questionText}
               </p>
               <button
                 type="button"
                 disabled={busyId === item.id}
                 onClick={() => handleAnswerPrompt(item.id, questionText)}
-                className="w-full rounded-full border border-white/40 bg-black/30 py-1.5 text-[11px] font-extrabold text-white backdrop-blur-xs hover:bg-[#FF5A36] hover:border-[#FF5A36] transition disabled:opacity-60"
+                className="w-full rounded-full border border-white/40 bg-black/30 py-2 text-sm font-extrabold text-white backdrop-blur-xs hover:bg-[#FF5A36] hover:border-[#FF5A36] transition disabled:opacity-60"
               >
                 {busyId === item.id
                   ? "..."

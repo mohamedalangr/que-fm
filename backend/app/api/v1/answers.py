@@ -1097,11 +1097,26 @@ async def vote_on_versus_poll(
     if settings.FIREBASE_USER_STORE_ENABLED:
         actor_key, _ = _reaction_actor(request, current_user)
         try:
-            return firebase_answer_store.vote_on_answer(
+            result = firebase_answer_store.vote_on_answer(
                 answer_id,
                 option,
                 actor_key=actor_key,
             )
+            # Publish SSE event for real-time updates
+            bundle = firebase_answer_store.get_answer_bundle(answer_id)
+            if bundle:
+                event_bus.publish(
+                    bundle["author"].id,
+                    "poll_update",
+                    {
+                        "answer_id": answer_id,
+                        "poll_votes_a": result["poll_votes_a"],
+                        "poll_votes_b": result["poll_votes_b"],
+                        "percent_a": result["percent_a"],
+                        "percent_b": result["percent_b"],
+                    },
+                )
+            return result
         except LookupError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -1125,13 +1140,30 @@ async def vote_on_versus_poll(
 
     db.commit()
     total = max(1, votes_a + votes_b)
-    return {
+    result = {
         "answer_id": answer.id,
         "poll_votes_a": votes_a,
         "poll_votes_b": votes_b,
         "percent_a": round((votes_a / total) * 100),
         "percent_b": round((votes_b / total) * 100),
     }
+
+    # Publish SSE event for real-time updates
+    question = db.execute(select(Question).where(Question.id == answer.question_id)).scalar_one_or_none()
+    if question:
+        event_bus.publish(
+            question.recipient_id,
+            "poll_update",
+            {
+                "answer_id": answer_id,
+                "poll_votes_a": votes_a,
+                "poll_votes_b": votes_b,
+                "percent_a": result["percent_a"],
+                "percent_b": result["percent_b"],
+            },
+        )
+
+    return result
 
 
 @router.get("/answers/{answer_id}", response_model=QACardItem)

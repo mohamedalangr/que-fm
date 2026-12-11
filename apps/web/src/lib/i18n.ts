@@ -263,6 +263,8 @@ export function setStoredLang(lang: VoxaLang): void {
   window.localStorage.setItem(LANG_STORAGE_KEY, lang);
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   document.documentElement.lang = lang;
+  document.body.dir = lang === "ar" ? "rtl" : "ltr";
+  document.body.lang = lang;
   window.dispatchEvent(new Event("voxa-lang-change"));
 }
 

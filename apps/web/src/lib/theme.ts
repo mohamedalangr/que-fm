@@ -19,6 +19,9 @@ export function applyVoxaTheme(theme: VoxaTheme): void {
   document.documentElement.classList.toggle("dark", isDark);
   document.documentElement.classList.toggle("voxa-dark", isDark);
   document.documentElement.setAttribute("data-theme", theme);
+  // Also set on body for better coverage
+  document.body.classList.toggle("dark", isDark);
+  document.body.classList.toggle("voxa-dark", isDark);
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
